@@ -2,7 +2,7 @@
 
 **Source:** `docs/architecture/PLAN_RSVP.md`, Phase 0 — Foundation and engineering system
 **Branch:** `feature/f0-02-compose-environment`
-**Status:** implemented — awaiting explicit authorization for the work-unit commit
+**Status:** complete — F0-02 closed at commit `29cf29e`
 
 ## Goal
 
@@ -92,7 +92,7 @@ Recorded because the plan states requirements without fixing the mechanism.
 - [x] F0-02-g — Caddy entrypoint and ADR 0005.
 - [x] F0-02-h — Update the repository-tree check, root `README.md`, and `CONTRIBUTING.md`.
 - [x] V-1 — Build and start the stack; verify health, dependency failure detection, and data persistence.
-- [ ] C-1 — Work-unit commit.
+- [x] C-1 — Work-unit commit: `29cf29e` (33 files, 2614 insertions).
 
 ## Evidence
 
@@ -142,6 +142,18 @@ Each is recorded because it changes what a reader should expect, and none was gu
 5. **A test of mine was wrong before the configuration was.** `make down -v` passes `-v` to `make`, not
    to `docker compose`, so the first "from scratch" run never deleted the volumes and proved nothing.
    Re-run correctly with `docker compose ... down -v`, verifying 0 remaining volumes first.
+
+### Work-unit commit
+
+| Field | Value |
+| --- | --- |
+| Hash | `29cf29e0c85d880dab4cb1d3d963f5a1665f9d80` |
+| Short | `29cf29e` |
+| Branch | `feature/f0-02-compose-environment`, branched from `main` before the first write |
+| Author | `RSVP Maintainers <maintainers@rsvp.invalid>` (repository-local placeholder identity) |
+| Subject | `feat(infra): establish local Docker Compose environment` |
+| Diff | 33 files changed, 2614 insertions(+), 21 deletions(-) |
+| Working tree after commit | clean |
 
 ### Deliverable notes
 
