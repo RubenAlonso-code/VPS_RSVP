@@ -2,7 +2,7 @@
 
 **Source:** `docs/architecture/PLAN_RSVP.md`, Phase 0 — Foundation and engineering system
 **Branch:** `feature/f0-03-api-contract-workflow`
-**Status:** implemented — awaiting explicit authorization for the work-unit commit
+**Status:** complete — F0-03 closed at commit `a3704b5`
 
 ## Goal
 
@@ -109,7 +109,7 @@ first level.
 - [x] F0-03-f — Error-envelope contract tests.
 - [x] F0-03-g — Makefile targets, repository-tree check, README and CONTRIBUTING updates.
 - [x] V-1 — Run every check and record evidence, including a deliberate breaking change.
-- [ ] C-1 — Work-unit commit.
+- [x] C-1 — Work-unit commit: `a3704b5` (40 files, 3306 insertions).
 
 ## Evidence
 
@@ -166,6 +166,18 @@ Recorded 2026-10-08, branch `feature/f0-03-api-contract-workflow`.
 contract yet, so the check reports bootstrapping and exits 0. **The breaking-change gate is therefore
 inert until this workflow lands on `main`.** The gate itself is verified against the real contract with
 an explicit baseline file (rows 4 and 5 above), and against the fixtures in the comparator's tests.
+
+### Work-unit commit
+
+| Field | Value |
+| --- | --- |
+| Hash | `a3704b5a272f390fb275b3c2a13664329d1765e3` |
+| Short | `a3704b5` |
+| Branch | `feature/f0-03-api-contract-workflow`, branched from `main` before the first write |
+| Author | `RSVP Maintainers <maintainers@rsvp.invalid>` (repository-local placeholder identity) |
+| Subject | `feat(contracts): establish the shared API-contract workflow` |
+| Diff | 40 files changed, 3306 insertions(+), 56 deletions(-) |
+| Working tree after commit | clean |
 
 ### Deliverable notes
 
