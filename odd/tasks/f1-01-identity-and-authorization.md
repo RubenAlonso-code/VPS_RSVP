@@ -106,9 +106,13 @@ persistent implementation yet.
 - [x] F1-01-e — Tests: policy matrix, session lifecycle, non-enumerating failures, route boundary.
 - [x] F1-01-f — Docs, ADR 0010, tree-check and Makefile wiring.
 - [x] V-1 — Gate, plus deliberate failures for the boundary and for enumeration.
-- [ ] C-1 — Work-unit commit.
+- [x] C-1 — Work-unit commit.
 
 ## Evidence
+
+**C-1 commit identity:** `02f5a96` — `feat(identity): establish the authorization boundary and session
+endpoints` (full SHA `02f5a96` as recorded by `git log`; 34 files, 3889 insertions) on
+`feature/f1-01-identity-and-authorization`, based on `main` at `cf8da03`.
 
 ### Implementation notes (F1-01-d/f)
 
