@@ -1,7 +1,7 @@
 # F0-01 — Bootstrap repository and module boundaries
 
 **Source:** `docs/architecture/PLAN_RSVP.md`, Phase 0 — Foundation and engineering system
-**Status:** implemented — awaiting explicit authorization for the initial commit
+**Status:** complete — F0-01 closed at commit `d868ee1`
 **Branch:** none — repository has no commits yet (initial commit pending explicit authorization)
 
 ## Goal
@@ -97,7 +97,7 @@ Deliberately excluded because they belong to later packages in the same phase:
 - [x] F0-01-d — Add ownership metadata and the contribution entrypoint.
 - [x] F0-01-e — Implement the three verification checks.
 - [x] V-1 — Execute all three checks and record evidence.
-- [ ] C-1 — Initial work-unit commit. **Blocked on explicit authorization.**
+- [x] C-1 — Initial work-unit commit: `d868ee1` (root commit on `main`, 41 files, 2928 insertions).
 
 ## Evidence
 
@@ -131,12 +131,29 @@ establishes size equality and untouched-paths, not byte identity.
 
 ### Working-tree state
 
-`git status --short` reports every path as untracked (`?? .gitignore`, `?? CODEOWNERS`, `?? CONTRIBUTING.md`,
-`?? README.md`, `?? apps/`, `?? docs/`, `?? infra/`, `?? odd/`, `?? packages/`, `?? scripts/`, `?? services/`).
-Nothing is staged.
+`git status --short` reported every path as untracked before staging (`?? .gitignore`, `?? CODEOWNERS`,
+`?? CONTRIBUTING.md`, `?? README.md`, `?? apps/`, `?? docs/`, `?? infra/`, `?? odd/`, `?? packages/`,
+`?? scripts/`, `?? services/`).
+
+### Work-unit commit
+
+| Field | Value |
+| --- | --- |
+| Hash | `d868ee1021858960b93d001fe5f94fcea93c97db` |
+| Short | `d868ee1` |
+| Branch | `main` |
+| Parents | none — this is the root commit, so no prior branch could exist |
+| Author | `RSVP Maintainers <maintainers@rsvp.invalid>` (repository-local placeholder identity; no Git identity was configured on this host) |
+| Subject | `chore: bootstrap repository skeleton and module boundaries` |
+| Diff | 41 files changed, 2928 insertions(+) |
+| Working tree after commit | clean |
+
+The three verification checks were re-run after the commit and again exited `0`.
 
 ## Blockers and notes
 
-- The initial commit is **not** made automatically. The repository has no commits, so there is no
-  branch to create before it; the first work-unit commit would land on the default branch.
-  Explicit authorization is required.
+- Closed. The initial commit is `d868ee1`, a root commit on `main`. Because the repository had no prior
+  commits, there was no branch to create before it; future packages should branch off `main` before the
+  first write.
+- The placeholder author identity is repository-local (`git config --local`). Replace it before the
+  repository is published, and verify the `@rsvp-maintainers` placeholder in `CODEOWNERS` at the same time.
