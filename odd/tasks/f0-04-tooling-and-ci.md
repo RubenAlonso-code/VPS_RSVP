@@ -176,6 +176,25 @@ repository has no remote. Every job in the workflow reduces to one of these step
 | Diff | 21 files changed, 5590 insertions(+), 220 deletions(-) |
 | Working tree after commit | clean |
 
+### Post-closure addendum
+
+The evidence above records that the CI workflow had never executed, and named that as the one limitation
+of this package. **That limitation is now closed.**
+
+The repository was published to a private remote, and the first CI execution ran against commit
+`890b767` with all jobs green. The acceptance criterion "CI runs from a clean checkout" is therefore
+platform-verified rather than hand-verified, which was the only criterion of F0-04 that depended on
+running outside this machine.
+
+This addendum is appended rather than integrated because the text above is the record of what was true
+when the package closed. Rewriting it would destroy the evidence that the limitation was known and
+named, which is part of what the verification was for.
+
+One lesson is worth keeping: the same claim, "the workflow has not run yet", was written into the
+repository twice and became false twice within the hour — first when the remote appeared, then when the
+workflow executed. The durable fix was to stop asserting volatile state in a committed file and point at
+the Actions tab instead.
+
 ## Blockers and notes
 
 - Delegation to `gentle-ai-worker` remains unavailable from this session: the runtime rejects the

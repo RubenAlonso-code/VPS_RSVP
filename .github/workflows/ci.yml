@@ -4,12 +4,10 @@ name: CI
 # same commands, which package F0-04 requires: a job with its own command line would be a second source
 # of truth, and the two would drift apart.
 #
-# KNOWN STATUS: this workflow has NOT EXECUTED YET. It lives on a feature branch and no run has been
-# triggered, because the job triggers on pushes to `main` and `main` does not carry this file. It is
-# validated by construction — every step invokes a target exercised locally — and by running the same
-# gate from a fresh clone. The first real run is expected when a pull request carrying this file is
-# opened, and that run is what turns the F0-04 acceptance criterion from hand-verified into
-# platform-verified.
+# Execution history lives in the repository's Actions tab. A statement about whether this workflow has
+# run is deliberately NOT asserted here: it is stale the moment it is committed, and this file already
+# carried two versions of that statement that became false within the hour. What is durable is the
+# design: every step calls a `make` target that a developer runs locally, so the two cannot drift.
 
 on:
   push:

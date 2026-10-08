@@ -66,12 +66,12 @@ Individually: `make checks`, `make lint`, `make typecheck`, `make test`, `make c
 formatting and never rewrites a file; `make format` applies formatting and is meant to be run before a
 review candidate exists.
 
-CI calls these same targets, so a command that works locally works in CI by construction. Every gate is
-described in [docs/development/tooling.md](docs/development/tooling.md), and the policy — including what
-is deliberately **not** gated — is in [ADR 0008](docs/decisions/0008-quality-gates.md).
+Every gate is described in [docs/development/tooling.md](docs/development/tooling.md), and the policy —
+including what is deliberately **not** gated — is in [ADR 0008](docs/decisions/0008-quality-gates.md).
 
-**The workflow has not executed yet:** it is introduced on a feature branch and no run has been
-triggered. It first runs when a pull request carrying it is opened, or once it reaches `main`.
+CI calls these same targets, so a command that works locally works in CI by construction. Execution
+history lives in the repository's Actions tab: whether the workflow has run is deliberately not stated
+here, because a status written into a file is stale the moment it is committed.
 
 ## Test fixtures
 
