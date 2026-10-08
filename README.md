@@ -25,7 +25,7 @@ This repository is at **Phase 0**. Two packages are implemented: F0-01 (reposito
 boundaries) and F0-02 (local Compose environment).
 
 - Local Docker Compose environment, health checks, and configuration template — **F0-02**, done.
-- Shared API-contract workflow — **F0-03**, not implemented.
+- Shared API-contract workflow — **F0-03**, done.
 - Linting, typing, CI, and secret scanning — **F0-04**, not implemented.
 - Test fixtures and golden formats — **F0-05**, not implemented.
 
@@ -54,6 +54,26 @@ Notes:
 - External access and TLS are handled by `tailscale serve`, not by this stack.
 - Object storage is Garage, not MinIO: `minio/minio` is not anonymously pullable. See
   [docs/decisions/0006-object-storage-provider.md](docs/decisions/0006-object-storage-provider.md).
+
+## API contract
+
+The OpenAPI document is generated from the API and committed at `packages/contracts/openapi.json`. It
+is the reviewed source for the typed client in `apps/web`. The conventions it follows — versioning, the
+error envelope, opaque identifiers, cursors, idempotency, conditional requests, and request
+identifiers — are in [docs/architecture/api-contract.md](docs/architecture/api-contract.md).
+
+```bash
+make contracts        # regenerate the golden contract from the application
+make client           # regenerate the TypeScript types
+make contracts-check  # drift check, then compatibility classification
+make client-check     # regenerate types and type-check the web app against them
+make test-contract    # contract tests: comparator fixtures and the API error envelope
+```
+
+A breaking change fails `make contracts-check` unless `API_CONTRACT_VERSION` was bumped. The check
+prints its own blind spots on every run; those gaps are review responsibility, not a guarantee.
+
+Generated files under `packages/contracts/generated/` are never hand-edited.
 
 ## Validate boundaries
 

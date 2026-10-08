@@ -1,0 +1,9 @@
+# Development and test dependencies for the API.
+#
+# Deliberately NOT installed in the runtime image: apps/api/Dockerfile installs requirements.txt only,
+# so the shipped image carries no test runner.
+#
+# Ranges, not exact pins: F0-04 owns tool pinning and lockfiles.
+
+pytest>=8.0,<9.0
+httpx>=0.27,<1.0

@@ -1,0 +1,27 @@
+# Docker ignore for builds whose context is the repository root.
+#
+# Only the web image uses a root context, because it consumes generated types from
+# packages/contracts through a tsconfig path mapping that points outside apps/web. The API image keeps
+# its own context (apps/api) and its own .dockerignore, which is unaffected by this file.
+
+.git
+.github
+.venv
+odd
+docs
+scripts
+infra
+apps/api
+
+**/node_modules
+**/.next
+**/out
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+
+.env
+.env.*
+*.log

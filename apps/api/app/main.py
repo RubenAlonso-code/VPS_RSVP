@@ -1,39 +1,54 @@
-"""HTTP transport for the RSVP API.
+"""HTTP transport entry point.
 
-F0-02 placeholder: the only route is the liveness probe. Domain routes arrive with Phase 1A.
+The application is assembled from small pieces so that the contract workflow has one obvious place to
+read: schemas in `schemas.py`, failure shape in `errors.py`, correlation in `middleware.py`, and
+deterministic schema generation in `openapi.py`.
 
-The API serves its paths under /api, matching the documented API_BASE_URL
-(`http://localhost:8080/api`) and the documented resource paths (`/api/v1/documents/...`). The
-reverse proxy forwards that prefix without stripping it.
+The API serves its paths under `/api`, matching the documented `API_BASE_URL`
+(`http://localhost:8080/api`) and the documented resource paths (`/api/v1/...`). The reverse proxy
+forwards that prefix without stripping it.
+
+`/api/healthz` is deliberately not under `/api/v1`: it is an operational endpoint, not a versioned
+product resource. Versioned resources arrive with Phase 1A.
 """
 
 from __future__ import annotations
 
 from fastapi import FastAPI
 
+from app.api.errors import register_error_handlers
+from app.api.health import router as health_router
+from app.api.middleware import RequestIdMiddleware
+from app.api.openapi import build_openapi_schema
+from app.api.schemas import ErrorEnvelope
 from app.settings.config import get_settings
 
-settings = get_settings()
-
-app = FastAPI(
-    title="RSVP API",
-    description="Adaptive RSVP Learning Platform — API",
-    version="0.0.0",
+ERROR_ENVELOPE_DESCRIPTION = (
+    "Error envelope. Every failure returns this shape, whatever the status code, and it always "
+    "carries the request identifier."
 )
 
 
-@app.get("/api/healthz", tags=["health"])
-def healthz() -> dict[str, str]:
-    """Liveness probe.
+def create_app() -> FastAPI:
+    """Build the API application."""
+    settings = get_settings()
 
-    This reports only that the process is serving requests. Dependency readiness is expressed by
-    per-service Compose health checks and `depends_on` conditions, not by this endpoint, so that a
-    degraded database cannot make the API container look dead and be restarted.
-    """
-    return {
-        "status": "ok",
-        "service": "api",
-        "version": app.version,
-        "app_env": settings.app_env,
-        "model_mode": settings.model_mode,
-    }
+    app = FastAPI(
+        title="RSVP API",
+        description="Adaptive RSVP Learning Platform — API",
+        version=settings.api_contract_version,
+        # Declared on the application so that the envelope is part of the generated contract for every
+        # operation, and so the schema it references is present in components.
+        responses={"default": {"model": ErrorEnvelope, "description": ERROR_ENVELOPE_DESCRIPTION}},
+    )
+
+    app.add_middleware(RequestIdMiddleware)
+    register_error_handlers(app)
+    app.include_router(health_router)
+
+    app.openapi = lambda: build_openapi_schema(app)  # type: ignore[method-assign]
+
+    return app
+
+
+app = create_app()

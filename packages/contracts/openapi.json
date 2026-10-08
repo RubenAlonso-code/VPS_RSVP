@@ -1,0 +1,182 @@
+{
+  "components": {
+    "schemas": {
+      "ErrorBody": {
+        "additionalProperties": false,
+        "description": "The error payload.",
+        "properties": {
+          "code": {
+            "description": "Stable, machine-readable code. Clients branch on this, never on the message.",
+            "examples": [
+              "not_found"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "details": {
+            "description": "Field-level problems, empty when the failure is not field-specific.",
+            "items": {
+              "$ref": "#/components/schemas/ErrorDetail"
+            },
+            "title": "Details",
+            "type": "array"
+          },
+          "message": {
+            "description": "Human-readable summary. Safe to display, and never contains internals.",
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorBody",
+        "type": "object"
+      },
+      "ErrorDetail": {
+        "additionalProperties": false,
+        "description": "A single, field-level problem inside an error envelope.",
+        "properties": {
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Dot-separated location of the offending value, when it is a single field.",
+            "examples": [
+              "body.upload_bytes"
+            ],
+            "title": "Field"
+          },
+          "issue": {
+            "description": "What is wrong, in human-readable form.",
+            "title": "Issue",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issue"
+        ],
+        "title": "ErrorDetail",
+        "type": "object"
+      },
+      "ErrorEnvelope": {
+        "additionalProperties": false,
+        "description": "Every failure response, regardless of status code, has exactly this shape.",
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          },
+          "request_id": {
+            "description": "Identifier of the request. Echoed in the X-Request-ID response header and in logs, so a reported failure can be traced without exposing internals.",
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "error",
+          "request_id"
+        ],
+        "title": "ErrorEnvelope",
+        "type": "object"
+      },
+      "HealthStatus": {
+        "additionalProperties": false,
+        "description": "Liveness probe result.\n\nReports only that the process is serving requests. Dependency readiness is expressed through\nCompose health checks, not here, so that a degraded dependency cannot make the API container look\ndead and be restarted.",
+        "properties": {
+          "app_env": {
+            "description": "Deployment environment.",
+            "examples": [
+              "development"
+            ],
+            "title": "App Env",
+            "type": "string"
+          },
+          "model_mode": {
+            "description": "Active model policy.",
+            "examples": [
+              "disabled"
+            ],
+            "title": "Model Mode",
+            "type": "string"
+          },
+          "service": {
+            "description": "Service name.",
+            "examples": [
+              "api"
+            ],
+            "title": "Service",
+            "type": "string"
+          },
+          "status": {
+            "description": "Literal 'ok' when the process is serving requests.",
+            "examples": [
+              "ok"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "description": "API contract version (info.version of the OpenAPI document).",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "service",
+          "version",
+          "app_env",
+          "model_mode"
+        ],
+        "title": "HealthStatus",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Adaptive RSVP Learning Platform — API",
+    "title": "RSVP API",
+    "version": "0.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/healthz": {
+      "get": {
+        "description": "Reports that the process is serving requests. Dependency readiness is expressed through Compose health checks and `depends_on` conditions, not by this endpoint.",
+        "operationId": "healthz_api_healthz_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Liveness probe",
+        "tags": [
+          "health"
+        ]
+      }
+    }
+  }
+}

@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     api_base_url: str = "http://localhost:8080/api"
     log_level: str = "INFO"
 
+    # Version reported as info.version in the OpenAPI document. Bumping it is the explicit act that
+    # permits a breaking contract change; see docs/architecture/api-contract.md.
+    api_contract_version: str = "0.0.0"
+
     # Model policy. "disabled" is the only supported mode until Phase 5.
     model_mode: str = "disabled"
     model_daily_budget_usd: float = 0.0

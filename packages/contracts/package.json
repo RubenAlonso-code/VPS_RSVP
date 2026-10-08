@@ -1,0 +1,13 @@
+{
+  "name": "@rsvp/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Generated API types and the reviewed OpenAPI specification for RSVP.",
+  "scripts": {
+    "generate": "openapi-typescript ./openapi.json -o ./generated/api.d.ts",
+    "check": "openapi-typescript ./openapi.json -o ./generated/api.d.ts --check"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0"
+  }
+}

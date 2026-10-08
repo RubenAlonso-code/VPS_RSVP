@@ -6,6 +6,7 @@ COMPOSE := docker compose $(COMPOSE_FILES)
 
 .DEFAULT_GOAL := help
 .PHONY: help bootstrap build up down logs ps health shell-api clean-data \
+        contracts contracts-check client client-check test-contract \
         migrate migration seed lint typecheck test test-e2e test-smoke
 
 help: ## Show the available targets
@@ -47,6 +48,30 @@ clean-data: ## DESTRUCTIVE: remove local volumes after confirmation
 	else \
 		echo "Aborted. Nothing was removed."; \
 	fi
+
+# --- contract workflow (F0-03) -----------------------------------------------------------------
+
+contracts: ## Regenerate the golden OpenAPI contract from the application
+	$(COMPOSE) build api
+	$(COMPOSE) run --rm --no-deps -T api python -m app.contract > packages/contracts/openapi.json
+	@echo "regenerated packages/contracts/openapi.json — review the diff"
+
+contracts-check: ## Verify the contract has not drifted, then classify compatibility
+	@scripts/check-contracts.sh
+
+client: ## Generate the TypeScript types from the contract
+	npm --prefix packages/contracts run generate
+
+client-check: client ## Type-check the web application against the generated contract
+	npm --prefix apps/web run typecheck
+
+test-contract: ## Run contract tests: compatibility fixtures and the API error envelope
+	@echo "-- comparator tests (standard library)"
+	@python3 packages/contracts/tests/test_compatibility.py
+	@echo "-- error-envelope tests (API)"
+	@test -d .venv || python3 -m venv .venv
+	@.venv/bin/pip install -q -r apps/api/requirements.txt -r apps/api/requirements-dev.txt
+	@PYTHONPATH=apps/api .venv/bin/python -m pytest apps/api/tests -q
 
 # Targets whose dependencies arrive in a later package. They fail loudly instead of doing nothing,
 # so that a documented command never silently succeeds without effect.

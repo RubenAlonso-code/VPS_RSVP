@@ -30,6 +30,11 @@ make ps               # List services and their state
 make health           # Per-service health report plus an end-to-end check
 make shell-api        # Open a shell in the API container
 make clean-data       # Destructive: remove local volumes after confirmation
+make contracts        # Regenerate the golden OpenAPI contract
+make contracts-check  # Drift check plus compatibility classification
+make client           # Regenerate the TypeScript types
+make client-check     # Typecheck the web app against the generated types
+make test-contract    # Comparator tests and API error-envelope tests
 ```
 
 These are documented in the plan but **do not exist yet**. Each fails with a message naming the
@@ -61,6 +66,19 @@ python3 scripts/check_doc_links.py
 
 All three exit non-zero on failure. They resolve paths relative to their own location, so they can be
 run from the repository root or from anywhere else.
+
+## Changing the API contract
+
+`packages/contracts/openapi.json` is generated from the API and committed. It is not edited by hand.
+
+1. Change the API.
+2. `make contracts` and review the diff.
+3. `make contracts-check`. A breaking change fails unless `API_CONTRACT_VERSION` was bumped.
+4. `make client` and commit the regenerated types.
+
+Generated files under `packages/contracts/generated/` are never hand-edited. See
+[docs/architecture/api-contract.md](docs/architecture/api-contract.md) for the conventions, and
+[packages/contracts/README.md](packages/contracts/README.md) for what generates what.
 
 ## Dependency rules
 

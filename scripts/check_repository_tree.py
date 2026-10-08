@@ -11,6 +11,7 @@ Usage:  python3 scripts/check_repository_tree.py
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -52,11 +53,17 @@ REQUIRED_DIRECTORIES = (
     "docs/privacy",
     "docs/decisions",
     "docs/development",
+    "apps/api/app/api",
+    "apps/api/app/contract",
+    "packages/contracts/generated",
+    "packages/contracts/fixtures",
+    "packages/contracts/tests",
     "scripts",
 )
 
 REQUIRED_FILES = (
     ".gitignore",
+    ".dockerignore",
     "README.md",
     "CONTRIBUTING.md",
     "CODEOWNERS",
@@ -66,12 +73,14 @@ REQUIRED_FILES = (
     "docs/architecture/README.md",
     "docs/architecture/PLAN_RSVP.md",
     "docs/architecture/dependency-rules.md",
+    "docs/architecture/api-contract.md",
     "docs/decisions/0001-modular-monolith.md",
     "docs/decisions/0002-celery-for-async-work.md",
     "docs/decisions/0003-canonical-content-model.md",
     "docs/decisions/0004-local-rsvp-playback.md",
     "docs/decisions/0005-reverse-proxy-entrypoint.md",
     "docs/decisions/0006-object-storage-provider.md",
+    "docs/decisions/0007-contract-first-api-workflow.md",
     "docs/development/verification.md",
     "infra/compose/local.yaml",
     "infra/proxy/Caddyfile",
@@ -80,28 +89,59 @@ REQUIRED_FILES = (
     "infra/storage/garage-init.sh",
     "apps/api/Dockerfile",
     "apps/api/requirements.txt",
+    "apps/api/requirements-dev.txt",
     "apps/api/app/main.py",
     "apps/api/app/worker.py",
+    "apps/api/app/api/errors.py",
+    "apps/api/app/api/health.py",
+    "apps/api/app/api/middleware.py",
+    "apps/api/app/api/openapi.py",
+    "apps/api/app/api/schemas.py",
+    "apps/api/app/contract/export.py",
+    "apps/api/tests/test_error_envelope.py",
     "apps/web/Dockerfile",
+    "apps/web/lib/api-client.ts",
     "apps/web/package.json",
     "apps/web/package-lock.json",
+    "packages/contracts/README.md",
+    "packages/contracts/openapi.json",
+    "packages/contracts/package.json",
+    "packages/contracts/generated/api.d.ts",
+    "packages/contracts/fixtures/base.json",
+    "packages/contracts/fixtures/breaking.json",
+    "packages/contracts/fixtures/compatible.json",
+    "packages/contracts/tests/test_compatibility.py",
     "scripts/bootstrap.sh",
     "scripts/healthcheck.sh",
+    "scripts/check-contracts.sh",
+    "scripts/check_openapi_compatibility.py",
     "scripts/check_repository_tree.py",
     "scripts/check_dependency_boundaries.py",
     "scripts/check_doc_links.py",
+)
+
+# Scripts invoked directly by the Makefile. Without the executable bit they fail with a bare
+# "Permission denied", and a check that silently never runs is worse than no check at all.
+REQUIRED_EXECUTABLE = (
+    "scripts/bootstrap.sh",
+    "scripts/healthcheck.sh",
+    "scripts/check-contracts.sh",
 )
 
 
 def main() -> int:
     missing_dirs = sorted(p for p in REQUIRED_DIRECTORIES if not (REPO_ROOT / p).is_dir())
     missing_files = sorted(p for p in REQUIRED_FILES if not (REPO_ROOT / p).is_file())
+    not_executable = sorted(
+        p for p in REQUIRED_EXECUTABLE if not (REPO_ROOT / p).is_file() or not os.access(REPO_ROOT / p, os.X_OK)
+    )
 
     print(f"repository-tree check — root: {REPO_ROOT}")
     print(f"  required directories: {len(REQUIRED_DIRECTORIES)}")
     print(f"  required files:       {len(REQUIRED_FILES)}")
+    print(f"  required executable:  {len(REQUIRED_EXECUTABLE)}")
 
-    if not missing_dirs and not missing_files:
+    if not missing_dirs and not missing_files and not not_executable:
         print("OK: every required path exists.")
         return 0
 
@@ -115,6 +155,12 @@ def main() -> int:
         print(f"FAIL: {len(missing_files)} required file(s) missing:")
         for path in missing_files:
             print(f"  - {path}")
+
+    if not_executable:
+        print(f"FAIL: {len(not_executable)} script(s) missing the executable bit:")
+        for path in not_executable:
+            print(f"  - {path}")
+        print("  Fix with: chmod +x <path>")
 
     print("See docs/architecture/README.md, section 'Repository Structure'.")
     return 1

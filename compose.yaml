@@ -99,6 +99,7 @@ services:
       APP_ENV: ${APP_ENV:-development}
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8080}
       API_BASE_URL: ${API_BASE_URL:-http://localhost:8080/api}
+      API_CONTRACT_VERSION: ${API_CONTRACT_VERSION:-0.0.0}
       APP_SECRET: ${APP_SECRET:?APP_SECRET is missing — run make bootstrap}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?ENCRYPTION_KEY is missing — run make bootstrap}
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is missing — run make bootstrap}
@@ -183,7 +184,10 @@ services:
 
   web:
     build:
-      context: ./apps/web
+      # Repository root, not ./apps/web: the app imports generated contract types from
+      # packages/contracts through a tsconfig path mapping, which a narrower context cannot see.
+      context: .
+      dockerfile: apps/web/Dockerfile
     environment:
       APP_ENV: ${APP_ENV:-development}
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8080}
