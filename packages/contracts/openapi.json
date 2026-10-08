@@ -1,6 +1,46 @@
 {
   "components": {
     "schemas": {
+      "AccountCreated": {
+        "additionalProperties": false,
+        "description": "Result of a successful registration.",
+        "properties": {
+          "display_name": {
+            "description": "Normalised display name.",
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "description": "Normalised account address.",
+            "title": "Email",
+            "type": "string"
+          },
+          "tenant_id": {
+            "description": "Opaque identifier of the created tenant.",
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "tenant_slug": {
+            "description": "Identifier of the created tenant, as requested.",
+            "title": "Tenant Slug",
+            "type": "string"
+          },
+          "user_id": {
+            "description": "Opaque identifier of the created user.",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "tenant_slug",
+          "user_id",
+          "email",
+          "display_name"
+        ],
+        "title": "AccountCreated",
+        "type": "object"
+      },
       "ErrorBody": {
         "additionalProperties": false,
         "description": "The error payload.",
@@ -136,6 +176,146 @@
         ],
         "title": "HealthStatus",
         "type": "object"
+      },
+      "LoginRequest": {
+        "additionalProperties": false,
+        "description": "Verification of credentials, starting a session.",
+        "properties": {
+          "email": {
+            "description": "Account address.",
+            "examples": [
+              "owner@example.invalid"
+            ],
+            "maxLength": 254,
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "description": "The account password.",
+            "maxLength": 1024,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "LoginRequest",
+        "type": "object"
+      },
+      "MeResponse": {
+        "additionalProperties": false,
+        "description": "The authenticated actor. Profile fields arrive with persistence (F1-02).",
+        "properties": {
+          "role": {
+            "description": "The user's role inside the tenant.",
+            "examples": [
+              "owner"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "tenant_id": {
+            "description": "Opaque identifier of the user's tenant.",
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "user_id": {
+            "description": "Opaque identifier of the authenticated user.",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "tenant_id",
+          "role"
+        ],
+        "title": "MeResponse",
+        "type": "object"
+      },
+      "RegisterRequest": {
+        "additionalProperties": false,
+        "description": "Registration of a new tenant and its first user.",
+        "properties": {
+          "display_name": {
+            "description": "Human-readable name shown to other members of the tenant.",
+            "examples": [
+              "Ada Lovelace"
+            ],
+            "maxLength": 80,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "description": "Account address. Treated case-insensitively and stored normalised.",
+            "examples": [
+              "owner@example.invalid"
+            ],
+            "maxLength": 254,
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "description": "The account password. Sent once; never returned by any endpoint.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          },
+          "tenant_slug": {
+            "description": "Identifier of the tenant to create, unique across the deployment.",
+            "examples": [
+              "acme"
+            ],
+            "maxLength": 63,
+            "title": "Tenant Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "display_name",
+          "password",
+          "tenant_slug"
+        ],
+        "title": "RegisterRequest",
+        "type": "object"
+      },
+      "SessionStarted": {
+        "additionalProperties": false,
+        "description": "Result of a successful login.\n\nThe session identifier itself is never in the body: it travels in the `HttpOnly` session cookie.\nA client that cannot use cookies may instead present no credential here — this response is only\nabout the session's metadata.",
+        "properties": {
+          "consent_version": {
+            "description": "Version of the consent text this session was created under.",
+            "title": "Consent Version",
+            "type": "string"
+          },
+          "expires_at": {
+            "description": "When the session expires, as an RFC 3339 UTC timestamp.",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "tenant_id": {
+            "description": "Opaque identifier of the user's tenant.",
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "user_id": {
+            "description": "Opaque identifier of the authenticated user.",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "tenant_id",
+          "consent_version",
+          "expires_at"
+        ],
+        "title": "SessionStarted",
+        "type": "object"
       }
     }
   },
@@ -175,6 +355,147 @@
         "summary": "Liveness probe",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "description": "Verifies credentials and starts a session. The session identifier is set in an `HttpOnly` cookie together with a CSRF token; the body reports only session metadata. Every failure — unknown account, wrong password, suspended account, malformed address — returns the same 401.",
+        "operationId": "login_api_v1_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Start a session",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "description": "Revokes the session that authenticated the request and clears its cookies. Revoking an unknown or already-revoked session returns the same success: the caller cannot learn whether the identifier was live.",
+        "operationId": "logout_api_v1_auth_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Revoke the presented session",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "description": "Resolves the presented session into the actor it belongs to.",
+        "operationId": "me_api_v1_auth_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Describe the authenticated actor",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "description": "Creates a tenant and its first user, who owns it. The first user always receives the `owner` role. This endpoint is public: it is how credentials are obtained.",
+        "operationId": "register_api_v1_auth_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Register an account and create its tenant",
+        "tags": [
+          "auth"
         ]
       }
     }

@@ -1,0 +1,60 @@
+"""Domain errors.
+
+Two of these are security-relevant and are deliberately information-free:
+
+`AuthenticationFailed` and `AuthorizationDenied` carry **no reason**. Not an attribute, not a message,
+not a code. A reason in an exception is a reason one careless error handler away from a response body,
+and the difference between "this document belongs to another tenant" and "this document does not exist"
+is exactly what an attacker is probing for.
+
+The real reason is recorded in the audit log by the use case that denies, never by the caller that
+reports. See `app.domain.authorization.explain`, which exists for that single purpose.
+"""
+
+from __future__ import annotations
+
+
+class DomainError(Exception):
+    """Base class for everything this layer raises."""
+
+
+class InvalidValue(DomainError):
+    """A value failed validation. Not security-relevant: it describes the caller's own input."""
+
+
+class InvalidEmail(InvalidValue):
+    """The supplied address is not usable as an account identifier."""
+
+
+class InvalidDisplayName(InvalidValue):
+    """The supplied display name is not usable."""
+
+
+class AccountAlreadyExists(InvalidValue):
+    """An account already exists for the supplied address.
+
+    Deliberately NOT a security-relevant failure, and it is worth being explicit about why it is not
+    treated like the two below. Registration cannot hide whether an address is taken without also
+    refusing to tell a legitimate person that their own account exists, which requires an
+    email-verification flow to resolve properly. That flow is not in this package.
+
+    Known gap, recorded rather than papered over: registration enumerates addresses. Closing it is a
+    follow-up, and until then this class carries a message describing the caller's own input.
+    """
+
+
+class AuthenticationFailed(DomainError):
+    """Every authentication failure, with no indication of which one.
+
+    Unknown account, wrong password, expired session, revoked session, malformed session: one type. The
+    transport maps it to a single response, so the shape and timing of a failure cannot be used to learn
+    whether an account exists.
+    """
+
+
+class AuthorizationDenied(DomainError):
+    """Every authorization failure, with no indication of which one.
+
+    Wrong tenant, insufficient role, missing resource, someone else's resource: one type. The transport
+    maps it to a single response, so a caller cannot distinguish "not yours" from "does not exist".
+    """

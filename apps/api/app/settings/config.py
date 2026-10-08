@@ -41,6 +41,10 @@ class Settings(BaseSettings):
     celery_broker_url: str = "redis://redis:6379/1"
     celery_result_backend: str = "redis://redis:6379/2"
 
+    # Session cookies. Disabled by default so local plain-HTTP development and the test client work;
+    # any deployed environment must set this to true. See app/api/security.py.
+    session_cookie_secure: bool = False
+
 
 @lru_cache
 def get_settings() -> Settings:

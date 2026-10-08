@@ -24,10 +24,121 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a session
+         * @description Verifies credentials and starts a session. The session identifier is set in an `HttpOnly` cookie together with a CSRF token; the body reports only session metadata. Every failure — unknown account, wrong password, suspended account, malformed address — returns the same 401.
+         */
+        post: operations["login_api_v1_auth_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke the presented session
+         * @description Revokes the session that authenticated the request and clears its cookies. Revoking an unknown or already-revoked session returns the same success: the caller cannot learn whether the identifier was live.
+         */
+        post: operations["logout_api_v1_auth_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Describe the authenticated actor
+         * @description Resolves the presented session into the actor it belongs to.
+         */
+        get: operations["me_api_v1_auth_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register an account and create its tenant
+         * @description Creates a tenant and its first user, who owns it. The first user always receives the `owner` role. This endpoint is public: it is how credentials are obtained.
+         */
+        post: operations["register_api_v1_auth_register_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AccountCreated
+         * @description Result of a successful registration.
+         */
+        AccountCreated: {
+            /**
+             * Display Name
+             * @description Normalised display name.
+             */
+            display_name: string;
+            /**
+             * Email
+             * @description Normalised account address.
+             */
+            email: string;
+            /**
+             * Tenant Id
+             * @description Opaque identifier of the created tenant.
+             */
+            tenant_id: string;
+            /**
+             * Tenant Slug
+             * @description Identifier of the created tenant, as requested.
+             */
+            tenant_slug: string;
+            /**
+             * User Id
+             * @description Opaque identifier of the created user.
+             */
+            user_id: string;
+        };
         /**
          * ErrorBody
          * @description The error payload.
@@ -118,6 +229,104 @@ export interface components {
              */
             version: string;
         };
+        /**
+         * LoginRequest
+         * @description Verification of credentials, starting a session.
+         */
+        LoginRequest: {
+            /**
+             * Email
+             * @description Account address.
+             * @example owner@example.invalid
+             */
+            email: string;
+            /**
+             * Password
+             * @description The account password.
+             */
+            password: string;
+        };
+        /**
+         * MeResponse
+         * @description The authenticated actor. Profile fields arrive with persistence (F1-02).
+         */
+        MeResponse: {
+            /**
+             * Role
+             * @description The user's role inside the tenant.
+             * @example owner
+             */
+            role: string;
+            /**
+             * Tenant Id
+             * @description Opaque identifier of the user's tenant.
+             */
+            tenant_id: string;
+            /**
+             * User Id
+             * @description Opaque identifier of the authenticated user.
+             */
+            user_id: string;
+        };
+        /**
+         * RegisterRequest
+         * @description Registration of a new tenant and its first user.
+         */
+        RegisterRequest: {
+            /**
+             * Display Name
+             * @description Human-readable name shown to other members of the tenant.
+             * @example Ada Lovelace
+             */
+            display_name: string;
+            /**
+             * Email
+             * @description Account address. Treated case-insensitively and stored normalised.
+             * @example owner@example.invalid
+             */
+            email: string;
+            /**
+             * Password
+             * @description The account password. Sent once; never returned by any endpoint.
+             */
+            password: string;
+            /**
+             * Tenant Slug
+             * @description Identifier of the tenant to create, unique across the deployment.
+             * @example acme
+             */
+            tenant_slug: string;
+        };
+        /**
+         * SessionStarted
+         * @description Result of a successful login.
+         *
+         *     The session identifier itself is never in the body: it travels in the `HttpOnly` session cookie.
+         *     A client that cannot use cookies may instead present no credential here — this response is only
+         *     about the session's metadata.
+         */
+        SessionStarted: {
+            /**
+             * Consent Version
+             * @description Version of the consent text this session was created under.
+             */
+            consent_version: string;
+            /**
+             * Expires At
+             * @description When the session expires, as an RFC 3339 UTC timestamp.
+             */
+            expires_at: string;
+            /**
+             * Tenant Id
+             * @description Opaque identifier of the user's tenant.
+             */
+            tenant_id: string;
+            /**
+             * User Id
+             * @description Opaque identifier of the authenticated user.
+             */
+            user_id: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -143,6 +352,128 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthStatus"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    login_api_v1_auth_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionStarted"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    logout_api_v1_auth_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    me_api_v1_auth_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    register_api_v1_auth_register_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountCreated"];
                 };
             };
             /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */

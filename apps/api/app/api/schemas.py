@@ -71,3 +71,77 @@ class ErrorEnvelope(BaseModel):
             "reported failure can be traced without exposing internals."
         )
     )
+
+
+class RegisterRequest(BaseModel):
+    """Registration of a new tenant and its first user."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(
+        description="Account address. Treated case-insensitively and stored normalised.",
+        max_length=254,
+        examples=["owner@example.invalid"],
+    )
+    display_name: str = Field(
+        description="Human-readable name shown to other members of the tenant.",
+        max_length=80,
+        examples=["Ada Lovelace"],
+    )
+    password: str = Field(
+        description="The account password. Sent once; never returned by any endpoint.",
+        min_length=1,
+        max_length=1024,
+    )
+    tenant_slug: str = Field(
+        description="Identifier of the tenant to create, unique across the deployment.",
+        max_length=63,
+        examples=["acme"],
+    )
+
+
+class AccountCreated(BaseModel):
+    """Result of a successful registration."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tenant_id: str = Field(description="Opaque identifier of the created tenant.")
+    tenant_slug: str = Field(description="Identifier of the created tenant, as requested.")
+    user_id: str = Field(description="Opaque identifier of the created user.")
+    email: str = Field(description="Normalised account address.")
+    display_name: str = Field(description="Normalised display name.")
+
+
+class LoginRequest(BaseModel):
+    """Verification of credentials, starting a session."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(description="Account address.", max_length=254, examples=["owner@example.invalid"])
+    password: str = Field(description="The account password.", max_length=1024)
+
+
+class SessionStarted(BaseModel):
+    """Result of a successful login.
+
+    The session identifier itself is never in the body: it travels in the `HttpOnly` session cookie.
+    A client that cannot use cookies may instead present no credential here — this response is only
+    about the session's metadata.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    user_id: str = Field(description="Opaque identifier of the authenticated user.")
+    tenant_id: str = Field(description="Opaque identifier of the user's tenant.")
+    consent_version: str = Field(description="Version of the consent text this session was created under.")
+    expires_at: str = Field(description="When the session expires, as an RFC 3339 UTC timestamp.")
+
+
+class MeResponse(BaseModel):
+    """The authenticated actor. Profile fields arrive with persistence (F1-02)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    user_id: str = Field(description="Opaque identifier of the authenticated user.")
+    tenant_id: str = Field(description="Opaque identifier of the user's tenant.")
+    role: str = Field(description="The user's role inside the tenant.", examples=["owner"])

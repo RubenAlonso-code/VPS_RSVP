@@ -9,18 +9,23 @@ The API serves its paths under `/api`, matching the documented `API_BASE_URL`
 forwards that prefix without stripping it.
 
 `/api/healthz` is deliberately not under `/api/v1`: it is an operational endpoint, not a versioned
-product resource. Versioned resources arrive with Phase 1A.
+product resource. The versioned routes (`/api/v1/...`) start with the authentication endpoints of
+F1-01; every one of them resolves its actor through `app.api.security`, which the route-boundary test
+enforces.
 """
 
 from __future__ import annotations
 
 from fastapi import FastAPI
 
+from app.adapters.runtime import build_identity_service
+from app.api.auth import router as auth_router
 from app.api.errors import register_error_handlers
 from app.api.health import router as health_router
 from app.api.middleware import RequestIdMiddleware
 from app.api.openapi import build_openapi_schema
 from app.api.schemas import ErrorEnvelope
+from app.application.identity import IdentityService
 from app.settings.config import get_settings
 
 ERROR_ENVELOPE_DESCRIPTION = (
@@ -29,8 +34,13 @@ ERROR_ENVELOPE_DESCRIPTION = (
 )
 
 
-def create_app() -> FastAPI:
-    """Build the API application."""
+def create_app(identity_service: IdentityService | None = None) -> FastAPI:
+    """Build the API application.
+
+    `identity_service` is injectable so that tests can supply one wired to a movable clock and a
+    recording audit log; the default composition is in-memory and its sessions do not survive a
+    process restart, which is documented and is F1-02's job to replace.
+    """
     settings = get_settings()
 
     app = FastAPI(
@@ -45,6 +55,8 @@ def create_app() -> FastAPI:
     app.add_middleware(RequestIdMiddleware)
     register_error_handlers(app)
     app.include_router(health_router)
+    app.include_router(auth_router)
+    app.state.identity_service = identity_service or build_identity_service()
 
     app.openapi = lambda: build_openapi_schema(app)  # type: ignore[method-assign]
 
