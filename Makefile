@@ -4,17 +4,31 @@ SHELL := /bin/bash
 COMPOSE_FILES := -f compose.yaml -f infra/compose/local.yaml $(COMPOSE_EXTRA_FILES)
 COMPOSE := docker compose $(COMPOSE_FILES)
 
+# Tool images are pinned by version, not by `latest`, so a scan result is reproducible and a change in
+# a scanner's behaviour is a deliberate upgrade.
+GITLEAKS_IMAGE ?= zricethezav/gitleaks:v8.30.1
+TRIVY_IMAGE ?= aquasec/trivy:0.75.0
+TRIVY_CACHE_VOLUME ?= rsvp-trivy-cache
+
+# Pinned Python tooling lives in a virtualenv that is ignored by git.
+VENV := .venv
+PY := $(VENV)/bin
+PY_REQUIREMENTS := apps/api/requirements.txt apps/api/requirements-dev.txt
+
 .DEFAULT_GOAL := help
 .PHONY: help bootstrap build up down logs ps health shell-api clean-data \
         contracts contracts-check client client-check test-contract \
-        migrate migration seed lint typecheck test test-e2e test-smoke
+        tools lint format typecheck test secrets audit scan-images ci \
+        migrate migration seed test-e2e test-smoke
 
 help: ## Show the available targets
 	@echo "RSVP — available targets:"
-	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
+	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
 	@echo
-	@echo "Not implemented yet: migrate, migration, seed, lint, typecheck, test, test-e2e, test-smoke."
+	@echo "Not implemented yet: migrate, migration, seed, test-e2e, test-smoke."
 	@echo "Run 'make <target>' to see which package owns it."
+
+# --- environment (F0-02) -----------------------------------------------------------------------
 
 bootstrap: ## Create .env with locally generated secrets and check prerequisites
 	@scripts/bootstrap.sh
@@ -65,13 +79,88 @@ client: ## Generate the TypeScript types from the contract
 client-check: client ## Type-check the web application against the generated contract
 	npm --prefix apps/web run typecheck
 
-test-contract: ## Run contract tests: compatibility fixtures and the API error envelope
-	@echo "-- comparator tests (standard library)"
+# --- toolchain ---------------------------------------------------------------------------------
+# File targets, so a changed requirements file or lockfile reinstalls automatically. `make` decides
+# whether anything needs doing; no target has to remind the developer to install something first.
+
+$(VENV)/.installed: $(PY_REQUIREMENTS)
+	@echo "Setting up $(VENV) with the pinned tooling ..."
+	@test -d $(VENV) || python3 -m venv $(VENV)
+	@$(PY)/pip install -q --upgrade pip
+	@$(PY)/pip install -q -r apps/api/requirements.txt -r apps/api/requirements-dev.txt
+	@touch $@
+
+apps/web/node_modules: apps/web/package.json apps/web/package-lock.json
+	@echo "Installing web dependencies ..."
+	@npm --prefix apps/web ci --no-audit --no-fund
+
+packages/contracts/node_modules: packages/contracts/package.json packages/contracts/package-lock.json
+	@echo "Installing contract dependencies ..."
+	@npm --prefix packages/contracts ci --no-audit --no-fund
+
+tools: $(VENV)/.installed apps/web/node_modules packages/contracts/node_modules ## Install the pinned tooling
+	@echo "Tooling ready."
+
+# --- quality gates (F0-04) ---------------------------------------------------------------------
+# Every gate is a `make` target, and CI calls these same targets. A CI job with its own command line
+# would be a second source of truth, and the two would drift.
+
+lint: $(VENV)/.installed apps/web/node_modules ## Check formatting and lint Python and TypeScript
+	@echo "-- ruff check"
+	@$(PY)/ruff check .
+	@echo "-- ruff format --check (formatting is verified here, never applied)"
+	@$(PY)/ruff format --check .
+	@echo "-- eslint"
+	@npm --prefix apps/web run lint
+
+format: $(VENV)/.installed ## Apply Python formatting. MUTATES FILES: run before creating a review candidate
+	@$(PY)/ruff check --fix .
+	@$(PY)/ruff format .
+
+typecheck: $(VENV)/.installed apps/web/node_modules ## Check Python and TypeScript types
+	@echo "-- mypy"
+	@$(PY)/mypy
+	@echo "-- tsc"
+	@npm --prefix apps/web run typecheck
+
+test: $(VENV)/.installed ## Run every test suite
+	@echo "-- contract compatibility tests"
 	@python3 packages/contracts/tests/test_compatibility.py
-	@echo "-- error-envelope tests (API)"
-	@test -d .venv || python3 -m venv .venv
-	@.venv/bin/pip install -q -r apps/api/requirements.txt -r apps/api/requirements-dev.txt
-	@PYTHONPATH=apps/api .venv/bin/python -m pytest apps/api/tests -q
+	@echo "-- API tests"
+	@PYTHONPATH=apps/api $(PY)/python -m pytest apps/api/tests -q
+
+test-contract: test ## Run the contract tests (today the whole suite; unit tests arrive later)
+
+secrets: ## Scan git history for committed secrets
+	@echo "-- gitleaks (committed content only)"
+	@docker run --rm -v "$(CURDIR):/repo:ro" $(GITLEAKS_IMAGE) git /repo --config /repo/.gitleaks.toml --no-banner
+
+audit: $(VENV)/.installed ## Check dependencies for advisories (gate: high and critical, production only)
+	@echo "-- pip-audit: API runtime requirements"
+	@$(PY)/pip-audit --requirement apps/api/requirements.txt
+	@echo "-- pip-audit: development tooling"
+	@$(PY)/pip-audit --requirement apps/api/requirements-dev.txt
+	@echo "-- npm audit: production dependencies (web)"
+	@npm --prefix apps/web audit --omit=dev --audit-level=high
+	@echo "-- npm audit: production dependencies (contracts)"
+	@npm --prefix packages/contracts audit --audit-level=high
+	@echo "-- npm audit: full tree, REPORT ONLY (dev-only advisories with no upstream fix)"
+	@npm --prefix apps/web audit --audit-level=high || \
+		echo "   informational only: dev-only advisories are reported, not gated. See ADR 0008."
+
+scan-images: ## Scan the built images for critical vulnerabilities that have a fix
+	@for image in rsvp-api:latest rsvp-web:latest; do \
+		echo "-- $$image"; \
+		docker run --rm \
+			-v /var/run/docker.sock:/var/run/docker.sock \
+			-v $(TRIVY_CACHE_VOLUME):/root/.cache \
+			$(TRIVY_IMAGE) image --severity CRITICAL --ignore-unfixed --exit-code 1 \
+				--no-progress --scanners vuln $$image || exit 1; \
+	done
+
+ci: lint typecheck test contracts-check secrets audit ## Run every gate that runs locally, exactly as CI does
+	@echo
+	@echo "All quality gates passed."
 
 # Targets whose dependencies arrive in a later package. They fail loudly instead of doing nothing,
 # so that a documented command never silently succeeds without effect.
@@ -85,12 +174,12 @@ seed:
 	echo "       Development fixtures arrive with F0-05 (fixtures) and Phase 1A (seeding)."; \
 	exit 1
 
-lint typecheck test test-e2e:
+test-e2e:
 	@echo "ERROR: 'make $@' is not implemented yet."; \
-	echo "       Tooling and CI arrive with F0-04 — see docs/architecture/PLAN_RSVP.md."; \
+	echo "       Browser acceptance tests need the reading interface, which arrives with Phase 1C."; \
 	exit 1
 
 test-smoke:
 	@echo "ERROR: 'make test-smoke' is not implemented yet."; \
-	echo "       Use 'make health' for now; end-to-end smoke tests arrive with F0-04."; \
+	echo "       Use 'make health' for now; end-to-end smoke tests arrive with the reading interface."; \
 	exit 1

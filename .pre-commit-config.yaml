@@ -1,0 +1,49 @@
+# Pre-commit hooks (package F0-04).
+#
+# CHECK-ONLY, ON PURPOSE. None of these hooks rewrites a file. The plan's risk note for F0-04 forbids
+# hooks that mutate files after a review candidate is created, because the reviewed artifact would then
+# stop matching what the reviewer approved. That rules out the usual `end-of-file-fixer`,
+# `trailing-whitespace`, and auto-fixing formatter hooks.
+#
+# `make format` applies formatting deliberately, before a review candidate exists. Verification uses
+# `make lint`, which only checks.
+#
+# Install with: pre-commit install
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-added-large-files
+        args: ["--maxkb=1024"]
+      - id: check-merge-conflict
+      - id: check-json
+      - id: check-toml
+      - id: check-yaml
+      - id: detect-private-key
+      # Non-mutating, and they catch a real class of mistake in this repository: scripts invoked by the
+      # Makefile that lost their executable bit or their shebang.
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: .venv/bin/ruff check
+        language: system
+        files: \.py$
+        pass_filenames: false
+
+      - id: ruff-format-check
+        name: ruff format --check
+        entry: .venv/bin/ruff format --check
+        language: system
+        files: \.py$
+        pass_filenames: false
+
+      - id: gitleaks
+        name: gitleaks (committed content)
+        entry: make secrets
+        language: system
+        pass_filenames: false

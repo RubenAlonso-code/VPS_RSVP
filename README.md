@@ -26,7 +26,7 @@ boundaries) and F0-02 (local Compose environment).
 
 - Local Docker Compose environment, health checks, and configuration template — **F0-02**, done.
 - Shared API-contract workflow — **F0-03**, done.
-- Linting, typing, CI, and secret scanning — **F0-04**, not implemented.
+- Linting, typing, CI, and secret scanning — **F0-04**, done.
 - Test fixtures and golden formats — **F0-05**, not implemented.
 
 There is no reading interface yet: the web client is a placeholder shell, and the API serves only a
@@ -54,6 +54,23 @@ Notes:
 - External access and TLS are handled by `tailscale serve`, not by this stack.
 - Object storage is Garage, not MinIO: `minio/minio` is not anonymously pullable. See
   [docs/decisions/0006-object-storage-provider.md](docs/decisions/0006-object-storage-provider.md).
+
+## Quality gates
+
+```bash
+make ci     # lint, typecheck, test, contract check, secret scan, dependency audit
+```
+
+Individually: `make lint`, `make typecheck`, `make test`, `make contracts-check`, `make secrets`,
+`make audit`, and `make scan-images` (which needs the images built). `make lint` verifies formatting
+and never rewrites a file; `make format` applies formatting and is meant to be run before a review
+candidate exists.
+
+CI calls these same targets, so a command that works locally works in CI by construction. Every gate is
+described in [docs/development/tooling.md](docs/development/tooling.md), and the policy — including what
+is deliberately **not** gated — is in [ADR 0008](docs/decisions/0008-quality-gates.md).
+
+**The workflow has never executed:** this repository has no git remote.
 
 ## API contract
 

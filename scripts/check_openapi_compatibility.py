@@ -134,9 +134,7 @@ def _compare_enums(
         if direction == DIRECTION_REQUEST:
             report.compatible.append(Change(where, f"enum value added: {added}"))
         elif direction == DIRECTION_RESPONSE:
-            report.warnings.append(
-                Change(where, f"enum value added to a response: {added} (strict clients may break)")
-            )
+            report.warnings.append(Change(where, f"enum value added to a response: {added} (strict clients may break)"))
         else:
             report.warnings.append(Change(where, f"enum value added: {added} (direction not determinable)"))
 
@@ -235,9 +233,7 @@ def compare_schema(
             # A newly required response property is always present, so clients may safely rely on it.
             report.compatible.append(Change(f"{where}.{name}", "required response property added"))
         elif name in cand_required:
-            report.warnings.append(
-                Change(f"{where}.{name}", "required property added (direction not determinable)")
-            )
+            report.warnings.append(Change(f"{where}.{name}", "required property added (direction not determinable)"))
         else:
             report.compatible.append(Change(f"{where}.{name}", "property added"))
 
@@ -512,8 +508,7 @@ def main(argv: list[str] | None = None) -> int:
     version_bumped = base_version != cand_version
 
     print(
-        f"  contract version: {base_version} -> {cand_version}"
-        + ("  (bumped)" if version_bumped else "  (unchanged)")
+        f"  contract version: {base_version} -> {cand_version}" + ("  (bumped)" if version_bumped else "  (unchanged)")
     )
 
     _print_changes("BREAKING changes", report.breaking)

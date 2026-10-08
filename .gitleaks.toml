@@ -1,0 +1,43 @@
+# Secret-scanning configuration (package F0-04).
+#
+# The gate scans git history — content that was committed — rather than the working tree. A local
+# `.env` legitimately holds generated secrets, is ignored by git, and has never been committed;
+# scanning the filesystem would make the local gate fail permanently while CI passed, which is the
+# local/CI divergence the plan warns against.
+#
+# Measured when this file was written: the history scan reported 1 finding, the tree scan reported 8.
+# Seven of the eight are the local `.env`, which is correct and uninteresting because it is ignored.
+
+title = "RSVP secret scanning"
+
+[extend]
+# Extend the built-in ruleset rather than replacing it: replacing it would silently reduce coverage.
+useDefault = true
+
+[[allowlists]]
+description = """
+ONE false positive, and only because history cannot be edited.
+
+In an already-committed revision of `env.example`, the placeholder `<garage-admin-token>` was followed
+by the line `GARAGE_ZONE=dc1`. The generic API-key rule reads that as a key followed by a secret, and
+reported `GARAGE_ZONE=dc1` as a leaked credential. Nothing was leaked: `env.example` is a
+placeholders-only template.
+
+Two things were done, in this order:
+
+1. The template was reordered, so the pattern cannot occur again. That is the real fix.
+2. This entry covers the revision that is already in history. Reordering the file does not reorder the
+   commits, so without it the gate would stay red forever on a finding nobody can fix.
+
+The entry is deliberately narrow on both axes. `condition = "AND"` requires the path AND the content to
+match, and the content pattern is the placeholder text itself. A real credential written into
+`env.example` would not sit behind the literal string `garage-admin-token>`, so it is still detected.
+That precision is verified by scanning a file containing a real-looking credential in that path.
+"""
+condition = "AND"
+# Anchored at a path boundary rather than with ^...$: gitleaks reports a repository-relative path in
+# git mode and a prefixed path in dir mode, and an anchored pattern only matched the former. This form
+# works in both.
+paths = ['''(^|/)env\.example$''']
+regexTarget = "match"
+regexes = ['''garage-admin-token>''']

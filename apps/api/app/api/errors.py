@@ -111,7 +111,7 @@ async def http_exception_handler(request: Request, exc: Exception) -> JSONRespon
     subclass is never found in the base class's MRO, so routing failures would bypass the envelope and
     be returned as plain text. Registering the base class covers both.
     """
-    assert isinstance(exc, HTTPException)  # noqa: S101 - handler registration guarantees the type
+    assert isinstance(exc, HTTPException)
     code = _code_for(exc.status_code)
     detail = exc.detail if isinstance(exc.detail, str) else DEFAULT_MESSAGES.get(code, "Request failed.")
     return error_response(request, exc.status_code, code, detail)
@@ -119,12 +119,14 @@ async def http_exception_handler(request: Request, exc: Exception) -> JSONRespon
 
 async def validation_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     """Handle request validation failures, reporting each offending field."""
-    assert isinstance(exc, RequestValidationError)  # noqa: S101
+    assert isinstance(exc, RequestValidationError)
     details = [
         ErrorDetail(field=".".join(str(part) for part in error.get("loc", ())) or None, issue=error.get("msg", ""))
         for error in exc.errors()
     ]
-    return error_response(request, 422, ErrorCode.VALIDATION_ERROR, DEFAULT_MESSAGES[ErrorCode.VALIDATION_ERROR], details)
+    return error_response(
+        request, 422, ErrorCode.VALIDATION_ERROR, DEFAULT_MESSAGES[ErrorCode.VALIDATION_ERROR], details
+    )
 
 
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:

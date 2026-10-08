@@ -1,0 +1,135 @@
+name: CI
+
+# Every job calls a `make` target. The local commands and the CI commands are therefore literally the
+# same commands, which package F0-04 requires: a job with its own command line would be a second source
+# of truth, and the two would drift apart.
+#
+# KNOWN STATUS: this repository has no git remote, so this workflow has NEVER EXECUTED. It is validated
+# by construction — every step invokes a target exercised locally — and by running the same gate from a
+# fresh clone. It is not claimed to have run.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+  NODE_VERSION: "22"
+
+jobs:
+  lint:
+    name: Lint and formatting
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: apps/api/requirements-dev.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      # The Makefile installs whatever is missing, so no setup step has to remember what to install.
+      - run: make lint
+
+  typecheck:
+    name: Types
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: apps/api/requirements-dev.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: make typecheck
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: apps/api/requirements-dev.txt
+      - run: make test 2>&1 | tee /tmp/gate.log
+      # The only artifact published. It holds test output, never source document contents: the plan
+      # requires artifacts to be safe to publish, and a pytest report is. When document fixtures arrive
+      # (F0-05 and Phase 1), any new artifact must be scrubbed of extracted text before it is uploaded.
+      - name: Publish the test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-test-report
+          path: /tmp/gate.log
+          retention-days: 7
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The gate scans history, so it needs the history.
+          fetch-depth: 0
+      - run: make secrets
+
+  audit:
+    name: Dependency advisories
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: apps/api/requirements-dev.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: make audit
+
+  contracts:
+    name: API contract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The compatibility check compares against the contract on the base branch.
+          fetch-depth: 0
+      - run: make bootstrap
+      # The contract is generated inside the API image, so the image must exist first. `docker compose
+      # run` does not build on its own, which is why this is an explicit step rather than a hidden one.
+      - run: make build
+      - run: make contracts-check
+        env:
+          BASELINE_REF: origin/${{ github.base_ref || 'main' }}
+
+  image-scan:
+    name: Image vulnerabilities
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make bootstrap
+      - run: make build
+      - run: make scan-images

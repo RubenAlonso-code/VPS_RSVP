@@ -18,6 +18,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 REQUIRED_DIRECTORIES = (
+    ".github",
+    ".github/workflows",
     "apps",
     "apps/web",
     "apps/web/app",
@@ -64,6 +66,11 @@ REQUIRED_DIRECTORIES = (
 REQUIRED_FILES = (
     ".gitignore",
     ".dockerignore",
+    ".gitleaks.toml",
+    ".pre-commit-config.yaml",
+    ".github/workflows/ci.yml",
+    "ruff.toml",
+    "mypy.ini",
     "README.md",
     "CONTRIBUTING.md",
     "CODEOWNERS",
@@ -81,7 +88,9 @@ REQUIRED_FILES = (
     "docs/decisions/0005-reverse-proxy-entrypoint.md",
     "docs/decisions/0006-object-storage-provider.md",
     "docs/decisions/0007-contract-first-api-workflow.md",
+    "docs/decisions/0008-quality-gates.md",
     "docs/development/verification.md",
+    "docs/development/tooling.md",
     "infra/compose/local.yaml",
     "infra/proxy/Caddyfile",
     "infra/storage/Dockerfile",
@@ -100,6 +109,7 @@ REQUIRED_FILES = (
     "apps/api/app/contract/export.py",
     "apps/api/tests/test_error_envelope.py",
     "apps/web/Dockerfile",
+    "apps/web/eslint.config.mjs",
     "apps/web/lib/api-client.ts",
     "apps/web/package.json",
     "apps/web/package-lock.json",

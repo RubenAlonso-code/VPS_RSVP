@@ -1,14 +1,20 @@
 # Dependencies for the API and the Celery worker.
 #
-# Kept deliberately small for Phase 0. Deliberately absent:
-#   - spaCy, transformers, torch: NLP/model work, Phase 5. Several GB on a host with ~21 GB free.
+# Pinned exactly (package F0-04, step "pin tools"). Exact direct pins are what make a rebuild
+# reproducible; ranges only make it probable.
+#
+# Known limitation: transitive dependencies are still resolved at install time. A full lock file is a
+# follow-up the moment reproducibility stops being good enough; claiming more than this would be
+# inaccurate.
+#
+# Deliberately absent:
+#   - spaCy, transformers, torch: NLP and model work, Phase 5. Several GB on a host with ~16 GB free.
 #   - Tesseract and OCR tooling: Phase 2.
 #   - Database drivers and SQLAlchemy/Alembic: Phase 1A, when a domain model exists. The API needs no
-#     database client in F0-02 because dependency readiness is expressed through Compose health checks.
-#
-# Ranges, not exact pins: F0-04 owns tool pinning and lockfiles.
+#     database client before then because dependency readiness is expressed through Compose health
+#     checks.
 
-fastapi>=0.115,<1.0
-uvicorn[standard]>=0.32,<1.0
-celery[redis]>=5.4,<6.0
-pydantic-settings>=2.6,<3.0
+fastapi==0.143.0
+uvicorn[standard]==0.54.0
+celery[redis]==5.6.3
+pydantic-settings==2.15.0

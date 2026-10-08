@@ -35,6 +35,15 @@ make contracts-check  # Drift check plus compatibility classification
 make client           # Regenerate the TypeScript types
 make client-check     # Typecheck the web app against the generated types
 make test-contract    # Comparator tests and API error-envelope tests
+make ci               # Every quality gate, exactly as CI runs them
+make lint             # ruff check, ruff format --check, eslint
+make format           # Apply Python formatting (mutates files)
+make typecheck        # mypy and tsc
+make test             # All test suites
+make secrets          # Scan git history for committed secrets
+make audit            # Dependency advisories
+make scan-images      # Image vulnerabilities (needs the images built)
+make tools            # Install the pinned tooling without running anything
 ```
 
 These are documented in the plan but **do not exist yet**. Each fails with a message naming the
@@ -43,9 +52,17 @@ package that owns it, so a documented command can never silently do nothing:
 ```text
 make migrate / make migration   # Alembic migrations — Phase 1A
 make seed                       # development fixtures — F0-05 and Phase 1A
-make lint / typecheck / test / test-e2e   # tooling and CI — F0-04
-make test-smoke                 # end-to-end smoke tests — F0-04
+make test-e2e                   # browser acceptance — Phase 1C
+make test-smoke                 # end-to-end smoke tests — Phase 1C
 ```
+
+## Before you open a review
+
+Run `make ci`. It is the same gate CI runs.
+
+Formatting is applied by `make format`, which rewrites files. Run it **before** creating a review
+candidate, never after: a rewrite afterwards makes the reviewed artifact differ from what was approved.
+The pre-commit hooks are check-only for the same reason. Install them with `pre-commit install`.
 
 ## Reaching data services
 

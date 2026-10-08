@@ -12,12 +12,11 @@ to prove the handlers are actually wired into it.
 from __future__ import annotations
 
 import pytest
-from fastapi import APIRouter, FastAPI, Query
-from fastapi.testclient import TestClient
-
 from app.api.errors import ErrorCode, register_error_handlers
 from app.api.middleware import REQUEST_ID_HEADER, RequestIdMiddleware
 from app.main import create_app
+from fastapi import APIRouter, FastAPI, Query
+from fastapi.testclient import TestClient
 
 INTERNAL_DETAIL = "internal detail that must never reach the client"
 

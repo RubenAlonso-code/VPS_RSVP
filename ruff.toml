@@ -1,0 +1,25 @@
+# Python lint and formatting configuration (package F0-04).
+#
+# line-length 120 rather than the tool default of 88: the source, docstrings, and comments in this
+# repository are written to 120 columns, and reformatting to 88 would produce a large mechanical diff
+# that costs review attention without making anything clearer. The value is a decision, not a default.
+
+line-length = 120
+target-version = "py312"
+
+[lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # import sorting
+    "B",   # flake8-bugbear
+    "C4",  # flake8-comprehensions
+    "SIM", # flake8-simplify
+    "UP",  # pyupgrade
+    "RUF", # ruff-specific rules
+]
+
+[lint.per-file-ignores]
+# Test files assemble obviously fake values, and assertions are the point of the file.
+"apps/api/tests/*" = ["E501"]

@@ -1,9 +1,13 @@
 # Development and test dependencies for the API.
 #
 # Deliberately NOT installed in the runtime image: apps/api/Dockerfile installs requirements.txt only,
-# so the shipped image carries no test runner.
+# so the shipped image carries no test runner and no linter.
 #
-# Ranges, not exact pins: F0-04 owns tool pinning and lockfiles.
+# Pinned exactly (package F0-04, step "pin tools"). The CI workflow caches this file's hash.
 
-pytest>=8.0,<9.0
-httpx>=0.27,<1.0
+pytest==9.1.1
+httpx==0.28.1
+ruff==0.16.10
+mypy==2.4.0
+pip-audit==2.10.1
+pre-commit==4.6.2
