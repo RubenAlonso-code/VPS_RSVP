@@ -1,0 +1,342 @@
+{
+  "document": {
+    "id": "example-minimal",
+    "language": "en",
+    "title": "Minimal plain-text document"
+  },
+  "format_version": 1,
+  "nodes": [
+    {
+      "id": "node-1",
+      "source": {
+        "end": 54,
+        "start": 0
+      },
+      "text": "Reading speed is not the goal. A sustainable range is.",
+      "type": "paragraph"
+    },
+    {
+      "id": "node-2",
+      "source": {
+        "end": 127,
+        "start": 56
+      },
+      "text": "Comprehension, retention, and fatigue decide whether a speed is useful.",
+      "type": "paragraph"
+    },
+    {
+      "id": "node-3",
+      "source": {
+        "end": 204,
+        "start": 129
+      },
+      "text": "The platform measures all three and reports a range, never a single number.",
+      "type": "paragraph"
+    }
+  ],
+  "source": {
+    "media_type": "text/plain",
+    "path": "fixtures/txt/minimal.txt",
+    "sha256": "a029971da8fdd6e1000e4dbf3d4ee8cb2e02db35efd0d7d931ec940f888c6a0a",
+    "size_bytes": 205
+  },
+  "tokens": [
+    {
+      "index": 0,
+      "node_id": "node-1",
+      "source": {
+        "end": 7,
+        "start": 0
+      },
+      "text": "Reading"
+    },
+    {
+      "index": 1,
+      "node_id": "node-1",
+      "source": {
+        "end": 13,
+        "start": 8
+      },
+      "text": "speed"
+    },
+    {
+      "index": 2,
+      "node_id": "node-1",
+      "source": {
+        "end": 16,
+        "start": 14
+      },
+      "text": "is"
+    },
+    {
+      "index": 3,
+      "node_id": "node-1",
+      "source": {
+        "end": 20,
+        "start": 17
+      },
+      "text": "not"
+    },
+    {
+      "index": 4,
+      "node_id": "node-1",
+      "source": {
+        "end": 24,
+        "start": 21
+      },
+      "text": "the"
+    },
+    {
+      "index": 5,
+      "node_id": "node-1",
+      "source": {
+        "end": 30,
+        "start": 25
+      },
+      "text": "goal."
+    },
+    {
+      "index": 6,
+      "node_id": "node-1",
+      "source": {
+        "end": 32,
+        "start": 31
+      },
+      "text": "A"
+    },
+    {
+      "index": 7,
+      "node_id": "node-1",
+      "source": {
+        "end": 44,
+        "start": 33
+      },
+      "text": "sustainable"
+    },
+    {
+      "index": 8,
+      "node_id": "node-1",
+      "source": {
+        "end": 50,
+        "start": 45
+      },
+      "text": "range"
+    },
+    {
+      "index": 9,
+      "node_id": "node-1",
+      "source": {
+        "end": 54,
+        "start": 51
+      },
+      "text": "is."
+    },
+    {
+      "index": 10,
+      "node_id": "node-2",
+      "source": {
+        "end": 70,
+        "start": 56
+      },
+      "text": "Comprehension,"
+    },
+    {
+      "index": 11,
+      "node_id": "node-2",
+      "source": {
+        "end": 81,
+        "start": 71
+      },
+      "text": "retention,"
+    },
+    {
+      "index": 12,
+      "node_id": "node-2",
+      "source": {
+        "end": 85,
+        "start": 82
+      },
+      "text": "and"
+    },
+    {
+      "index": 13,
+      "node_id": "node-2",
+      "source": {
+        "end": 93,
+        "start": 86
+      },
+      "text": "fatigue"
+    },
+    {
+      "index": 14,
+      "node_id": "node-2",
+      "source": {
+        "end": 100,
+        "start": 94
+      },
+      "text": "decide"
+    },
+    {
+      "index": 15,
+      "node_id": "node-2",
+      "source": {
+        "end": 108,
+        "start": 101
+      },
+      "text": "whether"
+    },
+    {
+      "index": 16,
+      "node_id": "node-2",
+      "source": {
+        "end": 110,
+        "start": 109
+      },
+      "text": "a"
+    },
+    {
+      "index": 17,
+      "node_id": "node-2",
+      "source": {
+        "end": 116,
+        "start": 111
+      },
+      "text": "speed"
+    },
+    {
+      "index": 18,
+      "node_id": "node-2",
+      "source": {
+        "end": 119,
+        "start": 117
+      },
+      "text": "is"
+    },
+    {
+      "index": 19,
+      "node_id": "node-2",
+      "source": {
+        "end": 127,
+        "start": 120
+      },
+      "text": "useful."
+    },
+    {
+      "index": 20,
+      "node_id": "node-3",
+      "source": {
+        "end": 132,
+        "start": 129
+      },
+      "text": "The"
+    },
+    {
+      "index": 21,
+      "node_id": "node-3",
+      "source": {
+        "end": 141,
+        "start": 133
+      },
+      "text": "platform"
+    },
+    {
+      "index": 22,
+      "node_id": "node-3",
+      "source": {
+        "end": 150,
+        "start": 142
+      },
+      "text": "measures"
+    },
+    {
+      "index": 23,
+      "node_id": "node-3",
+      "source": {
+        "end": 154,
+        "start": 151
+      },
+      "text": "all"
+    },
+    {
+      "index": 24,
+      "node_id": "node-3",
+      "source": {
+        "end": 160,
+        "start": 155
+      },
+      "text": "three"
+    },
+    {
+      "index": 25,
+      "node_id": "node-3",
+      "source": {
+        "end": 164,
+        "start": 161
+      },
+      "text": "and"
+    },
+    {
+      "index": 26,
+      "node_id": "node-3",
+      "source": {
+        "end": 172,
+        "start": 165
+      },
+      "text": "reports"
+    },
+    {
+      "index": 27,
+      "node_id": "node-3",
+      "source": {
+        "end": 174,
+        "start": 173
+      },
+      "text": "a"
+    },
+    {
+      "index": 28,
+      "node_id": "node-3",
+      "source": {
+        "end": 181,
+        "start": 175
+      },
+      "text": "range,"
+    },
+    {
+      "index": 29,
+      "node_id": "node-3",
+      "source": {
+        "end": 187,
+        "start": 182
+      },
+      "text": "never"
+    },
+    {
+      "index": 30,
+      "node_id": "node-3",
+      "source": {
+        "end": 189,
+        "start": 188
+      },
+      "text": "a"
+    },
+    {
+      "index": 31,
+      "node_id": "node-3",
+      "source": {
+        "end": 196,
+        "start": 190
+      },
+      "text": "single"
+    },
+    {
+      "index": 32,
+      "node_id": "node-3",
+      "source": {
+        "end": 204,
+        "start": 197
+      },
+      "text": "number."
+    }
+  ]
+}

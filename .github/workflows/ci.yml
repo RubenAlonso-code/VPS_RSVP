@@ -26,7 +26,7 @@ env:
 
 jobs:
   lint:
-    name: Lint and formatting
+    name: Repository checks, lint, and formatting
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -41,6 +41,7 @@ jobs:
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
       # The Makefile installs whatever is missing, so no setup step has to remember what to install.
+      - run: make checks
       - run: make lint
 
   typecheck:

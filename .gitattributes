@@ -1,0 +1,11 @@
+# Byte-level attributes for the repository.
+#
+# Fixture files encode byte sequences on purpose: a byte order mark, invalid UTF-8, an embedded NUL,
+# CRLF line endings, zero-width and bidirectional characters. Git's normalisation would rewrite them on
+# checkout, and the fixtures would silently stop testing what they are named for.
+#
+# `-text` disables all text conversion for the fixture tree. This is a correctness requirement, not a
+# preference: without it, whether a fixture survives a clone depends on the client's `core.autocrlf`.
+
+packages/test-fixtures/fixtures/** -text
+packages/test-fixtures/fixtures/txt/crlf-newlines.txt -text

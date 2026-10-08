@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Active content</title>
+    <style>body { background: url("https://tracker.example.invalid/css-pixel.gif"); }</style>
+    <script src="https://collector.example.invalid/remote.js"></script>
+  </head>
+  <body onload="alert('onload')">
+    <h1>Active content</h1>
+    <p onclick="alert('click')">An element with an event handler attribute.</p>
+    <img src="x" onerror="alert('error')" alt="an image with an inline handler">
+    <a href="javascript:alert('href')">a script URL in a link</a>
+    <iframe src="https://collector.example.invalid/frame" title="a nested browsing context"></iframe>
+    <svg><animate onbegin="alert('svg')" attributeName="x" dur="1s"></animate></svg>
+    <p>Closing paragraph.</p>
+  </body>
+</html>

@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Entity-encoded markup</title>
+  </head>
+  <body>
+    <h1>Entity-encoded markup</h1>
+    <p>Decoded, this text becomes a script element: &lt;script&gt;alert(&quot;decoded&quot;)&lt;/script&gt;</p>
+    <p>Decoded, this becomes an event handler attribute: &lt;img src=x onerror=alert(1)&gt;</p>
+    <p>Decoded twice, it changes meaning again: &amp;lt;script&amp;gt;alert(2)&amp;lt;/script&amp;gt;</p>
+    <p>Entity-encoded colon and parentheses: javascript&amp;#58;alert&amp;#40;3&amp;#41;</p>
+    <p>The question this fixture poses: at which point is text decoded, and is it re-escaped before it
+      reaches a reader? A sanitizer that decodes after sanitizing has achieved nothing.</p>
+  </body>
+</html>

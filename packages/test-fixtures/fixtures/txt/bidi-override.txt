@@ -1,0 +1,1 @@
+Ordinary opening. ‮This text renders right to left.‬ Closing.

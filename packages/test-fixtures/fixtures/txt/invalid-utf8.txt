@@ -1,0 +1,3 @@
+Valid start.
+ÿþ not valid UTF-8.
+Valid end.

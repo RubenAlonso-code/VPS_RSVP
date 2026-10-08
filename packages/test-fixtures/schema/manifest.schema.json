@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rsvp.invalid/schemas/fixture-manifest.schema.json",
+  "title": "RSVP fixture manifest",
+  "description": "The inventory of test fixtures. Every fixture declares where it came from and what the ingestion policy is expected to do with it. Validated by packages/test-fixtures/validators.py, which supports only the keywords used here and fails on any keyword it does not implement.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "description", "fixtures"],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "enum": [1]
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "fixtures": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/fixture"
+      }
+    }
+  },
+  "$defs": {
+    "fixture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "path",
+        "media_type",
+        "encoding",
+        "language",
+        "purpose",
+        "taxonomy",
+        "expected_policy_outcome",
+        "provenance",
+        "sha256",
+        "size_bytes"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^fixtures/(txt|markdown|html)/[a-z0-9.-]+$"
+        },
+        "media_type": {
+          "type": "string",
+          "enum": ["text/plain", "text/markdown", "text/html"]
+        },
+        "encoding": {
+          "type": "string",
+          "enum": ["utf-8"]
+        },
+        "language": {
+          "type": "string",
+          "pattern": "^[a-z]{2}$"
+        },
+        "purpose": {
+          "type": "string",
+          "enum": ["smoke", "parser", "adversarial", "policy"]
+        },
+        "taxonomy": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          }
+        },
+        "expected_policy_outcome": {
+          "type": "string",
+          "enum": ["accepted", "accepted_after_sanitization", "rejected"]
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["origin", "author", "license", "created", "recipe", "contains_private_data"],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "enum": ["synthetic", "generated"]
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1
+        },
+        "license": {
+          "type": "string",
+          "enum": ["CC0-1.0"]
+        },
+        "created": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "recipe": {
+          "type": "string",
+          "minLength": 1
+        },
+        "contains_private_data": {
+          "description": "Only false is accepted. This is the machine-readable form of the F0-05 acceptance criterion 'no real or private data is present'.",
+          "type": "boolean",
+          "enum": [false]
+        }
+      }
+    }
+  }
+}

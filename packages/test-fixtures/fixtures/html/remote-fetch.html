@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>References to other origins</title>
+    <link rel="stylesheet" href="https://styles.example.invalid/site.css">
+    <link rel="preload" href="https://collector.example.invalid/preload" as="fetch">
+    <meta http-equiv="refresh" content="0; url=https://collector.example.invalid/redirect">
+  </head>
+  <body>
+    <h1>References to other origins</h1>
+    <img src="https://tracker.example.invalid/pixel.gif" alt="a remote pixel">
+    <video poster="https://media.example.invalid/poster.jpg"><source src="https://media.example.invalid/v.mp4"></video>
+    <object data="https://collector.example.invalid/object"></object>
+    <p>Every reference above points at a reserved invalid domain, so no request can reach a real host.</p>
+  </body>
+</html>

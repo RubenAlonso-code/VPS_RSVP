@@ -18,7 +18,7 @@ PY_REQUIREMENTS := apps/api/requirements.txt apps/api/requirements-dev.txt
 .DEFAULT_GOAL := help
 .PHONY: help bootstrap build up down logs ps health shell-api clean-data \
         contracts contracts-check client client-check test-contract \
-        tools lint format typecheck test secrets audit scan-images ci \
+        tools lint format typecheck test secrets audit scan-images ci checks \
         migrate migration seed test-e2e test-smoke
 
 help: ## Show the available targets
@@ -105,6 +105,14 @@ tools: $(VENV)/.installed apps/web/node_modules packages/contracts/node_modules 
 # Every gate is a `make` target, and CI calls these same targets. A CI job with its own command line
 # would be a second source of truth, and the two would drift.
 
+checks: $(VENV)/.installed ## Run the repository checks: tree, dependency boundaries, documentation links
+	@echo "-- repository tree"
+	@$(PY)/python scripts/check_repository_tree.py
+	@echo "-- dependency boundaries"
+	@$(PY)/python scripts/check_dependency_boundaries.py
+	@echo "-- documentation links"
+	@$(PY)/python scripts/check_doc_links.py
+
 lint: $(VENV)/.installed apps/web/node_modules ## Check formatting and lint Python and TypeScript
 	@echo "-- ruff check"
 	@$(PY)/ruff check .
@@ -126,6 +134,8 @@ typecheck: $(VENV)/.installed apps/web/node_modules ## Check Python and TypeScri
 test: $(VENV)/.installed ## Run every test suite
 	@echo "-- contract compatibility tests"
 	@python3 packages/contracts/tests/test_compatibility.py
+	@echo "-- fixture tests"
+	@python3 packages/test-fixtures/tests/test_fixtures.py
 	@echo "-- API tests"
 	@PYTHONPATH=apps/api $(PY)/python -m pytest apps/api/tests -q
 
@@ -158,7 +168,7 @@ scan-images: ## Scan the built images for critical vulnerabilities that have a f
 				--no-progress --scanners vuln $$image || exit 1; \
 	done
 
-ci: lint typecheck test contracts-check secrets audit ## Run every gate that runs locally, exactly as CI does
+ci: checks lint typecheck test contracts-check secrets audit ## Run every gate that runs locally, exactly as CI does
 	@echo
 	@echo "All quality gates passed."
 
@@ -171,7 +181,8 @@ migrate migration:
 
 seed:
 	@echo "ERROR: 'make seed' is not implemented yet."; \
-	echo "       Development fixtures arrive with F0-05 (fixtures) and Phase 1A (seeding)."; \
+	echo "       Seeding arrives with Phase 1A. The fixtures it will use already ship in"; \
+	echo "       packages/test-fixtures (F0-05)."; \
 	exit 1
 
 test-e2e:

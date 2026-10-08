@@ -36,6 +36,7 @@ make client           # Regenerate the TypeScript types
 make client-check     # Typecheck the web app against the generated types
 make test-contract    # Comparator tests and API error-envelope tests
 make ci               # Every quality gate, exactly as CI runs them
+make checks           # Repository tree, dependency boundaries, documentation links
 make lint             # ruff check, ruff format --check, eslint
 make format           # Apply Python formatting (mutates files)
 make typecheck        # mypy and tsc
@@ -83,6 +84,15 @@ python3 scripts/check_doc_links.py
 
 All three exit non-zero on failure. They resolve paths relative to their own location, so they can be
 run from the repository root or from anywhere else.
+
+## Adding a test fixture
+
+Fixtures live in [packages/test-fixtures](packages/test-fixtures/README.md), and adding one is a reviewed
+change rather than a copy-paste: it needs a declared purpose, taxonomy classes, provenance, and an
+expected policy outcome. The manifest carries computed digests and is regenerated, not edited by hand.
+
+Never add real or private data, and never add a binary fixture: the plan requires binary fixtures to stay
+out of history, so those classes carry an external recipe instead.
 
 ## Changing the API contract
 

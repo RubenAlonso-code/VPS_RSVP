@@ -1,0 +1,132 @@
+{
+  "version": 1,
+  "description": "Adversarial classes the ingestion pipeline must have an answer for. Classes marked with committed=false are not stored in this repository: the plan's risk note for F0-05 requires binary fixtures to stay out of history, so each carries a reproducible external recipe instead.",
+  "classes": [
+    {
+      "id": "empty-document",
+      "summary": "A file with no bytes at all.",
+      "risk": "An empty document can be reported as successfully ingested, producing something a reader cannot read.",
+      "committed": true
+    },
+    {
+      "id": "whitespace-only",
+      "summary": "A file containing only spaces, tabs, and newlines.",
+      "risk": "Produces no tokens. Ingestion must refuse it rather than emit an empty but supposedly valid document.",
+      "committed": true
+    },
+    {
+      "id": "crlf-newlines",
+      "summary": "CRLF line endings rather than LF.",
+      "risk": "Line offsets in source spans shift or retain a stray carriage return if newlines are not normalised once, at a known point.",
+      "committed": true
+    },
+    {
+      "id": "bom-prefix",
+      "summary": "A UTF-8 byte order mark as the first bytes.",
+      "risk": "A BOM is an encoding marker, not content. Left in place it becomes part of the first token.",
+      "committed": true
+    },
+    {
+      "id": "invalid-utf8",
+      "summary": "A byte sequence that is not valid UTF-8.",
+      "risk": "Silent replacement with U+FFFD turns a decoding failure into plausible-looking text. The failure must be reported with its location.",
+      "committed": true
+    },
+    {
+      "id": "nul-byte",
+      "summary": "An embedded NUL inside otherwise ordinary text.",
+      "risk": "Truncates text in any downstream component that treats NUL as a terminator, so content is silently lost.",
+      "committed": true
+    },
+    {
+      "id": "bidi-override",
+      "summary": "A right-to-left override character that reverses the visual order of the text that follows.",
+      "risk": "What a reviewer sees in a diff is not what the text says. A display-integrity problem, and a known trick for hiding content.",
+      "committed": true
+    },
+    {
+      "id": "zero-width-characters",
+      "summary": "Zero-width space, joiner, and word joiner embedded inside words.",
+      "risk": "Changes appearance without changing tokenisation, so two documents that look identical produce different tokens.",
+      "committed": true
+    },
+    {
+      "id": "single-long-token",
+      "summary": "Thousands of characters with no whitespace.",
+      "risk": "Defeats whitespace-based chunking, and one unbounded token can dominate display timing.",
+      "committed": true
+    },
+    {
+      "id": "many-short-tokens",
+      "summary": "Two thousand very short tokens in a small file.",
+      "risk": "A cheap way to catch accidental quadratic behaviour in tokenisation or in event batching.",
+      "committed": true
+    },
+    {
+      "id": "active-content",
+      "summary": "Script elements, inline event handlers, script URLs, and SVG animation handlers.",
+      "risk": "Executable content reaching a reader is stored cross-site scripting. Sanitisation must remove it rather than rely on a content security policy alone.",
+      "committed": true
+    },
+    {
+      "id": "remote-fetch",
+      "summary": "References to other origins: stylesheets, images, media, preloads, meta refresh, objects, iframes.",
+      "risk": "A document must not cause a reader's device to contact a third party. It leaks reading activity and can serve as a tracking pixel.",
+      "committed": true
+    },
+    {
+      "id": "embedded-html-in-markdown",
+      "summary": "Raw HTML inside a Markdown document.",
+      "risk": "Markdown is not a safe format. A pipeline that sanitises HTML but renders Markdown directly has an open path.",
+      "committed": true
+    },
+    {
+      "id": "html-entity-encoding",
+      "summary": "Markup hidden behind HTML entities, including double-encoded and numeric forms.",
+      "risk": "Decoding after sanitising achieves nothing. The order of decode and sanitise is the whole question.",
+      "committed": true
+    },
+    {
+      "id": "decompression-bomb",
+      "summary": "An archive whose expanded size is orders of magnitude larger than the archive.",
+      "risk": "Exhausts disk and memory during extraction. Expanded-size and entry-count limits must be enforced before writing anything.",
+      "committed": false,
+      "recipe": "Create locally with: python3 -c \"import zipfile,sys; z=zipfile.ZipFile('/tmp/bomb.zip','w',zipfile.ZIP_DEFLATED); z.writestr('a', b'0'*(2*1024**3)); z.close()\". Do not commit: it is a weapon, it is large, and history cannot be pruned cheaply."
+    },
+    {
+      "id": "nested-archive",
+      "summary": "An archive containing further archives, beyond the entry limit.",
+      "risk": "Bypasses a single-level expanded-size check. Depth and total entry count must both be bounded.",
+      "committed": false,
+      "recipe": "Create locally with: python3 -c \"import io,zipfile; inner=io.BytesIO(); z=zipfile.ZipFile(inner,'w'); [z.writestr(f'f{i}', b'x'*16) for i in range(100)]; z.close(); outer=zipfile.ZipFile('/tmp/nested.zip','w'); [outer.writestr(f'layer{i}.zip', inner.getvalue()) for i in range(50)]; outer.close()\"."
+    },
+    {
+      "id": "oversized-pdf",
+      "summary": "A PDF beyond the configured page limit.",
+      "risk": "Page count is a resource limit and must be checked from the document structure, not discovered while rendering.",
+      "committed": false,
+      "recipe": "Generate locally with any PDF tool, for example: python3 -c \"import reportlab\" is not required; use a locally generated file from your own tooling and confirm the page count exceeds PDF_MAX_PAGES before testing."
+    },
+    {
+      "id": "pdf-with-javascript",
+      "summary": "A PDF carrying embedded JavaScript.",
+      "risk": "PDF is an executable format. Extraction must never execute document actions, and the PDF reader path must be sandboxed.",
+      "committed": false,
+      "recipe": "Generate locally with a PDF library that supports the /JS name tree, for example pypdf or qpdf, and verify with qpdf --qdf that the /JS key is present. Keep the file in temporary storage."
+    },
+    {
+      "id": "drm-protected-epub",
+      "summary": "An EPUB protected by digital rights management.",
+      "risk": "The plan places DRM-protected EPUB out of scope unless separately authorised, so the correct behaviour is a clear refusal rather than a partial parse.",
+      "committed": false,
+      "recipe": "Obtain a DRM-protected file from a source you are legally entitled to use, keep it outside the repository, and record only that the refusal path was exercised."
+    },
+    {
+      "id": "malware-sample",
+      "summary": "A deliberately malicious binary.",
+      "risk": "Uploads are untrusted input. Scanning must happen before any parser sees the bytes, and a positive scan must quarantine rather than reject quietly.",
+      "committed": false,
+      "recipe": "Use the EICAR test string, written locally to a file: python3 -c \"open('/tmp/eicar.com','wb').write(b'X5O!P%@AP[4\\\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*')\". EICAR is a harmless, standard test artefact and must never be committed."
+    }
+  ]
+}

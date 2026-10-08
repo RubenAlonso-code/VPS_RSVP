@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rsvp.invalid/schemas/fixture-taxonomy.schema.json",
+  "title": "RSVP adversarial fixture taxonomy",
+  "description": "The classes of hostile input the ingestion pipeline must have an answer for. A class that is not committed must carry a reproducible recipe, so that the coverage claim is checkable rather than asserted.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "description", "classes"],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "enum": [1]
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "classes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/class"
+      }
+    }
+  },
+  "$defs": {
+    "class": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "summary", "risk", "committed"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "risk": {
+          "type": "string",
+          "minLength": 1
+        },
+        "committed": {
+          "type": "boolean"
+        },
+        "recipe": {
+          "description": "Required when committed is false: the reproducible way to produce the fixture locally without storing it.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

@@ -27,10 +27,10 @@ boundaries) and F0-02 (local Compose environment).
 - Local Docker Compose environment, health checks, and configuration template — **F0-02**, done.
 - Shared API-contract workflow — **F0-03**, done.
 - Linting, typing, CI, and secret scanning — **F0-04**, done.
-- Test fixtures and golden formats — **F0-05**, not implemented.
+- Test fixtures and quality conventions — **F0-05**, done.
 
-There is no reading interface yet: the web client is a placeholder shell, and the API serves only a
-health endpoint.
+**Phase 0 is complete.** There is no reading interface yet: the web client is a placeholder shell and the
+API serves a health endpoint. Extraction arrives in Phase 1B and the readers in Phase 1C.
 
 ## Run the stack locally
 
@@ -58,19 +58,29 @@ Notes:
 ## Quality gates
 
 ```bash
-make ci     # lint, typecheck, test, contract check, secret scan, dependency audit
+make ci     # repository checks, lint, typecheck, test, contract check, secret scan, dependency audit
 ```
 
-Individually: `make lint`, `make typecheck`, `make test`, `make contracts-check`, `make secrets`,
-`make audit`, and `make scan-images` (which needs the images built). `make lint` verifies formatting
-and never rewrites a file; `make format` applies formatting and is meant to be run before a review
-candidate exists.
+Individually: `make checks`, `make lint`, `make typecheck`, `make test`, `make contracts-check`,
+`make secrets`, `make audit`, and `make scan-images` (which needs the images built). `make lint` verifies
+formatting and never rewrites a file; `make format` applies formatting and is meant to be run before a
+review candidate exists.
 
 CI calls these same targets, so a command that works locally works in CI by construction. Every gate is
 described in [docs/development/tooling.md](docs/development/tooling.md), and the policy — including what
 is deliberately **not** gated — is in [ADR 0008](docs/decisions/0008-quality-gates.md).
 
 **The workflow has never executed:** this repository has no git remote.
+
+## Test fixtures
+
+Sample documents and the vocabulary that describes them live in
+[packages/test-fixtures](packages/test-fixtures/README.md): a generated manifest with provenance and an
+expected policy outcome per fixture, an adversarial taxonomy whose uncommitted classes carry
+reproducible recipes, a canonical golden format, and validators for personal data and credentials.
+
+Nothing there is real. Every fixture is authored in this repository, licensed `CC0-1.0`, and references
+only reserved `.invalid` domains.
 
 ## API contract
 

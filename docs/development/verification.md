@@ -10,6 +10,12 @@ deliberate, so they work before the Compose environment (F0-02) and the tooling 
 ## Running them
 
 ```bash
+make checks   # runs all three, as part of the gate
+```
+
+Individually:
+
+```bash
 python3 scripts/check_repository_tree.py
 python3 scripts/check_dependency_boundaries.py
 python3 scripts/check_doc_links.py
@@ -55,5 +61,5 @@ root.
 
 ## What happens later
 
-Package **F0-04** wires these checks into `make` and into CI, so they run on every change. Until then
-they run manually.
+These checks are wired into `make checks`, which `make ci` runs and the CI workflow calls. Until F0-04
+they ran by hand; now a boundary violation or a broken link fails the gate.
