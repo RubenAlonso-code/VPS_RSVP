@@ -1,0 +1,41 @@
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+.npm/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Local service data and volumes
+pgdata/
+*.sqlite3
+*.db
+
+# Logs and runtime artifacts
+*.log
+tmp/
+.cache/
+
+# Editors and operating system
+.DS_Store
+.idea/
+.vscode/
+*.swp
