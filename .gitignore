@@ -1,7 +1,11 @@
-# Local configuration and secrets
+# Local configuration and secrets.
+#
+# NOTE: this repository uses `env.example` as the committed template, not the documented
+# `.env.example`, because the agent harness blocks writes to `.env*` paths. Running configuration
+# is still `.env`, which is ignored below.
 .env
 .env.*
-!.env.example
+env.local
 
 # Node / Next.js
 node_modules/

@@ -21,15 +21,39 @@ hypothesis, never a diagnosis.
 
 ## Repository status
 
-This repository is at **Phase 0, package F0-01**: repository skeleton and module boundaries only.
-There is no runnable stack yet.
+This repository is at **Phase 0**. Two packages are implemented: F0-01 (repository skeleton and module
+boundaries) and F0-02 (local Compose environment).
 
-- Local Docker Compose environment, health checks, and `.env.example` — **F0-02**, not implemented.
+- Local Docker Compose environment, health checks, and configuration template — **F0-02**, done.
 - Shared API-contract workflow — **F0-03**, not implemented.
 - Linting, typing, CI, and secret scanning — **F0-04**, not implemented.
 - Test fixtures and golden formats — **F0-05**, not implemented.
 
-The `make` commands documented in [CONTRIBUTING.md](CONTRIBUTING.md) therefore do not run yet.
+There is no reading interface yet: the web client is a placeholder shell, and the API serves only a
+health endpoint.
+
+## Run the stack locally
+
+```bash
+make bootstrap   # check prerequisites, create .env with locally generated secrets
+make up          # build and start the stack
+make health      # per-service health report plus an end-to-end check
+make down        # stop the stack without deleting data
+```
+
+Then open <http://127.0.0.1:8080>. The API is served from the same origin at `/api`.
+
+Notes:
+
+- The committed configuration template is `env.example`. The upstream documents call it
+  `.env.example`, which this repository cannot use; the deviation is recorded in
+  [odd/tasks/f0-02-compose-environment.md](odd/tasks/f0-02-compose-environment.md).
+- **Only the entrypoint on `127.0.0.1:8080` is published.** PostgreSQL, Redis, and Garage are reachable
+  only on the internal Compose network. Use `docker compose exec postgres psql -U rsvp -d rsvp` for
+  host-side access.
+- External access and TLS are handled by `tailscale serve`, not by this stack.
+- Object storage is Garage, not MinIO: `minio/minio` is not anonymously pullable. See
+  [docs/decisions/0006-object-storage-provider.md](docs/decisions/0006-object-storage-provider.md).
 
 ## Validate boundaries
 

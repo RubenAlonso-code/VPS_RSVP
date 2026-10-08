@@ -1,0 +1,27 @@
+# Garage single-node configuration (F0-02).
+#
+# Secrets are deliberately absent. `rpc_secret` is supplied through GARAGE_RPC_SECRET and
+# `admin.admin_token` through GARAGE_ADMIN_TOKEN, both injected from .env by Compose. A committed
+# configuration file must never carry a secret.
+#
+# See docs/decisions/0006-object-storage-provider.md for why this is Garage and not MinIO.
+
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "sqlite"
+
+# Single node, one replica: consistency is trivially achievable, and the stack is for local work.
+replication_factor = 1
+consistency_mode = "consistent"
+
+rpc_bind_addr = "[::]:3901"
+rpc_public_addr = "127.0.0.1:3901"
+
+[s3_api]
+# Matches OBJECT_STORAGE_REGION in .env.
+s3_region = "local"
+api_bind_addr = "[::]:3900"
+root_domain = ".s3.garage.localhost"
+
+[admin]
+api_bind_addr = "[::]:3903"

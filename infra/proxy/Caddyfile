@@ -1,0 +1,30 @@
+# Single entrypoint for the local RSVP stack.
+#
+# Routing contract, from the configuration documented in docs/architecture/README.md:
+#   APP_BASE_URL = http://localhost:8080
+#   API_BASE_URL = http://localhost:8080/api
+#
+# The API serves its own paths under /api (for example GET /api/v1/documents/{id}/content), so the
+# /api prefix is forwarded as-is and must NOT be stripped.
+#
+# Plain HTTP only. TLS and external exposure belong to `tailscale serve`, not to this container.
+
+{
+	# No hostname is configured, so automatic HTTPS would only add noise and log warnings.
+	auto_https off
+	admin off
+}
+
+:80 {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy api:8000 {
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

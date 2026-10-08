@@ -1,0 +1,86 @@
+# Local overlay for the RSVP stack. Applied on top of compose.yaml by the Makefile.
+#
+# Only the entrypoint is published, on loopback. This host has no firewall installed, so a service
+# published on 0.0.0.0 would be reachable immediately. External access is provided by
+# `tailscale serve`, which reaches 127.0.0.1:8080.
+#
+# Data services (PostgreSQL, Redis, Garage) publish nothing: they are reachable only over the internal
+# `backend` network. Note that a container attached solely to an internal network CANNOT publish
+# ports — Docker silently drops the binding without reporting an error — so declaring one would be a
+# lie rather than a safety measure. Host-side access uses `docker compose exec`, for example:
+#   docker compose exec postgres psql -U rsvp -d rsvp
+#
+# Resource limits are sized for this host: 2 vCPU, 11 GB RAM, ~21 GB free disk. They are deliberately
+# below the machine total so that one runaway service cannot take the whole stack down.
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+
+  redis:
+    restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+
+  garage:
+    restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+
+  garage-init:
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+
+  api:
+    restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 768m
+
+  worker:
+    restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+
+  web:
+    restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+
+  proxy:
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:80"
+    restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 128m

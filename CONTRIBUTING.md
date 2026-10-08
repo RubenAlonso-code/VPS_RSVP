@@ -13,28 +13,42 @@ respect its prerequisites; each package states its own acceptance criteria and v
 
 ## Repository state
 
-The repository is at Phase 0, package F0-01. Only the skeleton and the dependency rules exist.
+The repository is at Phase 0. F0-01 (skeleton and module boundaries) and F0-02 (local Compose
+environment) are implemented. The web client is a placeholder shell and the API serves only a health
+endpoint; the reading features arrive in Phase 1C.
 
 ## Contributor commands
 
-> **Not implemented yet.** These commands are documented in the plan and arrive later in Phase 0.
-> `make bootstrap`, `make up`, `make health`, and `make down` require the Compose environment
-> (**F0-02**). `make lint`, `make typecheck`, and `make test` require the tooling and CI package
-> (**F0-04**). Nothing in this list runs today.
+These work today:
 
-```text
-make bootstrap        # Check tools, create local buckets, install/build dependencies
-make up               # Start the stack
+```bash
+make bootstrap        # Check prerequisites, create .env with locally generated secrets
+make up               # Build and start the stack
 make down             # Stop the stack without deleting data
 make logs             # Follow application logs
-make migrate          # Apply database migrations
-make seed             # Load synthetic development fixtures
-make lint             # Run format and static checks
-make typecheck        # Type-check TypeScript and Python
-make test             # Run unit and integration tests
-make test-e2e         # Run browser acceptance tests
-make test-smoke       # Validate the running stack
+make ps               # List services and their state
+make health           # Per-service health report plus an end-to-end check
+make shell-api        # Open a shell in the API container
 make clean-data       # Destructive: remove local volumes after confirmation
+```
+
+These are documented in the plan but **do not exist yet**. Each fails with a message naming the
+package that owns it, so a documented command can never silently do nothing:
+
+```text
+make migrate / make migration   # Alembic migrations — Phase 1A
+make seed                       # development fixtures — F0-05 and Phase 1A
+make lint / typecheck / test / test-e2e   # tooling and CI — F0-04
+make test-smoke                 # end-to-end smoke tests — F0-04
+```
+
+## Reaching data services
+
+Only the entrypoint (`127.0.0.1:8080`) is published on the host. PostgreSQL, Redis, and Garage are on
+the internal Compose network and publish nothing, so use `docker compose exec`:
+
+```bash
+docker compose -f compose.yaml -f infra/compose/local.yaml exec postgres psql -U rsvp -d rsvp
 ```
 
 ## Commands that work today
