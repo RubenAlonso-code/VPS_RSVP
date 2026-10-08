@@ -70,7 +70,8 @@ CI calls these same targets, so a command that works locally works in CI by cons
 described in [docs/development/tooling.md](docs/development/tooling.md), and the policy — including what
 is deliberately **not** gated — is in [ADR 0008](docs/decisions/0008-quality-gates.md).
 
-**The workflow has never executed:** this repository has no git remote.
+**The workflow has not executed yet:** it is introduced on a feature branch and no run has been
+triggered. It first runs when a pull request carrying it is opened, or once it reaches `main`.
 
 ## Test fixtures
 

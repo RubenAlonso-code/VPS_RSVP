@@ -1,6 +1,7 @@
 # Ownership metadata for the RSVP repository.
 #
-# PLACEHOLDER: `@rsvp-maintainers` is a placeholder team that does not exist yet.
-# Replace it with the real GitHub team or usernames before enabling required reviews.
+# A single owner covers the whole repository. Replace with per-area owners as the codebase grows, and
+# note that an entry naming a team or user that does not exist produces an invalid-owner warning on
+# every pull request rather than failing loudly.
 
-* @rsvp-maintainers
+* @RubenAlonso-code

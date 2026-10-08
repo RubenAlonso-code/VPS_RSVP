@@ -2,7 +2,7 @@
 
 **Source:** `docs/architecture/PLAN_RSVP.md`, Phase 0 — Foundation and engineering system
 **Branch:** `feature/f0-05-test-fixtures`
-**Status:** implemented — awaiting explicit authorization for the work-unit commit
+**Status:** complete — F0-05 closed at commit `9e685a3`, and Phase 0 closed with it
 
 ## Goal
 
@@ -78,7 +78,7 @@ Phase 1B has something trustworthy to parse and a defined way to compare results
 - [x] F0-05-e — Fixture tests: inventory, provenance, scans, and self-tests.
 - [x] F0-05-f — Golden-review guide, package README, ADR 0009, Makefile and tree-check wiring.
 - [x] V-1 — Gate and three isolated deliberate failures.
-- [ ] C-1 — Work-unit commit.
+- [x] C-1 — Work-unit commit: `9e685a3` (41 files, 2787 insertions).
 
 ## Evidence
 
@@ -155,7 +155,15 @@ because the repository has no remote.
 
 ### Work-unit commit
 
-Pending authorisation.
+| Field | Value |
+| --- | --- |
+| Hash | `9e685a3bc03ce27442ebbc93e25c02077786ef4a` |
+| Short | `9e685a3` |
+| Branch | `feature/f0-05-test-fixtures`, branched from `main` before the first write |
+| Author | `RSVP Maintainers <maintainers@rsvp.invalid>` (repository-local placeholder identity) |
+| Subject | `feat(fixtures): add safe fixtures, adversarial taxonomy, and golden format` |
+| Diff | 41 files changed, 2787 insertions(+), 16 deletions(-) |
+| Working tree after commit | clean |
 
 ## Blockers and notes
 

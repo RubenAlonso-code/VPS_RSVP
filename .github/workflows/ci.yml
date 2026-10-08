@@ -4,9 +4,12 @@ name: CI
 # same commands, which package F0-04 requires: a job with its own command line would be a second source
 # of truth, and the two would drift apart.
 #
-# KNOWN STATUS: this repository has no git remote, so this workflow has NEVER EXECUTED. It is validated
-# by construction — every step invokes a target exercised locally — and by running the same gate from a
-# fresh clone. It is not claimed to have run.
+# KNOWN STATUS: this workflow has NOT EXECUTED YET. It lives on a feature branch and no run has been
+# triggered, because the job triggers on pushes to `main` and `main` does not carry this file. It is
+# validated by construction — every step invokes a target exercised locally — and by running the same
+# gate from a fresh clone. The first real run is expected when a pull request carrying this file is
+# opened, and that run is what turns the F0-04 acceptance criterion from hand-verified into
+# platform-verified.
 
 on:
   push:
