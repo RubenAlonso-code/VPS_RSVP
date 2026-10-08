@@ -2,7 +2,7 @@
 
 **Source:** `docs/architecture/PLAN_RSVP.md`, Phase 0 — Foundation and engineering system
 **Branch:** `feature/f0-04-tooling-and-ci`
-**Status:** implemented — awaiting explicit authorization for the work-unit commit
+**Status:** complete — F0-04 closed at commit `526f6bb`
 
 ## Goal
 
@@ -90,8 +90,9 @@ detection consistent — the same commands locally and in CI, with failures that
 - [x] F0-04-e — CI workflow.
 - [x] F0-04-f — Check-only pre-commit hooks.
 - [x] F0-04-g — Tooling documentation and ADR 0008.
-- [x] V-1 — Local gate and three deliberate failures. Clean-clone run happens after the commit, because a clone only sees committed content.
-- [ ] C-1 — Work-unit commit.
+- [x] V-1 — Local gate and three deliberate failures.
+- [x] V-2 — Clean-clone run against the committed state: every gate, including the Docker-dependent ones.
+- [x] C-1 — Work-unit commit: `526f6bb` (21 files, 5590 insertions).
 
 ## Evidence
 
@@ -140,9 +141,40 @@ The workflow at `.github/workflows/ci.yml` has **never executed**: this reposito
 - Formatting normalisation touched only 3 files, in 10 insertions and 14 deletions.
 - Known limitation, stated rather than implied: transitive Python dependencies are still resolved at install time. A full lock file is a follow-up.
 
+### The acceptance criterion: the gate on a clean checkout (V-2)
+
+A clone only contains committed content, so this had to run after the commit. Cloned
+`526f6bb` into a fresh directory and ran the gate there:
+
+| Step | Result |
+| --- | --- |
+| `git clone` | 105 tracked files, commit `526f6bb` |
+| Is there a `.env` in the clone? | **No.** Only `env.example`. Secrets are not committed. |
+| `make help` (the default goal) | lists every target |
+| `make tools` | exit 0 — installed the pinned tooling from scratch |
+| `make lint` | exit 0 |
+| `make typecheck` | exit 0 |
+| `make test` | exit 0 — 16 comparator tests, 13 API tests |
+| `make secrets` | exit 0 — `no leaks found` |
+| `make audit` | exit 0 |
+| `make bootstrap` | exit 0 — generated a local `.env` |
+| `make build` | exit 0 |
+| `make contracts-check` | exit 0 |
+
+This is the closest available substitute for "CI runs from a clean checkout", given that the
+repository has no remote. Every job in the workflow reduces to one of these steps.
+
 ### Work-unit commit
 
-Pending authorisation.
+| Field | Value |
+| --- | --- |
+| Hash | `526f6bb444604f39576cc2b50c6e414ce86c824a` |
+| Short | `526f6bb` |
+| Branch | `feature/f0-04-tooling-and-ci`, branched from `main` before the first write |
+| Author | `RSVP Maintainers <maintainers@rsvp.invalid>` (repository-local placeholder identity) |
+| Subject | `feat(tooling): add quality gates, secret scanning, and CI` |
+| Diff | 21 files changed, 5590 insertions(+), 220 deletions(-) |
+| Working tree after commit | clean |
 
 ## Blockers and notes
 
