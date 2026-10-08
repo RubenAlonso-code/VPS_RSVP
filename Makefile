@@ -19,13 +19,13 @@ PY_REQUIREMENTS := apps/api/requirements.txt apps/api/requirements-dev.txt
 .PHONY: help bootstrap build up down logs ps health shell-api clean-data \
         contracts contracts-check client client-check test-contract \
         tools lint format typecheck test secrets audit scan-images ci checks \
-        migrate migration seed test-e2e test-smoke
+        migrate migration seed test-schema test-e2e test-smoke
 
 help: ## Show the available targets
 	@echo "RSVP — available targets:"
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
 	@echo
-	@echo "Not implemented yet: migrate, migration, seed, test-e2e, test-smoke."
+	@echo "Not implemented yet: test-e2e, test-smoke."
 	@echo "Run 'make <target>' to see which package owns it."
 
 # --- environment (F0-02) -----------------------------------------------------------------------
@@ -172,18 +172,39 @@ ci: checks lint typecheck test contracts-check secrets audit ## Run every gate t
 	@echo
 	@echo "All quality gates passed."
 
+# --- database (F1-02) ---------------------------------------------------------------------------
+# Migrations and seeding run inside the API container, like the contract export: one image, one
+# source of truth, no host-side Python dependency (ADR 0011). The image carries only app/, so
+# alembic.ini and migrations/ are volume-mounted read-only, exactly like the schema tests mount
+# apps/api.
+
+# The revision message for `make migration`, overridable per invocation.
+MSG ?= describe the change
+
+migrate: ## Apply database migrations up to head inside the API container
+	$(COMPOSE) run --rm --no-deps -T \
+		-v "$(PWD)/apps/api/alembic.ini:/app/alembic.ini:ro" \
+		-v "$(PWD)/apps/api/migrations:/app/migrations:ro" \
+		api alembic upgrade head
+
+migration: ## Generate a new Alembic revision (set the message with: make migration MSG="what it changes")
+	@echo "Writing an empty revision to apps/api/migrations/versions/. Open the generated file and:"
+	@echo "  - fill in upgrade() and downgrade() (downgrade drops what upgrade created, see ADR 0011);"
+	@echo "  - keep the module docstring's schema rationale current."
+	$(COMPOSE) run --rm --no-deps -T \
+		-v "$(PWD)/apps/api/alembic.ini:/app/alembic.ini:ro" \
+		-v "$(PWD)/apps/api/migrations:/app/migrations:ro" \
+		api alembic revision -m "$(MSG)"
+
+seed: ## Seed the database with synthetic tenants and users (idempotent, no private data)
+	$(COMPOSE) run --rm --no-deps -T api python -m app.seed
+
+test-schema: ## Run the schema tests against the compose PostgreSQL (they build their own throwaway database)
+	$(COMPOSE) build api
+	$(COMPOSE) run --rm --no-deps -T -v "$(PWD)/apps/api:/src:ro" api sh -c "cd /src && python tests/test_schema.py"
+
 # Targets whose dependencies arrive in a later package. They fail loudly instead of doing nothing,
 # so that a documented command never silently succeeds without effect.
-migrate migration:
-	@echo "ERROR: 'make $@' is not implemented yet."; \
-	echo "       Database migrations (Alembic) arrive with Phase 1A — see docs/architecture/PLAN_RSVP.md."; \
-	exit 1
-
-seed:
-	@echo "ERROR: 'make seed' is not implemented yet."; \
-	echo "       Seeding arrives with Phase 1A. The fixtures it will use already ship in"; \
-	echo "       packages/test-fixtures (F0-05)."; \
-	exit 1
 
 test-e2e:
 	@echo "ERROR: 'make $@' is not implemented yet."; \

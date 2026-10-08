@@ -10,11 +10,17 @@
 # Deliberately absent:
 #   - spaCy, transformers, torch: NLP and model work, Phase 5. Several GB on a host with ~16 GB free.
 #   - Tesseract and OCR tooling: Phase 2.
-#   - Database drivers and SQLAlchemy/Alembic: Phase 1A, when a domain model exists. The API needs no
-#     database client before then because dependency readiness is expressed through Compose health
-#     checks.
 
 fastapi==0.143.0
 uvicorn[standard]==0.54.0
 celery[redis]==5.6.3
 pydantic-settings==2.15.0
+
+# Persistence stack (package F1-02, ADR 0011). Synchronous SQLAlchemy 2.0 with psycopg 3, not
+# asyncpg: the F1-01 repository ports are synchronous by design (pure use cases, sync protocols),
+# and an async driver would fork the ports or push async through the use cases. FastAPI sync
+# endpoints run in the threadpool, so a sync engine blocks nothing the API does not already block.
+# The `[binary]` extra ships prebuilt wheels, so the image needs no compiler toolchain.
+sqlalchemy==2.0.44
+alembic==1.17.0
+psycopg[binary]==3.2.12

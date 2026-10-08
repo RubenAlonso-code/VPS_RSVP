@@ -56,7 +56,9 @@ def create_app(identity_service: IdentityService | None = None) -> FastAPI:
     register_error_handlers(app)
     app.include_router(health_router)
     app.include_router(auth_router)
-    app.state.identity_service = identity_service or build_identity_service()
+    # Durable when DATABASE_URL is set (Compose always sets it); in-memory otherwise, so unit tests
+    # and offline development need no database. See app/adapters/runtime.py and ADR 0011.
+    app.state.identity_service = identity_service or build_identity_service(database_url=settings.database_url)
 
     app.openapi = lambda: build_openapi_schema(app)  # type: ignore[method-assign]
 

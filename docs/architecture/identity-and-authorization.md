@@ -46,8 +46,11 @@ later cannot be added without an actor and a tenant. The pieces, from the inside
 
 ## Deliberate limitations
 
-- **Sessions are in memory and do not survive a process restart.** Durability is F1-02's job
-  (PostgreSQL schema and migration discipline). The endpoints are not a persistent implementation yet.
+- **Sessions are durable only when `DATABASE_URL` is set.** With a database URL,
+  `build_identity_service` wires the PostgreSQL repositories behind the same ports and sessions,
+  users, credentials, and audit events survive a restart (ADR 0011, package F1-02); when it is
+  empty — unit tests, offline development — the in-memory adapters remain and nothing survives the
+  process. The endpoints do not change shape either way.
 - **Registration enumerates addresses.** `AccountAlreadyExists` is documented in
   `app/domain/errors.py` as a known gap; closing it needs an email-verification flow this package does
   not have.
