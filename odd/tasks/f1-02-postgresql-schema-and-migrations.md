@@ -93,7 +93,11 @@ They arrive as later migrations in the documented order.
 - [x] F1-02-f — Makefile wiring (migrate/migration/seed/test-schema), ADR 0011, docs touch-ups.
 - [x] V-1 — `make ci` + `make migrate` + `make test-schema` against compose postgres; deliberate
       failure (constraint violation) observed.
-- [ ] C-1 — Work-unit commit.
+- [x] C-1 — Work-unit commit.
+
+**C-1 commit identity:** `e4770d1` — `feat(persistence): establish the PostgreSQL identity schema and
+migration discipline` (full SHA `e4770d1` as recorded by `git log`; 16 files, ~1703 changed lines) on
+`feature/f1-02-postgresql-schema-and-migrations`, based on `feature/f1-01-...` at `d319b85`.
 
 ## Evidence
 
