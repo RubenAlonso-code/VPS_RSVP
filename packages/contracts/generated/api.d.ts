@@ -104,6 +104,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a document
+         * @description Creates a document owned by the calling user, in their tenant. The document is metadata only; its original bytes arrive by the upload endpoints. Requires an authenticated actor.
+         */
+        post: operations["create_document_api_v1_documents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a resumable upload for a document
+         * @description Starts a multipart upload owned by the calling user and returns one short-lived presigned PUT URL per expected part, derived from the declared size. The declared size is refused when it exceeds the quota; the URLs are bearer capabilities and are returned here only.
+         */
+        post: operations["start_upload_api_v1_documents__document_id__uploads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/uploads/{upload_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Describe the state of an upload
+         * @description Returns the calling user's view of one of their uploads. The response describes state only and never carries a presigned URL; resume by requesting new URLs from the part-urls endpoint.
+         */
+        get: operations["upload_status_api_v1_uploads__upload_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/uploads/{upload_id}/abort": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Abort an upload and remove its stored parts
+         * @description Aborts an owned upload and removes everything it put into storage. Aborting an already aborted or expired upload succeeds as a no-op; aborting a completed upload is refused, because its bytes are the document's original.
+         */
+        post: operations["abort_upload_api_v1_uploads__upload_id__abort_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/uploads/{upload_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete an upload from its committed parts
+         * @description Assembles the reported parts server-side, streams the result to compute its SHA-256, and records the object. The assembled size is checked against the quota after assembly; an over-quota result is removed, never kept.
+         */
+        post: operations["complete_upload_api_v1_uploads__upload_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/uploads/{upload_id}/part-urls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Re-issue presigned PUT URLs for parts of an upload
+         * @description Returns fresh short-lived presigned PUT URLs for the requested part numbers of an active, owned upload. Re-issuing a part the client already uploaded is expected usage: the previous link expired, not the part.
+         */
+        post: operations["reissue_part_urls_api_v1_uploads__upload_id__part_urls_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -138,6 +258,72 @@ export interface components {
              * @description Opaque identifier of the created user.
              */
             user_id: string;
+        };
+        /**
+         * CommittedPartBody
+         * @description One part the client reports as uploaded, with the ETag storage returned for it.
+         */
+        CommittedPartBody: {
+            /**
+             * Etag
+             * @description The ETag the part's PUT response returned. Required, never guessed.
+             */
+            etag: string;
+            /**
+             * Part Number
+             * @description The multipart part number, starting at 1.
+             * @example 1
+             */
+            part_number: number;
+        };
+        /**
+         * CompleteUploadRequest
+         * @description Committed parts of an upload, in ascending part-number order, without gaps the client means to keep.
+         */
+        CompleteUploadRequest: {
+            /**
+             * Parts
+             * @description The parts to assemble, with strictly increasing, distinct part numbers and the ETags the PUT responses returned.
+             */
+            parts: components["schemas"]["CommittedPartBody"][];
+        };
+        /**
+         * CreateDocumentRequest
+         * @description Creation of a document: metadata only, its original bytes arrive by upload.
+         */
+        CreateDocumentRequest: {
+            /**
+             * Title
+             * @description Human-readable document title. Surrounding whitespace is removed.
+             * @example Chapter 1
+             */
+            title: string;
+        };
+        /**
+         * DocumentCreated
+         * @description Result of a successful document creation.
+         */
+        DocumentCreated: {
+            /**
+             * Created At
+             * @description Creation moment, as an RFC 3339 UTC timestamp.
+             */
+            created_at: string;
+            /**
+             * Document Id
+             * @description Opaque identifier of the created document.
+             */
+            document_id: string;
+            /**
+             * Tenant Id
+             * @description Opaque identifier of the tenant that owns the document.
+             */
+            tenant_id: string;
+            /**
+             * Title
+             * @description Normalised document title.
+             */
+            title: string;
         };
         /**
          * ErrorBody
@@ -269,6 +455,27 @@ export interface components {
             user_id: string;
         };
         /**
+         * PresignedPart
+         * @description One presigned PUT URL for one part of a multipart upload.
+         *
+         *     The URL is a short-lived bearer capability: anyone holding it can PUT that one part until it
+         *     expires. It is returned in this response body and nowhere else — never in a log line, an error,
+         *     or a status response.
+         */
+        PresignedPart: {
+            /**
+             * Part Number
+             * @description The multipart part number this URL uploads, starting at 1.
+             * @example 1
+             */
+            part_number: number;
+            /**
+             * Url
+             * @description Presigned PUT URL for the part. Short-lived; never logged.
+             */
+            url: string;
+        };
+        /**
          * RegisterRequest
          * @description Registration of a new tenant and its first user.
          */
@@ -296,6 +503,33 @@ export interface components {
              * @example acme
              */
             tenant_slug: string;
+        };
+        /**
+         * ReissuePartUrlsRequest
+         * @description Request to re-issue presigned PUT URLs for parts of an active upload.
+         */
+        ReissuePartUrlsRequest: {
+            /**
+             * Part Numbers
+             * @description Part numbers to re-issue, in any order. Re-issuing an uploaded part is expected usage.
+             */
+            part_numbers: number[];
+        };
+        /**
+         * ReissuedPartUrls
+         * @description Freshly presigned PUT URLs for the requested parts of one upload.
+         */
+        ReissuedPartUrls: {
+            /**
+             * Parts
+             * @description One presigned PUT URL per requested part.
+             */
+            parts: components["schemas"]["PresignedPart"][];
+            /**
+             * Upload Id
+             * @description Opaque identifier of the upload the URLs belong to.
+             */
+            upload_id: string;
         };
         /**
          * SessionStarted
@@ -326,6 +560,155 @@ export interface components {
              * @description Opaque identifier of the authenticated user.
              */
             user_id: string;
+        };
+        /**
+         * StartUploadRequest
+         * @description Start of a resumable multipart upload for one document.
+         *
+         *     `expected_size_bytes` is the caller's declaration, used to pre-issue one part URL per part and to
+         *     reject over-quota uploads before any byte moves. It is a claim, not a control: the assembled size
+         *     is checked against the quota again at completion.
+         */
+        StartUploadRequest: {
+            /**
+             * Content Type
+             * @description Media type of the original. Stored lower-cased; it must be a media type.
+             * @example application/pdf
+             */
+            content_type: string;
+            /**
+             * Expected Size Bytes
+             * @description Declared size of the original, in bytes. Over-quota declarations are refused.
+             */
+            expected_size_bytes: number;
+        };
+        /**
+         * UploadCompleted
+         * @description Result of completing an upload: the assembled original's identity and integrity.
+         */
+        UploadCompleted: {
+            /**
+             * Document Id
+             * @description Opaque identifier of the document the original belongs to.
+             */
+            document_id: string;
+            /**
+             * Sha256 Hex
+             * @description SHA-256 of the assembled original, hex-encoded, computed by streaming.
+             * @example 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+             */
+            sha256_hex: string;
+            /**
+             * Size Bytes
+             * @description Actual size of the assembled original, in bytes.
+             */
+            size_bytes: number;
+            /**
+             * Status
+             * @description Upload status after completion.
+             * @example completed
+             */
+            status: string;
+            /**
+             * Upload Id
+             * @description Opaque identifier of the completed upload.
+             */
+            upload_id: string;
+        };
+        /**
+         * UploadStarted
+         * @description Result of starting an upload: its identifier and one presigned URL per expected part.
+         */
+        UploadStarted: {
+            /**
+             * Document Id
+             * @description Opaque identifier of the document the original belongs to.
+             */
+            document_id: string;
+            /**
+             * Expected Size Bytes
+             * @description The declared size the part count derives from.
+             */
+            expected_size_bytes: number;
+            /**
+             * Expires At
+             * @description When the upload expires, as an RFC 3339 UTC timestamp.
+             */
+            expires_at: string;
+            /**
+             * Parts
+             * @description One presigned PUT URL per expected part.
+             */
+            parts: components["schemas"]["PresignedPart"][];
+            /**
+             * Status
+             * @description Upload status after starting.
+             * @example awaiting_parts
+             */
+            status: string;
+            /**
+             * Upload Id
+             * @description Opaque identifier of the upload. Use it to resume, complete, or abort.
+             */
+            upload_id: string;
+        };
+        /**
+         * UploadStatusResponse
+         * @description The state of one upload. Describes state only — it never carries a presigned URL.
+         */
+        UploadStatusResponse: {
+            /**
+             * Bytes Received
+             * @description Size recorded so far: zero until completion, then the actual size.
+             */
+            bytes_received: number;
+            /**
+             * Completed At
+             * @description When the upload completed, as an RFC 3339 UTC timestamp, or null before that.
+             */
+            completed_at: string | null;
+            /**
+             * Content Type
+             * @description Media type of the original, normalised.
+             * @example application/pdf
+             */
+            content_type: string;
+            /**
+             * Created At
+             * @description When the upload started, as an RFC 3339 UTC timestamp.
+             */
+            created_at: string;
+            /**
+             * Document Id
+             * @description Opaque identifier of the document the original belongs to.
+             */
+            document_id: string;
+            /**
+             * Expected Size Bytes
+             * @description The declared size the upload started with.
+             */
+            expected_size_bytes: number;
+            /**
+             * Expires At
+             * @description When the upload expires, as an RFC 3339 UTC timestamp.
+             */
+            expires_at: string;
+            /**
+             * Part Numbers
+             * @description Part numbers recorded at completion; empty before it.
+             */
+            part_numbers: number[];
+            /**
+             * Status
+             * @description One of awaiting_parts, completed, aborted, expired.
+             * @example awaiting_parts
+             */
+            status: string;
+            /**
+             * Upload Id
+             * @description Opaque identifier of the upload.
+             */
+            upload_id: string;
         };
     };
     responses: never;
@@ -474,6 +857,204 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountCreated"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_document_api_v1_documents_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDocumentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentCreated"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    start_upload_api_v1_documents__document_id__uploads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadStarted"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    upload_status_api_v1_uploads__upload_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadStatusResponse"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    abort_upload_api_v1_uploads__upload_id__abort_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    complete_upload_api_v1_uploads__upload_id__complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadCompleted"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    reissue_part_urls_api_v1_uploads__upload_id__part_urls_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReissuePartUrlsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReissuedPartUrls"];
                 };
             };
             /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */

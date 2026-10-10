@@ -33,6 +33,20 @@ PUBLIC_ROUTES = frozenset(
 
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
+# The upload routes (package F1-03) are all actor-scoped and none are public. The generic walk below
+# would already fail if any of them dropped the dependency; this set makes the intent explicit and
+# fails if a route disappears, the same way the public allowlist is guarded.
+UPLOAD_ROUTES = frozenset(
+    {
+        ("POST", "/api/v1/documents"),
+        ("POST", "/api/v1/documents/{document_id}/uploads"),
+        ("POST", "/api/v1/uploads/{upload_id}/part-urls"),
+        ("POST", "/api/v1/uploads/{upload_id}/complete"),
+        ("POST", "/api/v1/uploads/{upload_id}/abort"),
+        ("GET", "/api/v1/uploads/{upload_id}"),
+    }
+)
+
 
 def _api_routes(app) -> list[APIRoute]:
     """Return every concrete `APIRoute` of the application.
@@ -101,6 +115,19 @@ def test_the_public_allowlist_matches_the_application(app) -> None:
     for method, path in PUBLIC_ROUTES:
         matches = [route for route in _api_routes(app) if route.path == path and method in route.methods]
         assert matches, f"{method} {path} is in the allowlist but no longer exists in the application"
+
+
+def test_every_upload_route_exists_authenticated_and_non_public(app) -> None:
+    """The upload routes are all present, all actor-resolved, and none are public."""
+    seen = {
+        (method, route.path)
+        for route in _api_routes(app)
+        if route.path.startswith(("/api/v1/documents", "/api/v1/uploads"))
+        for method in route.methods
+        if method != "HEAD"
+    }
+    assert seen >= UPLOAD_ROUTES, f"an upload route is missing from the application: {UPLOAD_ROUTES - seen}"
+    assert not UPLOAD_ROUTES & PUBLIC_ROUTES, "an upload route must never be public"
 
 
 def test_healthz_is_outside_the_boundary(app) -> None:

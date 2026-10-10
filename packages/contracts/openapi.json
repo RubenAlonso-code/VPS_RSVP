@@ -41,6 +41,105 @@
         "title": "AccountCreated",
         "type": "object"
       },
+      "CommittedPartBody": {
+        "additionalProperties": false,
+        "description": "One part the client reports as uploaded, with the ETag storage returned for it.",
+        "properties": {
+          "etag": {
+            "description": "The ETag the part's PUT response returned. Required, never guessed.",
+            "title": "Etag",
+            "type": "string"
+          },
+          "part_number": {
+            "description": "The multipart part number, starting at 1.",
+            "examples": [
+              1
+            ],
+            "title": "Part Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "part_number",
+          "etag"
+        ],
+        "title": "CommittedPartBody",
+        "type": "object"
+      },
+      "CompleteUploadRequest": {
+        "additionalProperties": false,
+        "description": "Committed parts of an upload, in ascending part-number order, without gaps the client means to keep.",
+        "properties": {
+          "parts": {
+            "description": "The parts to assemble, with strictly increasing, distinct part numbers and the ETags the PUT responses returned.",
+            "items": {
+              "$ref": "#/components/schemas/CommittedPartBody"
+            },
+            "minItems": 1,
+            "title": "Parts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "parts"
+        ],
+        "title": "CompleteUploadRequest",
+        "type": "object"
+      },
+      "CreateDocumentRequest": {
+        "additionalProperties": false,
+        "description": "Creation of a document: metadata only, its original bytes arrive by upload.",
+        "properties": {
+          "title": {
+            "description": "Human-readable document title. Surrounding whitespace is removed.",
+            "examples": [
+              "Chapter 1"
+            ],
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "CreateDocumentRequest",
+        "type": "object"
+      },
+      "DocumentCreated": {
+        "additionalProperties": false,
+        "description": "Result of a successful document creation.",
+        "properties": {
+          "created_at": {
+            "description": "Creation moment, as an RFC 3339 UTC timestamp.",
+            "title": "Created At",
+            "type": "string"
+          },
+          "document_id": {
+            "description": "Opaque identifier of the created document.",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "description": "Opaque identifier of the tenant that owns the document.",
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "title": {
+            "description": "Normalised document title.",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "tenant_id",
+          "title",
+          "created_at"
+        ],
+        "title": "DocumentCreated",
+        "type": "object"
+      },
       "ErrorBody": {
         "additionalProperties": false,
         "description": "The error payload.",
@@ -235,6 +334,31 @@
         "title": "MeResponse",
         "type": "object"
       },
+      "PresignedPart": {
+        "additionalProperties": false,
+        "description": "One presigned PUT URL for one part of a multipart upload.\n\nThe URL is a short-lived bearer capability: anyone holding it can PUT that one part until it\nexpires. It is returned in this response body and nowhere else — never in a log line, an error,\nor a status response.",
+        "properties": {
+          "part_number": {
+            "description": "The multipart part number this URL uploads, starting at 1.",
+            "examples": [
+              1
+            ],
+            "title": "Part Number",
+            "type": "integer"
+          },
+          "url": {
+            "description": "Presigned PUT URL for the part. Short-lived; never logged.",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "part_number",
+          "url"
+        ],
+        "title": "PresignedPart",
+        "type": "object"
+      },
       "RegisterRequest": {
         "additionalProperties": false,
         "description": "Registration of a new tenant and its first user.",
@@ -283,6 +407,51 @@
         "title": "RegisterRequest",
         "type": "object"
       },
+      "ReissuePartUrlsRequest": {
+        "additionalProperties": false,
+        "description": "Request to re-issue presigned PUT URLs for parts of an active upload.",
+        "properties": {
+          "part_numbers": {
+            "description": "Part numbers to re-issue, in any order. Re-issuing an uploaded part is expected usage.",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 1,
+            "title": "Part Numbers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "part_numbers"
+        ],
+        "title": "ReissuePartUrlsRequest",
+        "type": "object"
+      },
+      "ReissuedPartUrls": {
+        "additionalProperties": false,
+        "description": "Freshly presigned PUT URLs for the requested parts of one upload.",
+        "properties": {
+          "parts": {
+            "description": "One presigned PUT URL per requested part.",
+            "items": {
+              "$ref": "#/components/schemas/PresignedPart"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "upload_id": {
+            "description": "Opaque identifier of the upload the URLs belong to.",
+            "title": "Upload Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "upload_id",
+          "parts"
+        ],
+        "title": "ReissuedPartUrls",
+        "type": "object"
+      },
       "SessionStarted": {
         "additionalProperties": false,
         "description": "Result of a successful login.\n\nThe session identifier itself is never in the body: it travels in the `HttpOnly` session cookie.\nA client that cannot use cookies may instead present no credential here — this response is only\nabout the session's metadata.",
@@ -315,6 +484,217 @@
           "expires_at"
         ],
         "title": "SessionStarted",
+        "type": "object"
+      },
+      "StartUploadRequest": {
+        "additionalProperties": false,
+        "description": "Start of a resumable multipart upload for one document.\n\n`expected_size_bytes` is the caller's declaration, used to pre-issue one part URL per part and to\nreject over-quota uploads before any byte moves. It is a claim, not a control: the assembled size\nis checked against the quota again at completion.",
+        "properties": {
+          "content_type": {
+            "description": "Media type of the original. Stored lower-cased; it must be a media type.",
+            "examples": [
+              "application/pdf"
+            ],
+            "maxLength": 255,
+            "title": "Content Type",
+            "type": "string"
+          },
+          "expected_size_bytes": {
+            "description": "Declared size of the original, in bytes. Over-quota declarations are refused.",
+            "minimum": 1.0,
+            "title": "Expected Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "content_type",
+          "expected_size_bytes"
+        ],
+        "title": "StartUploadRequest",
+        "type": "object"
+      },
+      "UploadCompleted": {
+        "additionalProperties": false,
+        "description": "Result of completing an upload: the assembled original's identity and integrity.",
+        "properties": {
+          "document_id": {
+            "description": "Opaque identifier of the document the original belongs to.",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "sha256_hex": {
+            "description": "SHA-256 of the assembled original, hex-encoded, computed by streaming.",
+            "examples": [
+              "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+            ],
+            "title": "Sha256 Hex",
+            "type": "string"
+          },
+          "size_bytes": {
+            "description": "Actual size of the assembled original, in bytes.",
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "status": {
+            "description": "Upload status after completion.",
+            "examples": [
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "upload_id": {
+            "description": "Opaque identifier of the completed upload.",
+            "title": "Upload Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "upload_id",
+          "document_id",
+          "status",
+          "size_bytes",
+          "sha256_hex"
+        ],
+        "title": "UploadCompleted",
+        "type": "object"
+      },
+      "UploadStarted": {
+        "additionalProperties": false,
+        "description": "Result of starting an upload: its identifier and one presigned URL per expected part.",
+        "properties": {
+          "document_id": {
+            "description": "Opaque identifier of the document the original belongs to.",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "expected_size_bytes": {
+            "description": "The declared size the part count derives from.",
+            "title": "Expected Size Bytes",
+            "type": "integer"
+          },
+          "expires_at": {
+            "description": "When the upload expires, as an RFC 3339 UTC timestamp.",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "parts": {
+            "description": "One presigned PUT URL per expected part.",
+            "items": {
+              "$ref": "#/components/schemas/PresignedPart"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "status": {
+            "description": "Upload status after starting.",
+            "examples": [
+              "awaiting_parts"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "upload_id": {
+            "description": "Opaque identifier of the upload. Use it to resume, complete, or abort.",
+            "title": "Upload Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "upload_id",
+          "document_id",
+          "status",
+          "expected_size_bytes",
+          "expires_at",
+          "parts"
+        ],
+        "title": "UploadStarted",
+        "type": "object"
+      },
+      "UploadStatusResponse": {
+        "additionalProperties": false,
+        "description": "The state of one upload. Describes state only — it never carries a presigned URL.",
+        "properties": {
+          "bytes_received": {
+            "description": "Size recorded so far: zero until completion, then the actual size.",
+            "title": "Bytes Received",
+            "type": "integer"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the upload completed, as an RFC 3339 UTC timestamp, or null before that.",
+            "title": "Completed At"
+          },
+          "content_type": {
+            "description": "Media type of the original, normalised.",
+            "examples": [
+              "application/pdf"
+            ],
+            "title": "Content Type",
+            "type": "string"
+          },
+          "created_at": {
+            "description": "When the upload started, as an RFC 3339 UTC timestamp.",
+            "title": "Created At",
+            "type": "string"
+          },
+          "document_id": {
+            "description": "Opaque identifier of the document the original belongs to.",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "expected_size_bytes": {
+            "description": "The declared size the upload started with.",
+            "title": "Expected Size Bytes",
+            "type": "integer"
+          },
+          "expires_at": {
+            "description": "When the upload expires, as an RFC 3339 UTC timestamp.",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "part_numbers": {
+            "description": "Part numbers recorded at completion; empty before it.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Part Numbers",
+            "type": "array"
+          },
+          "status": {
+            "description": "One of awaiting_parts, completed, aborted, expired.",
+            "examples": [
+              "awaiting_parts"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "upload_id": {
+            "description": "Opaque identifier of the upload.",
+            "title": "Upload Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "upload_id",
+          "document_id",
+          "status",
+          "content_type",
+          "expected_size_bytes",
+          "bytes_received",
+          "part_numbers",
+          "created_at",
+          "expires_at",
+          "completed_at"
+        ],
+        "title": "UploadStatusResponse",
         "type": "object"
       }
     }
@@ -496,6 +876,286 @@
         "summary": "Register an account and create its tenant",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/documents": {
+      "post": {
+        "description": "Creates a document owned by the calling user, in their tenant. The document is metadata only; its original bytes arrive by the upload endpoints. Requires an authenticated actor.",
+        "operationId": "create_document_api_v1_documents_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDocumentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Create a document",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/uploads": {
+      "post": {
+        "description": "Starts a multipart upload owned by the calling user and returns one short-lived presigned PUT URL per expected part, derived from the declared size. The declared size is refused when it exceeds the quota; the URLs are bearer capabilities and are returned here only.",
+        "operationId": "start_upload_api_v1_documents__document_id__uploads_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartUploadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Start a resumable upload for a document",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/uploads/{upload_id}": {
+      "get": {
+        "description": "Returns the calling user's view of one of their uploads. The response describes state only and never carries a presigned URL; resume by requesting new URLs from the part-urls endpoint.",
+        "operationId": "upload_status_api_v1_uploads__upload_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "title": "Upload Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Describe the state of an upload",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/uploads/{upload_id}/abort": {
+      "post": {
+        "description": "Aborts an owned upload and removes everything it put into storage. Aborting an already aborted or expired upload succeeds as a no-op; aborting a completed upload is refused, because its bytes are the document's original.",
+        "operationId": "abort_upload_api_v1_uploads__upload_id__abort_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "title": "Upload Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Abort an upload and remove its stored parts",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/uploads/{upload_id}/complete": {
+      "post": {
+        "description": "Assembles the reported parts server-side, streams the result to compute its SHA-256, and records the object. The assembled size is checked against the quota after assembly; an over-quota result is removed, never kept.",
+        "operationId": "complete_upload_api_v1_uploads__upload_id__complete_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "title": "Upload Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteUploadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadCompleted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Complete an upload from its committed parts",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/uploads/{upload_id}/part-urls": {
+      "post": {
+        "description": "Returns fresh short-lived presigned PUT URLs for the requested part numbers of an active, owned upload. Re-issuing a part the client already uploaded is expected usage: the previous link expired, not the part.",
+        "operationId": "reissue_part_urls_api_v1_uploads__upload_id__part_urls_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "title": "Upload Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReissuePartUrlsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReissuedPartUrls"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Re-issue presigned PUT URLs for parts of an upload",
+        "tags": [
+          "uploads"
         ]
       }
     }

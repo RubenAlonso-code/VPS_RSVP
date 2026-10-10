@@ -19,7 +19,7 @@ PY_REQUIREMENTS := apps/api/requirements.txt apps/api/requirements-dev.txt
 .PHONY: help bootstrap build up down logs ps health shell-api clean-data \
         contracts contracts-check client client-check test-contract \
         tools lint format typecheck test secrets audit scan-images ci checks \
-        migrate migration seed test-schema test-e2e test-smoke
+        migrate migration seed storage-cleanup test-schema test-storage test-e2e test-smoke
 
 help: ## Show the available targets
 	@echo "RSVP — available targets:"
@@ -199,9 +199,16 @@ migration: ## Generate a new Alembic revision (set the message with: make migrat
 seed: ## Seed the database with synthetic tenants and users (idempotent, no private data)
 	$(COMPOSE) run --rm --no-deps -T api python -m app.seed
 
+storage-cleanup: ## Expire overdue uploads and remove their stored parts (the entrypoint F1-04 will schedule)
+	$(COMPOSE) run --rm --no-deps -T api python -m app.cleanup
+
 test-schema: ## Run the schema tests against the compose PostgreSQL (they build their own throwaway database)
 	$(COMPOSE) build api
 	$(COMPOSE) run --rm --no-deps -T -v "$(PWD)/apps/api:/src:ro" api sh -c "cd /src && python tests/test_schema.py"
+
+test-storage: ## Run the S3 adapter contract tests against the compose Garage (random per-run prefix)
+	$(COMPOSE) build api
+	$(COMPOSE) run --rm --no-deps -T -v "$(PWD)/apps/api:/src:ro" api sh -c "cd /src && python tests/test_s3_contract.py"
 
 # Targets whose dependencies arrive in a later package. They fail loudly instead of doing nothing,
 # so that a documented command never silently succeeds without effect.

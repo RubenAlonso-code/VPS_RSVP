@@ -38,6 +38,7 @@ class ErrorCode(StrEnum):
     UNAUTHENTICATED = "unauthenticated"
     FORBIDDEN = "forbidden"
     NOT_FOUND = "not_found"
+    GONE = "gone"
     METHOD_NOT_ALLOWED = "method_not_allowed"
     CONFLICT = "conflict"
     PRECONDITION_FAILED = "precondition_failed"
@@ -55,6 +56,7 @@ STATUS_TO_CODE: dict[int, ErrorCode] = {
     403: ErrorCode.FORBIDDEN,
     404: ErrorCode.NOT_FOUND,
     405: ErrorCode.METHOD_NOT_ALLOWED,
+    410: ErrorCode.GONE,
     409: ErrorCode.CONFLICT,
     412: ErrorCode.PRECONDITION_FAILED,
     413: ErrorCode.PAYLOAD_TOO_LARGE,
@@ -67,6 +69,7 @@ STATUS_TO_CODE: dict[int, ErrorCode] = {
 
 DEFAULT_MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.BAD_REQUEST: "The request could not be understood.",
+    ErrorCode.GONE: "The requested resource is gone and will not come back.",
     ErrorCode.NOT_FOUND: "The requested resource does not exist.",
     ErrorCode.METHOD_NOT_ALLOWED: "The method is not allowed for this resource.",
     ErrorCode.VALIDATION_ERROR: "The request failed validation.",

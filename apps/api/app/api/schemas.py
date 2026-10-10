@@ -145,3 +145,151 @@ class MeResponse(BaseModel):
     user_id: str = Field(description="Opaque identifier of the authenticated user.")
     tenant_id: str = Field(description="Opaque identifier of the user's tenant.")
     role: str = Field(description="The user's role inside the tenant.", examples=["owner"])
+
+
+class CreateDocumentRequest(BaseModel):
+    """Creation of a document: metadata only, its original bytes arrive by upload."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(
+        description="Human-readable document title. Surrounding whitespace is removed.",
+        max_length=200,
+        examples=["Chapter 1"],
+    )
+
+
+class DocumentCreated(BaseModel):
+    """Result of a successful document creation."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    document_id: str = Field(description="Opaque identifier of the created document.")
+    tenant_id: str = Field(description="Opaque identifier of the tenant that owns the document.")
+    title: str = Field(description="Normalised document title.")
+    created_at: str = Field(description="Creation moment, as an RFC 3339 UTC timestamp.")
+
+
+class StartUploadRequest(BaseModel):
+    """Start of a resumable multipart upload for one document.
+
+    `expected_size_bytes` is the caller's declaration, used to pre-issue one part URL per part and to
+    reject over-quota uploads before any byte moves. It is a claim, not a control: the assembled size
+    is checked against the quota again at completion.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    content_type: str = Field(
+        description="Media type of the original. Stored lower-cased; it must be a media type.",
+        max_length=255,
+        examples=["application/pdf"],
+    )
+    expected_size_bytes: int = Field(
+        description="Declared size of the original, in bytes. Over-quota declarations are refused.",
+        ge=1,
+    )
+
+
+class PresignedPart(BaseModel):
+    """One presigned PUT URL for one part of a multipart upload.
+
+    The URL is a short-lived bearer capability: anyone holding it can PUT that one part until it
+    expires. It is returned in this response body and nowhere else — never in a log line, an error,
+    or a status response.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    part_number: int = Field(description="The multipart part number this URL uploads, starting at 1.", examples=[1])
+    url: str = Field(description="Presigned PUT URL for the part. Short-lived; never logged.")
+
+
+class UploadStarted(BaseModel):
+    """Result of starting an upload: its identifier and one presigned URL per expected part."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    upload_id: str = Field(description="Opaque identifier of the upload. Use it to resume, complete, or abort.")
+    document_id: str = Field(description="Opaque identifier of the document the original belongs to.")
+    status: str = Field(description="Upload status after starting.", examples=["awaiting_parts"])
+    expected_size_bytes: int = Field(description="The declared size the part count derives from.")
+    expires_at: str = Field(description="When the upload expires, as an RFC 3339 UTC timestamp.")
+    parts: list[PresignedPart] = Field(description="One presigned PUT URL per expected part.")
+
+
+class ReissuePartUrlsRequest(BaseModel):
+    """Request to re-issue presigned PUT URLs for parts of an active upload."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    part_numbers: list[int] = Field(
+        description="Part numbers to re-issue, in any order. Re-issuing an uploaded part is expected usage.",
+        min_length=1,
+    )
+
+
+class ReissuedPartUrls(BaseModel):
+    """Freshly presigned PUT URLs for the requested parts of one upload."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    upload_id: str = Field(description="Opaque identifier of the upload the URLs belong to.")
+    parts: list[PresignedPart] = Field(description="One presigned PUT URL per requested part.")
+
+
+class CommittedPartBody(BaseModel):
+    """One part the client reports as uploaded, with the ETag storage returned for it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    part_number: int = Field(description="The multipart part number, starting at 1.", examples=[1])
+    etag: str = Field(description="The ETag the part's PUT response returned. Required, never guessed.")
+
+
+class CompleteUploadRequest(BaseModel):
+    """Committed parts of an upload, in ascending part-number order, without gaps the client means to keep."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    parts: list[CommittedPartBody] = Field(
+        description=(
+            "The parts to assemble, with strictly increasing, distinct part numbers and the ETags the "
+            "PUT responses returned."
+        ),
+        min_length=1,
+    )
+
+
+class UploadCompleted(BaseModel):
+    """Result of completing an upload: the assembled original's identity and integrity."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    upload_id: str = Field(description="Opaque identifier of the completed upload.")
+    document_id: str = Field(description="Opaque identifier of the document the original belongs to.")
+    status: str = Field(description="Upload status after completion.", examples=["completed"])
+    size_bytes: int = Field(description="Actual size of the assembled original, in bytes.")
+    sha256_hex: str = Field(
+        description="SHA-256 of the assembled original, hex-encoded, computed by streaming.",
+        examples=["9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"],
+    )
+
+
+class UploadStatusResponse(BaseModel):
+    """The state of one upload. Describes state only — it never carries a presigned URL."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    upload_id: str = Field(description="Opaque identifier of the upload.")
+    document_id: str = Field(description="Opaque identifier of the document the original belongs to.")
+    status: str = Field(description="One of awaiting_parts, completed, aborted, expired.", examples=["awaiting_parts"])
+    content_type: str = Field(description="Media type of the original, normalised.", examples=["application/pdf"])
+    expected_size_bytes: int = Field(description="The declared size the upload started with.")
+    bytes_received: int = Field(description="Size recorded so far: zero until completion, then the actual size.")
+    part_numbers: list[int] = Field(description="Part numbers recorded at completion; empty before it.")
+    created_at: str = Field(description="When the upload started, as an RFC 3339 UTC timestamp.")
+    expires_at: str = Field(description="When the upload expires, as an RFC 3339 UTC timestamp.")
+    completed_at: str | None = Field(
+        description="When the upload completed, as an RFC 3339 UTC timestamp, or null before that."
+    )

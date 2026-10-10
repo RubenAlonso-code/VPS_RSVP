@@ -18,14 +18,16 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 
-from app.adapters.runtime import build_identity_service
+from app.adapters.runtime import build_identity_service, build_upload_service
 from app.api.auth import router as auth_router
 from app.api.errors import register_error_handlers
 from app.api.health import router as health_router
 from app.api.middleware import RequestIdMiddleware
 from app.api.openapi import build_openapi_schema
 from app.api.schemas import ErrorEnvelope
+from app.api.uploads import router as uploads_router
 from app.application.identity import IdentityService
+from app.application.uploads import UploadService
 from app.settings.config import get_settings
 
 ERROR_ENVELOPE_DESCRIPTION = (
@@ -34,12 +36,15 @@ ERROR_ENVELOPE_DESCRIPTION = (
 )
 
 
-def create_app(identity_service: IdentityService | None = None) -> FastAPI:
+def create_app(
+    identity_service: IdentityService | None = None,
+    upload_service: UploadService | None = None,
+) -> FastAPI:
     """Build the API application.
 
-    `identity_service` is injectable so that tests can supply one wired to a movable clock and a
-    recording audit log; the default composition is in-memory and its sessions do not survive a
-    process restart, which is documented and is F1-02's job to replace.
+    `identity_service` and `upload_service` are injectable so that tests can supply services wired to
+    movable clocks and recording audit logs; the default compositions are durable when the matching
+    settings are present and in-memory otherwise, as documented in `app.adapters.runtime`.
     """
     settings = get_settings()
 
@@ -56,9 +61,27 @@ def create_app(identity_service: IdentityService | None = None) -> FastAPI:
     register_error_handlers(app)
     app.include_router(health_router)
     app.include_router(auth_router)
+    app.include_router(uploads_router)
     # Durable when DATABASE_URL is set (Compose always sets it); in-memory otherwise, so unit tests
     # and offline development need no database. See app/adapters/runtime.py and ADR 0011.
     app.state.identity_service = identity_service or build_identity_service(database_url=settings.database_url)
+    app.state.upload_service = upload_service or build_upload_service(
+        database_url=settings.database_url,
+        storage_endpoint=settings.object_storage_endpoint,
+        storage_region=settings.object_storage_region,
+        storage_bucket=settings.object_storage_bucket,
+        storage_access_key=settings.object_storage_access_key,
+        storage_secret_key=settings.object_storage_secret_key,
+        storage_force_path_style=settings.object_storage_force_path_style,
+        storage_presign_ttl_seconds=settings.object_storage_presign_ttl_seconds,
+        storage_part_size_bytes=settings.object_storage_part_size_bytes,
+        upload_ttl_seconds=settings.upload_ttl_seconds,
+        max_upload_bytes=settings.upload_max_bytes,
+    )
+    # The status read goes through the same repository instance the service composes, so it can never
+    # observe a different store than the use cases write to. The service exposes no read use case yet;
+    # when one arrives (F1-04), this state entry and the API dependency move to it.
+    app.state.upload_repository = app.state.upload_service._uploads
 
     app.openapi = lambda: build_openapi_schema(app)  # type: ignore[method-assign]
 
