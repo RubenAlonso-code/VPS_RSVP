@@ -39,7 +39,20 @@ memory, with owner-scoped resumable multipart uploads.
       update, 4 in-container Garage contract tests.
 - [x] F1-03-f — ADR 0012, operator doc, Makefile (`storage-cleanup`, `test-storage`), env.example.
 - [x] V-1 — Full gate verified with deliberate failure.
-- [ ] C-1 — Work-unit commit.
+- [x] C-1 — Work-unit commit.
+
+**C-1 commit identity (chained pair):** `b4cc9bf` — `feat(storage): add the storage core — port,
+adapters, and upload use cases` (13 files, ~1717 lines) and `12efedf` — `feat(storage): add upload
+endpoints, tests, and lifecycle operations` (16 files, ~3150 lines), both on
+`feature/f1-03-private-object-storage`, based on `main` at `d3969a1`.
+
+**Review note:** the first native attempt over the single combined commit was stopped by the provider
+with `lens_context_budget_exceeded` (29 files exceeded the reviewer context budget; no lineage was
+created). The work unit was restructured into the two chained commits above and each was reviewed as
+its own candidate: `review-5b5f7bafbc1fcef1` (core) and `review-55088d032fcb20c0` (surface), both
+risk medium, one review-reliability lens each, both **approved** with only informational findings,
+and both authorities burned. Splitting used a detached checkout of the core commit (never a hard
+reset); the surface commit waited on a temporary branch deleted after review.
 
 ## Evidence
 
