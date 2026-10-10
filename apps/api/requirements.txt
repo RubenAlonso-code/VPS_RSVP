@@ -24,3 +24,9 @@ pydantic-settings==2.15.0
 sqlalchemy==2.0.44
 alembic==1.17.0
 psycopg[binary]==3.2.12
+
+# Object storage (package F1-03, ADR 0006). Sync boto3 speaks S3 to Garage (locally) and equally to
+# MinIO or AWS S3. It is imported only inside the S3 adapter and only when OBJECT_STORAGE_ENDPOINT is
+# configured, so the hermetic unit suite never needs it at runtime — but the deployment image always
+# carries it, because a missing dependency must fail at build time, not when storage is first touched.
+boto3==1.43.111

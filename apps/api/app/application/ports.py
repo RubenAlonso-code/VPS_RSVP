@@ -10,10 +10,12 @@ in the system: a use case that reads the wall clock itself cannot be tested for 
 
 from __future__ import annotations
 
+from collections.abc import Iterator, Sequence
 from datetime import datetime
 from typing import Protocol
 
 from app.domain.identity import PasswordCredential, Session, Tenant, User
+from app.domain.uploads import CommittedPart, Document, ObjectReference, StoredObjectInfo, Upload
 
 
 class Clock(Protocol):
@@ -124,3 +126,101 @@ class AuditLog(Protocol):
         tenant_id: str | None = None,
         request_id: str | None = None,
     ) -> None: ...
+
+
+class ObjectStorage(Protocol):
+    """Private object storage: multipart uploads, presigned part URLs, streamed reads.
+
+    The verbs are deliberately the S3 multipart vocabulary without being S3's signature: a use case
+    says "assemble these parts" and never "call CompleteMultipartUpload". Parts are uploaded by the
+    browser directly against a presigned URL, so the API process never holds file bytes (package F1-03:
+    no full buffering, ever).
+
+    `bucket` is a parameter of every method rather than a constructor argument of the adapter: the
+    adapter is storage-generic, and the bucket is application configuration.
+
+    Presigned URLs are bearer capabilities (plan risk note): lifetimes are short, decided by the caller,
+    and nothing in this port returns a URL into a log.
+    """
+
+    def create_multipart_upload(self, *, bucket: str, key: str, content_type: str) -> str:
+        """Start a server-side multipart upload for `key` and return its storage-assigned id."""
+        ...
+
+    def presign_part_put(
+        self, *, bucket: str, key: str, part_number: int, storage_upload_id: str, ttl_seconds: int
+    ) -> str:
+        """Return a short-lived presigned PUT URL for one part of a multipart upload."""
+        ...
+
+    def complete_multipart_upload(
+        self,
+        *,
+        bucket: str,
+        key: str,
+        storage_upload_id: str,
+        parts: Sequence[CommittedPart],
+    ) -> None:
+        """Assemble the uploaded parts server-side into the object at `key`."""
+        ...
+
+    def abort_multipart_upload(self, *, bucket: str, key: str, storage_upload_id: str) -> None:
+        """Abort a multipart upload, discarding its parts. Aborting an unknown upload is not an error."""
+        ...
+
+    def head_object(self, *, bucket: str, key: str) -> StoredObjectInfo | None:
+        """Return existence and size for an object, or None when it is absent."""
+        ...
+
+    def stream_object(self, *, bucket: str, key: str, chunk_size: int) -> Iterator[bytes]:
+        """Yield the object's bytes in fixed-size chunks, without ever holding it whole."""
+        ...
+
+    def delete_object(self, *, bucket: str, key: str) -> None:
+        """Delete one object. Deleting an absent object is not an error."""
+        ...
+
+    def delete_prefix(self, *, bucket: str, prefix: str) -> int:
+        """Delete every object under `prefix` and return how many were deleted."""
+        ...
+
+
+class DocumentRepository(Protocol):
+    """Storage for documents, tenant-scoped on read.
+
+    Lookups take the tenant as well as the identifier so that a use case cannot fetch across the
+    isolation boundary by holding the right identifier for the wrong tenant.
+    """
+
+    def add(self, document: Document) -> None: ...
+
+    def get(self, tenant_id: str, document_id: str) -> Document | None: ...
+
+
+class UploadRepository(Protocol):
+    """Storage for uploads, tenant-scoped on read.
+
+    `list_expired` exists for the lifecycle cleanup job (package F1-03 scope decision 5): only uploads
+    still able to receive parts are returned, because a completed, aborted, or expired row needs no
+    further cleanup.
+    """
+
+    def add(self, upload: Upload) -> None: ...
+
+    def get(self, tenant_id: str, upload_id: str) -> Upload | None: ...
+
+    def save(self, upload: Upload) -> None:
+        """Persist a change to an existing upload: status, received bytes, part numbers, completion."""
+        ...
+
+    def list_expired(self, *, before: datetime, limit: int) -> list[Upload]: ...
+
+
+class ObjectReferenceRepository(Protocol):
+    """Storage for object references."""
+
+    def add(self, reference: ObjectReference) -> None: ...
+
+    def get(self, tenant_id: str, reference_id: str) -> ObjectReference | None: ...
+
+    def find_by_key(self, tenant_id: str, bucket: str, key: str) -> ObjectReference | None: ...

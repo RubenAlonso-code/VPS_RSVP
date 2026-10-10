@@ -1,4 +1,4 @@
-"""Durable PostgreSQL repositories behind the F1-01 identity ports.
+"""Durable PostgreSQL repositories behind the F1-01 identity ports and the F1-03 upload ports.
 
 The ORM models live here, in the adapters layer, and nowhere else (ADR 0011): the domain dataclasses
 in `app.domain.identity` stay free of any ORM import, so the domain remains pure and importable by
@@ -22,6 +22,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     DateTime,
     Engine,
@@ -44,6 +45,14 @@ from app.domain.identity import (
     Tenant,
     User,
     UserStatus,
+)
+from app.domain.uploads import (
+    Document,
+    ObjectReference,
+    Upload,
+    UploadStatus,
+    format_part_numbers,
+    parse_part_numbers,
 )
 
 # Lengths mirror the domain bounds (MAX_EMAIL_LENGTH, MAX_DISPLAY_NAME_LENGTH, slug length) so the
@@ -366,3 +375,263 @@ class SqlAlchemySessionRepository:
             session.commit()
             # `rowcount` is typed loosely on CursorResult but is always an int for an UPDATE.
             return int(getattr(result, "rowcount", 0))
+
+
+# --------------------------------------------------------------------------- uploads (F1-03)
+
+
+class DocumentRow(Base):
+    """The `documents` table: tenant- and user-owned metadata, until canonical versions arrive (F2)."""
+
+    __tablename__ = "documents"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), index=True)
+    owner_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    title: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class UploadRow(Base):
+    """The `uploads` table.
+
+    `status` is CHECK-constrained to the `UploadStatus` vocabulary in migration 0002. `part_numbers`
+    stores the committed part numbers as an ordered comma-separated list: it is a small bounded list of
+    integers recorded for auditability, not a relationship, so it stays a column rather than becoming
+    either a JSON blob (ADR 0011 reserves JSONB for versioned payloads) or a speculative child table.
+    """
+
+    __tablename__ = "uploads"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('pending', 'awaiting_parts', 'completed', 'aborted', 'expired')",
+            name="ck_uploads_status",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), index=True)
+    document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("documents.id"), index=True)
+    owner_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    status: Mapped[str] = mapped_column(String(16))
+    content_type: Mapped[str] = mapped_column(String(255))
+    expected_size_bytes: Mapped[int] = mapped_column(BigInteger())
+    bytes_received: Mapped[int] = mapped_column(BigInteger())
+    part_numbers: Mapped[str | None] = mapped_column(Text())
+    storage_upload_id: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ObjectReferenceRow(Base):
+    """The `object_references` table: where an original lives and what it hashes to."""
+
+    __tablename__ = "object_references"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), index=True)
+    bucket: Mapped[str] = mapped_column(String(63))
+    key: Mapped[str] = mapped_column(Text())
+    size_bytes: Mapped[int] = mapped_column(BigInteger())
+    content_type: Mapped[str] = mapped_column(String(255))
+    sha256_hex: Mapped[str] = mapped_column(String(64))
+    upload_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("uploads.id"), index=True)
+    document_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("documents.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+def _to_domain_document(row: DocumentRow) -> Document:
+    return Document(
+        id=str(row.id),
+        tenant_id=str(row.tenant_id),
+        owner_user_id=str(row.owner_user_id),
+        title=row.title,
+        created_at=row.created_at,
+    )
+
+
+def _to_domain_upload(row: UploadRow) -> Upload:
+    return Upload(
+        id=str(row.id),
+        tenant_id=str(row.tenant_id),
+        document_id=str(row.document_id),
+        owner_user_id=str(row.owner_user_id),
+        status=UploadStatus(row.status),
+        content_type=row.content_type,
+        expected_size_bytes=row.expected_size_bytes,
+        bytes_received=row.bytes_received,
+        part_numbers=parse_part_numbers(row.part_numbers),
+        storage_upload_id=row.storage_upload_id,
+        created_at=row.created_at,
+        expires_at=row.expires_at,
+        completed_at=row.completed_at,
+    )
+
+
+def _to_domain_object_reference(row: ObjectReferenceRow) -> ObjectReference:
+    return ObjectReference(
+        id=str(row.id),
+        tenant_id=str(row.tenant_id),
+        bucket=row.bucket,
+        key=row.key,
+        size_bytes=row.size_bytes,
+        content_type=row.content_type,
+        sha256_hex=row.sha256_hex,
+        upload_id=str(row.upload_id) if row.upload_id is not None else None,
+        document_id=str(row.document_id) if row.document_id is not None else None,
+        created_at=row.created_at,
+    )
+
+
+class SqlAlchemyDocumentRepository:
+    """Documents in PostgreSQL, tenant-scoped on read."""
+
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    def add(self, document: Document) -> None:
+        with SqlSession(self._engine) as session:
+            session.add(
+                DocumentRow(
+                    id=_as_uuid(document.id),
+                    tenant_id=_as_uuid(document.tenant_id),
+                    owner_user_id=_as_uuid(document.owner_user_id),
+                    title=document.title,
+                    created_at=document.created_at,
+                )
+            )
+            try:
+                session.commit()
+            except IntegrityError as error:
+                # The only uniqueness violation reachable on insert is a repeated id; the foreign keys
+                # report a missing tenant or user the same way, and the use case has already ruled
+                # both out by construction.
+                raise ValueError(f"document {document.id} already exists") from error
+
+    def get(self, tenant_id: str, document_id: str) -> Document | None:
+        with SqlSession(self._engine) as session:
+            row = session.get(DocumentRow, _as_uuid(document_id))
+            if row is None or str(row.tenant_id) != tenant_id:
+                # A row from another tenant is indistinguishable from a missing row at this boundary:
+                # the use case denies both with the same error.
+                return None
+            return _to_domain_document(row)
+
+
+class SqlAlchemyUploadRepository:
+    """Uploads in PostgreSQL, including the expiry scan the cleanup job uses."""
+
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    def add(self, upload: Upload) -> None:
+        with SqlSession(self._engine) as session:
+            session.add(
+                UploadRow(
+                    id=_as_uuid(upload.id),
+                    tenant_id=_as_uuid(upload.tenant_id),
+                    document_id=_as_uuid(upload.document_id),
+                    owner_user_id=_as_uuid(upload.owner_user_id),
+                    status=upload.status.value,
+                    content_type=upload.content_type,
+                    expected_size_bytes=upload.expected_size_bytes,
+                    bytes_received=upload.bytes_received,
+                    part_numbers=format_part_numbers(upload.part_numbers) or None,
+                    storage_upload_id=upload.storage_upload_id,
+                    created_at=upload.created_at,
+                    expires_at=upload.expires_at,
+                    completed_at=upload.completed_at,
+                )
+            )
+            try:
+                session.commit()
+            except IntegrityError as error:
+                # A repeated id, a missing document or tenant, or the partial unique index that keeps
+                # one upload active per document (migration 0002). All are caller-contract violations.
+                raise ValueError(f"upload {upload.id} already exists or violates an upload constraint") from error
+
+    def get(self, tenant_id: str, upload_id: str) -> Upload | None:
+        with SqlSession(self._engine) as session:
+            row = session.get(UploadRow, _as_uuid(upload_id))
+            if row is None or str(row.tenant_id) != tenant_id:
+                return None
+            return _to_domain_upload(row)
+
+    def save(self, upload: Upload) -> None:
+        """Persist a change to an existing upload, mirroring `SqlAlchemySessionRepository.save`."""
+        with SqlSession(self._engine) as session:
+            row = session.get(UploadRow, _as_uuid(upload.id))
+            if row is None:
+                raise ValueError(f"upload {upload.id} does not exist")
+            if row.tenant_id != _as_uuid(upload.tenant_id):
+                raise ValueError(f"upload {upload.id} does not belong to tenant {upload.tenant_id}")
+            row.status = upload.status.value
+            row.bytes_received = upload.bytes_received
+            row.part_numbers = format_part_numbers(upload.part_numbers) or None
+            row.completed_at = upload.completed_at
+            session.commit()
+
+    def list_expired(self, *, before: datetime, limit: int) -> list[Upload]:
+        with SqlSession(self._engine) as session:
+            rows = session.scalars(
+                select(UploadRow)
+                .where(
+                    UploadRow.expires_at < before,
+                    # Only uploads that could still receive parts need cleanup.
+                    UploadRow.status.in_([UploadStatus.PENDING.value, UploadStatus.AWAITING_PARTS.value]),
+                )
+                .order_by(UploadRow.expires_at, UploadRow.id)
+                .limit(limit)
+            ).all()
+            return [_to_domain_upload(row) for row in rows]
+
+
+class SqlAlchemyObjectReferenceRepository:
+    """Object references in PostgreSQL, by identifier and by (bucket, key)."""
+
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    def add(self, reference: ObjectReference) -> None:
+        with SqlSession(self._engine) as session:
+            session.add(
+                ObjectReferenceRow(
+                    id=_as_uuid(reference.id),
+                    tenant_id=_as_uuid(reference.tenant_id),
+                    bucket=reference.bucket,
+                    key=reference.key,
+                    size_bytes=reference.size_bytes,
+                    content_type=reference.content_type,
+                    sha256_hex=reference.sha256_hex,
+                    upload_id=_as_uuid(reference.upload_id) if reference.upload_id is not None else None,
+                    document_id=(_as_uuid(reference.document_id) if reference.document_id is not None else None),
+                    created_at=reference.created_at,
+                )
+            )
+            try:
+                session.commit()
+            except IntegrityError as error:
+                # A repeated id or the (bucket, key) uniqueness that makes one stored object exactly
+                # one reference.
+                raise ValueError(
+                    f"object reference {reference.id} already exists or key is already referenced"
+                ) from error
+
+    def get(self, tenant_id: str, reference_id: str) -> ObjectReference | None:
+        with SqlSession(self._engine) as session:
+            row = session.get(ObjectReferenceRow, _as_uuid(reference_id))
+            if row is None or str(row.tenant_id) != tenant_id:
+                return None
+            return _to_domain_object_reference(row)
+
+    def find_by_key(self, tenant_id: str, bucket: str, key: str) -> ObjectReference | None:
+        with SqlSession(self._engine) as session:
+            row = session.scalar(
+                select(ObjectReferenceRow).where(
+                    ObjectReferenceRow.tenant_id == _as_uuid(tenant_id),
+                    ObjectReferenceRow.bucket == bucket,
+                    ObjectReferenceRow.key == key,
+                )
+            )
+            return _to_domain_object_reference(row) if row is not None else None

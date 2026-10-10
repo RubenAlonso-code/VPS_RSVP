@@ -8,7 +8,7 @@ be composed differently without being rewritten.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from sqlalchemy import create_engine
@@ -21,15 +21,29 @@ from app.adapters.memory.identity import (
     InMemoryTenantRepository,
     InMemoryUserRepository,
 )
+from app.adapters.memory.storage import InMemoryObjectStorage
+from app.adapters.memory.uploads import (
+    InMemoryDocumentRepository,
+    InMemoryObjectReferenceRepository,
+    InMemoryUploadRepository,
+)
 from app.adapters.observability.audit import DatabaseAuditLog, LoggingAuditLog
 from app.adapters.security.passwords import Pbkdf2PasswordHasher
 from app.adapters.sqlalchemy_repos import (
     SqlAlchemyCredentialRepository,
+    SqlAlchemyDocumentRepository,
+    SqlAlchemyObjectReferenceRepository,
     SqlAlchemySessionRepository,
     SqlAlchemyTenantRepository,
+    SqlAlchemyUploadRepository,
     SqlAlchemyUserRepository,
 )
 from app.application.identity import IdentityService
+from app.application.uploads import (
+    DEFAULT_PRESIGN_TTL,
+    DEFAULT_STREAM_CHUNK_SIZE,
+    UploadService,
+)
 
 
 class SystemClock:
@@ -92,4 +106,80 @@ def build_identity_service(
             if audit is not None
             else (DatabaseAuditLog(engine, identifiers, resolved_clock) if engine else LoggingAuditLog())
         ),
+    )
+
+
+def build_upload_service(
+    *,
+    database_url: str = "",
+    storage_endpoint: str = "",
+    storage_region: str = "local",
+    storage_bucket: str = "rsvp-private",
+    storage_access_key: str = "",
+    storage_secret_key: str = "",
+    storage_force_path_style: bool = True,
+    storage_presign_ttl_seconds: int = 900,
+    storage_part_size_bytes: int = 8 * 1024 * 1024,
+    upload_ttl_seconds: int = 86400,
+    max_upload_bytes: int = 52428800,
+    audit: LoggingAuditLog | DatabaseAuditLog | RecordingAuditLog | None = None,
+    clock: FixedClock | SystemClock | None = None,
+) -> UploadService:
+    """Compose an upload service, durable when `database_url` is set, in-memory otherwise.
+
+    **Storage switches on `storage_endpoint`** (package F1-03): when an S3-compatible endpoint is
+    configured, the `S3ObjectStorage` adapter is wired behind the `ObjectStorage` port (boto3 is
+    imported only here, so compositions without an endpoint never need it installed). When it is empty
+    — local development without Garage, unit tests — the in-memory adapter answers instead, and
+    **nothing survives a restart of the process**. The choice lives here and only here, mirroring
+    `build_identity_service`, so callers pass settings through and do not know which half they got.
+
+    Durability of the metadata rows (documents, uploads, object references) switches on `database_url`
+    exactly as in `build_identity_service`. The two switches are independent on purpose: a composition
+    with durable rows and in-memory storage is valid for development, and one with in-memory rows and a
+    real bucket is a test configuration, never a production one.
+
+    Callers that need deterministic time or a recording audit log inject them; the process composition
+    uses the system clock, the structured audit logger, and random identifiers.
+    """
+    identifiers = Uuid4IdGenerator()
+    resolved_clock = clock or SystemClock()
+
+    engine = create_engine(database_url) if database_url else None
+
+    if storage_endpoint:
+        # Deferred import: boto3 is a runtime-only dependency of this one branch, so a composition
+        # without an endpoint (and the hermetic unit suite) never requires it to be installed.
+        from app.adapters.s3_storage import S3ObjectStorage
+
+        storage: InMemoryObjectStorage | S3ObjectStorage = S3ObjectStorage(
+            endpoint_url=storage_endpoint,
+            region=storage_region,
+            access_key=storage_access_key,
+            secret_key=storage_secret_key,
+            force_path_style=storage_force_path_style,
+        )
+    else:
+        storage = InMemoryObjectStorage()
+
+    return UploadService(
+        documents=SqlAlchemyDocumentRepository(engine) if engine else InMemoryDocumentRepository(),
+        uploads=SqlAlchemyUploadRepository(engine) if engine else InMemoryUploadRepository(),
+        object_references=(
+            SqlAlchemyObjectReferenceRepository(engine) if engine else InMemoryObjectReferenceRepository()
+        ),
+        storage=storage,
+        identifiers=identifiers,
+        clock=resolved_clock,
+        audit=(
+            audit
+            if audit is not None
+            else (DatabaseAuditLog(engine, identifiers, resolved_clock) if engine else LoggingAuditLog())
+        ),
+        bucket=storage_bucket,
+        max_upload_bytes=max_upload_bytes,
+        upload_ttl=timedelta(seconds=upload_ttl_seconds),
+        presign_ttl=timedelta(seconds=min(storage_presign_ttl_seconds, int(DEFAULT_PRESIGN_TTL.total_seconds()))),
+        part_size=storage_part_size_bytes,
+        stream_chunk_size=DEFAULT_STREAM_CHUNK_SIZE,
     )

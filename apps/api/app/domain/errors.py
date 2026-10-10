@@ -58,3 +58,20 @@ class AuthorizationDenied(DomainError):
     Wrong tenant, insufficient role, missing resource, someone else's resource: one type. The transport
     maps it to a single response, so a caller cannot distinguish "not yours" from "does not exist".
     """
+
+
+class InvalidUploadState(InvalidValue):
+    """An upload was asked to do something its status does not allow."""
+
+
+class UploadExpired(InvalidUploadState):
+    """An upload passed its expiry before the operation that needed it.
+
+    A subclass rather than a plain `InvalidUploadState` because expiry is not the caller's input being
+    wrong: the resource changed while they worked. The transport may one day want a different response
+    for it; the domain can say so without anyone re-classifying strings.
+    """
+
+
+class SizeQuotaExceeded(InvalidValue):
+    """A declared or actual upload size is over the configured quota."""

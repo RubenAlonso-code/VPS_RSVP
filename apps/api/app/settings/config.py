@@ -41,6 +41,24 @@ class Settings(BaseSettings):
     celery_broker_url: str = "redis://redis:6379/1"
     celery_result_backend: str = "redis://redis:6379/2"
 
+    # Private object storage (package F1-03, ADR 0006). An empty endpoint means "no object storage is
+    # configured": runtime composition then falls back to the in-memory adapter, so local development
+    # without Garage and the hermetic unit suite keep working unchanged.
+    object_storage_endpoint: str = ""
+    object_storage_region: str = "local"
+    object_storage_bucket: str = "rsvp-private"
+    object_storage_access_key: str = ""
+    object_storage_secret_key: str = ""
+    object_storage_force_path_style: bool = True
+    # Presigned URLs are bearer capabilities (plan risk note): the default is the 15-minute ceiling and
+    # must not be raised casually. Never log a presigned URL.
+    object_storage_presign_ttl_seconds: int = 900
+    # Multipart part size, used to derive how many part URLs an upload starts with. 8 MiB: comfortably
+    # above S3's 5 MiB minimum part size, small enough that a failed part retry is cheap.
+    object_storage_part_size_bytes: int = 8388608
+    # How long an upload stays resumable before the lifecycle cleanup job expires it.
+    upload_ttl_seconds: int = 86400
+
     # Session cookies. Disabled by default so local plain-HTTP development and the test client work;
     # any deployed environment must set this to true. See app/api/security.py.
     session_cookie_secure: bool = False
