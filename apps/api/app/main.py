@@ -18,15 +18,17 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 
-from app.adapters.runtime import build_identity_service, build_upload_service
+from app.adapters.runtime import build_identity_service, build_job_service, build_upload_service
 from app.api.auth import router as auth_router
 from app.api.errors import register_error_handlers
 from app.api.health import router as health_router
+from app.api.jobs import router as jobs_router
 from app.api.middleware import RequestIdMiddleware
 from app.api.openapi import build_openapi_schema
 from app.api.schemas import ErrorEnvelope
 from app.api.uploads import router as uploads_router
 from app.application.identity import IdentityService
+from app.application.jobs import JobService
 from app.application.uploads import UploadService
 from app.settings.config import get_settings
 
@@ -39,12 +41,14 @@ ERROR_ENVELOPE_DESCRIPTION = (
 def create_app(
     identity_service: IdentityService | None = None,
     upload_service: UploadService | None = None,
+    job_service: JobService | None = None,
 ) -> FastAPI:
     """Build the API application.
 
-    `identity_service` and `upload_service` are injectable so that tests can supply services wired to
-    movable clocks and recording audit logs; the default compositions are durable when the matching
-    settings are present and in-memory otherwise, as documented in `app.adapters.runtime`.
+    `identity_service`, `upload_service`, and `job_service` are injectable so that tests can supply
+    services wired to movable clocks and recording audit logs; the default compositions are durable
+    when the matching settings are present and in-memory otherwise, as documented in
+    `app.adapters.runtime`.
     """
     settings = get_settings()
 
@@ -62,6 +66,7 @@ def create_app(
     app.include_router(health_router)
     app.include_router(auth_router)
     app.include_router(uploads_router)
+    app.include_router(jobs_router)
     # Durable when DATABASE_URL is set (Compose always sets it); in-memory otherwise, so unit tests
     # and offline development need no database. See app/adapters/runtime.py and ADR 0011.
     app.state.identity_service = identity_service or build_identity_service(database_url=settings.database_url)
@@ -78,10 +83,23 @@ def create_app(
         upload_ttl_seconds=settings.upload_ttl_seconds,
         max_upload_bytes=settings.upload_max_bytes,
     )
-    # The status read goes through the same repository instance the service composes, so it can never
-    # observe a different store than the use cases write to. The service exposes no read use case yet;
-    # when one arrives (F1-04), this state entry and the API dependency move to it.
-    app.state.upload_repository = app.state.upload_service._uploads
+    # The status read goes through the service's `describe_upload` use case (F1-04 scope decision 6):
+    # no repository or private attribute is exposed on the application state any more.
+
+    # The job service composes like the others: durable when DATABASE_URL is set, in-memory otherwise
+    # (unit tests inject theirs). The enqueue publisher is the process composition's concern — a real
+    # broker — so it is built here around the shared Celery app, and the Celery import stays out of
+    # every injected-test composition. See app/adapters/runtime.py and app/adapters/celery_publisher.py.
+    if job_service is None:
+        from app.adapters.celery_publisher import CeleryJobPublisher
+        from app.worker import celery_app
+
+        job_service = build_job_service(
+            database_url=settings.database_url,
+            publisher=CeleryJobPublisher(celery_app),
+            default_max_attempts=settings.job_max_attempts,
+        )
+    app.state.job_service = job_service
 
     app.openapi = lambda: build_openapi_schema(app)  # type: ignore[method-assign]
 

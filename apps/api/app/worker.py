@@ -30,4 +30,7 @@ celery_app.conf.update(
     max_tasks_per_child=1000,
     timezone="UTC",
     enable_utc=True,
+    # Task modules register themselves on import; without this the worker consumes messages for
+    # tasks it never registered. Per-type modules follow the app.workers.{job_type} convention.
+    imports=["app.workers.diagnostic"],
 )

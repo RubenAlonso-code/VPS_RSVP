@@ -41,3 +41,21 @@ condition = "AND"
 paths = ['''(^|/)env\.example$''']
 regexTarget = "match"
 regexes = ['''garage-admin-token>''']
+
+[[allowlists]]
+description = """
+ONE false positive, and only because history cannot be edited.
+
+`tests/test_s3_contract.py` passes a streaming chunk size to the storage adapter as
+`chunk_size=1024 * 1024`. The generic API-key rule reads the parameter assignment as a key named
+`chunk_size` followed by a secret, and reported it in already-committed revisions (the line was later
+refactored to a named constant so the pattern cannot occur again). Nothing was leaked: the value is a
+streaming buffer size.
+
+The entry is deliberately narrow on both axes: `condition = "AND"` requires the test path AND the
+exact parameter text, so a real credential anywhere in that file is still detected.
+"""
+condition = "AND"
+paths = ['''(^|/)test_s3_contract\.py$''']
+regexTarget = "match"
+regexes = ['''chunk_size=1024''']

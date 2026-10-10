@@ -140,6 +140,30 @@
         "title": "DocumentCreated",
         "type": "object"
       },
+      "EnqueueJobRequest": {
+        "additionalProperties": false,
+        "description": "Request to enqueue one asynchronous job.\n\nThe idempotency key is optional: supplied, it makes retries of the same logical enqueue collapse\nonto one job; omitted, the server derives a stable key from the request's correlation id, so a\nclient that retries with the same `X-Request-ID` still collapses onto the same job.",
+        "properties": {
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Caller-chosen deduplication handle: the same key never produces a second job of the same type. Omit it to let the server derive one from the request id.",
+            "examples": [
+              "monthly-report-2026-10"
+            ],
+            "title": "Idempotency Key"
+          }
+        },
+        "title": "EnqueueJobRequest",
+        "type": "object"
+      },
       "ErrorBody": {
         "additionalProperties": false,
         "description": "The error payload.",
@@ -274,6 +298,131 @@
           "model_mode"
         ],
         "title": "HealthStatus",
+        "type": "object"
+      },
+      "JobEnqueued": {
+        "additionalProperties": false,
+        "description": "Result of enqueuing a job: its identifier and the state it was left in.",
+        "properties": {
+          "job_id": {
+            "description": "Opaque identifier of the job. Use it to read its status.",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "job_type": {
+            "description": "The kind of asynchronous work.",
+            "examples": [
+              "diagnostic"
+            ],
+            "title": "Job Type",
+            "type": "string"
+          },
+          "status": {
+            "description": "Job status after the enqueue.",
+            "examples": [
+              "queued"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "job_type",
+          "status"
+        ],
+        "title": "JobEnqueued",
+        "type": "object"
+      },
+      "JobStatusResponse": {
+        "additionalProperties": false,
+        "description": "The authoritative state of one job, read from PostgreSQL — never from the broker.",
+        "properties": {
+          "attempts": {
+            "description": "Recorded failed attempts so far.",
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "created_at": {
+            "description": "When the job was enqueued, as an RFC 3339 UTC timestamp.",
+            "title": "Created At",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the job reached a terminal state, as an RFC 3339 UTC timestamp, or null.",
+            "title": "Finished At"
+          },
+          "job_id": {
+            "description": "Opaque identifier of the job.",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "job_type": {
+            "description": "The kind of asynchronous work.",
+            "examples": [
+              "diagnostic"
+            ],
+            "title": "Job Type",
+            "type": "string"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bounded, single-line message from the most recent failed attempt, or null.",
+            "title": "Last Error"
+          },
+          "max_attempts": {
+            "description": "The attempt ceiling after which the job dead-letters.",
+            "title": "Max Attempts",
+            "type": "integer"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the first attempt was claimed, as an RFC 3339 UTC timestamp, or null.",
+            "title": "Started At"
+          },
+          "status": {
+            "description": "One of queued, running, succeeded, failed, cancelled, dead.",
+            "examples": [
+              "queued"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "job_type",
+          "status",
+          "attempts",
+          "max_attempts",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "last_error"
+        ],
+        "title": "JobStatusResponse",
         "type": "object"
       },
       "LoginRequest": {
@@ -971,6 +1120,99 @@
         "summary": "Start a resumable upload for a document",
         "tags": [
           "uploads"
+        ]
+      }
+    },
+    "/api/v1/jobs": {
+      "post": {
+        "description": "Queues a diagnostic job owned by the calling user's tenant and returns its identifier and status. Supply an idempotency key to make retries collapse onto one job; without one, a key is derived from the request's correlation id. A duplicate enqueue returns the existing job (200), not a second one.",
+        "operationId": "enqueue_job_api_v1_jobs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/EnqueueJobRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobEnqueued"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Enqueue a diagnostic job",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}": {
+      "get": {
+        "description": "Returns the calling user's view of one job: the authoritative PostgreSQL state, never the broker's. A job from another tenant, an unknown identifier, and an ownerless system job are the same 403.",
+        "operationId": "job_status_api_v1_jobs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Describe the state of a job",
+        "tags": [
+          "jobs"
         ]
       }
     },

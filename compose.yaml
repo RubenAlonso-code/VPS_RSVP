@@ -152,6 +152,10 @@ services:
       - worker
       - --loglevel=info
       - --concurrency=2
+      # Per-type queues (ADR 0013): the worker consumes exactly the job types it implements, so a
+      # new task type is opt-in at the deployment boundary, not implicit.
+      - -Q
+      - jobs.diagnostic
     environment:
       APP_ENV: ${APP_ENV:-development}
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is missing — run make bootstrap}

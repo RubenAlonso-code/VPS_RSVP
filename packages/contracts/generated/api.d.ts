@@ -144,6 +144,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enqueue a diagnostic job
+         * @description Queues a diagnostic job owned by the calling user's tenant and returns its identifier and status. Supply an idempotency key to make retries collapse onto one job; without one, a key is derived from the request's correlation id. A duplicate enqueue returns the existing job (200), not a second one.
+         */
+        post: operations["enqueue_job_api_v1_jobs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Describe the state of a job
+         * @description Returns the calling user's view of one job: the authoritative PostgreSQL state, never the broker's. A job from another tenant, an unknown identifier, and an ownerless system job are the same 403.
+         */
+        get: operations["job_status_api_v1_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/uploads/{upload_id}": {
         parameters: {
             query?: never;
@@ -326,6 +366,22 @@ export interface components {
             title: string;
         };
         /**
+         * EnqueueJobRequest
+         * @description Request to enqueue one asynchronous job.
+         *
+         *     The idempotency key is optional: supplied, it makes retries of the same logical enqueue collapse
+         *     onto one job; omitted, the server derives a stable key from the request's correlation id, so a
+         *     client that retries with the same `X-Request-ID` still collapses onto the same job.
+         */
+        EnqueueJobRequest: {
+            /**
+             * Idempotency Key
+             * @description Caller-chosen deduplication handle: the same key never produces a second job of the same type. Omit it to let the server derive one from the request id.
+             * @example monthly-report-2026-10
+             */
+            idempotency_key?: string | null;
+        };
+        /**
          * ErrorBody
          * @description The error payload.
          */
@@ -414,6 +470,82 @@ export interface components {
              * @description API contract version (info.version of the OpenAPI document).
              */
             version: string;
+        };
+        /**
+         * JobEnqueued
+         * @description Result of enqueuing a job: its identifier and the state it was left in.
+         */
+        JobEnqueued: {
+            /**
+             * Job Id
+             * @description Opaque identifier of the job. Use it to read its status.
+             */
+            job_id: string;
+            /**
+             * Job Type
+             * @description The kind of asynchronous work.
+             * @example diagnostic
+             */
+            job_type: string;
+            /**
+             * Status
+             * @description Job status after the enqueue.
+             * @example queued
+             */
+            status: string;
+        };
+        /**
+         * JobStatusResponse
+         * @description The authoritative state of one job, read from PostgreSQL — never from the broker.
+         */
+        JobStatusResponse: {
+            /**
+             * Attempts
+             * @description Recorded failed attempts so far.
+             */
+            attempts: number;
+            /**
+             * Created At
+             * @description When the job was enqueued, as an RFC 3339 UTC timestamp.
+             */
+            created_at: string;
+            /**
+             * Finished At
+             * @description When the job reached a terminal state, as an RFC 3339 UTC timestamp, or null.
+             */
+            finished_at: string | null;
+            /**
+             * Job Id
+             * @description Opaque identifier of the job.
+             */
+            job_id: string;
+            /**
+             * Job Type
+             * @description The kind of asynchronous work.
+             * @example diagnostic
+             */
+            job_type: string;
+            /**
+             * Last Error
+             * @description Bounded, single-line message from the most recent failed attempt, or null.
+             */
+            last_error: string | null;
+            /**
+             * Max Attempts
+             * @description The attempt ceiling after which the job dead-letters.
+             */
+            max_attempts: number;
+            /**
+             * Started At
+             * @description When the first attempt was claimed, as an RFC 3339 UTC timestamp, or null.
+             */
+            started_at: string | null;
+            /**
+             * Status
+             * @description One of queued, running, succeeded, failed, cancelled, dead.
+             * @example queued
+             */
+            status: string;
         };
         /**
          * LoginRequest
@@ -925,6 +1057,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UploadStarted"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    enqueue_job_api_v1_jobs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnqueueJobRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobEnqueued"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    job_status_api_v1_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobStatusResponse"];
                 };
             };
             /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */

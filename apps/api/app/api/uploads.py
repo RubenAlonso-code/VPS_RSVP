@@ -42,7 +42,6 @@ from app.api.schemas import (
     UploadStatusResponse,
 )
 from app.api.security import ActorDep, WriterDep
-from app.application.ports import UploadRepository
 from app.application.uploads import CompletedUpload, StartedUpload, UploadService
 from app.domain.errors import (
     AuthorizationDenied,
@@ -104,21 +103,7 @@ def get_upload_service(request: Request) -> UploadService:
     return service
 
 
-def get_upload_repository(request: Request) -> UploadRepository:
-    """Return the repository the status read goes through.
-
-    It is the very repository the upload service composes, shared by way of the application state, so
-    a status read can never observe a different store than the use cases wrote to. When the service
-    grows a read use case, this dependency moves to it.
-    """
-    repository = getattr(request.app.state, "upload_repository", None)
-    if repository is None:
-        raise RuntimeError("no upload repository was installed on the application state")
-    return repository
-
-
 UploadServiceDep = Annotated[UploadService, Depends(get_upload_service)]
-UploadRepositoryDep = Annotated[UploadRepository, Depends(get_upload_repository)]
 
 
 def _presigned(parts: dict[int, str]) -> list[PresignedPart]:
@@ -295,16 +280,21 @@ def abort_upload(
 )
 def upload_status(
     upload_id: str,
+    request: Request,
     context: ActorDep,
-    repository: UploadRepositoryDep,
+    uploads: UploadServiceDep,
 ) -> UploadStatusResponse:
-    """Return the upload's state, denying a stranger's or unknown upload identically."""
-    upload = repository.get(context.actor.tenant_id, upload_id)
-    if upload is None or upload.owner_user_id != context.actor.user_id:
-        # Same shape as the use cases' denials: no reason, no distinction between absent and foreign.
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=_FORBIDDEN_DETAIL,
+    """Return the upload's state, denying a stranger's or unknown upload identically.
+
+    The read goes through the service's `describe_upload` use case (package F1-04 scope decision 6),
+    so the ownership rule lives with every other upload rule and no transport dependency reaches into
+    a repository or a service's private attributes.
+    """
+    with _domain_errors():
+        upload = uploads.describe_upload(
+            actor=context.actor,
+            upload_id=upload_id,
+            request_id=request_id_of(request),
         )
     return UploadStatusResponse(
         upload_id=upload.id,

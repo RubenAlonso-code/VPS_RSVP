@@ -293,3 +293,59 @@ class UploadStatusResponse(BaseModel):
     completed_at: str | None = Field(
         description="When the upload completed, as an RFC 3339 UTC timestamp, or null before that."
     )
+
+
+class EnqueueJobRequest(BaseModel):
+    """Request to enqueue one asynchronous job.
+
+    The idempotency key is optional: supplied, it makes retries of the same logical enqueue collapse
+    onto one job; omitted, the server derives a stable key from the request's correlation id, so a
+    client that retries with the same `X-Request-ID` still collapses onto the same job.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    idempotency_key: str | None = Field(
+        default=None,
+        description=(
+            "Caller-chosen deduplication handle: the same key never produces a second job of the same "
+            "type. Omit it to let the server derive one from the request id."
+        ),
+        max_length=200,
+        examples=["monthly-report-2026-10"],
+    )
+
+
+class JobEnqueued(BaseModel):
+    """Result of enqueuing a job: its identifier and the state it was left in."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: str = Field(description="Opaque identifier of the job. Use it to read its status.")
+    job_type: str = Field(description="The kind of asynchronous work.", examples=["diagnostic"])
+    status: str = Field(description="Job status after the enqueue.", examples=["queued"])
+
+
+class JobStatusResponse(BaseModel):
+    """The authoritative state of one job, read from PostgreSQL — never from the broker."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: str = Field(description="Opaque identifier of the job.")
+    job_type: str = Field(description="The kind of asynchronous work.", examples=["diagnostic"])
+    status: str = Field(
+        description="One of queued, running, succeeded, failed, cancelled, dead.",
+        examples=["queued"],
+    )
+    attempts: int = Field(description="Recorded failed attempts so far.")
+    max_attempts: int = Field(description="The attempt ceiling after which the job dead-letters.")
+    created_at: str = Field(description="When the job was enqueued, as an RFC 3339 UTC timestamp.")
+    started_at: str | None = Field(
+        description="When the first attempt was claimed, as an RFC 3339 UTC timestamp, or null."
+    )
+    finished_at: str | None = Field(
+        description="When the job reached a terminal state, as an RFC 3339 UTC timestamp, or null."
+    )
+    last_error: str | None = Field(
+        description="Bounded, single-line message from the most recent failed attempt, or null."
+    )

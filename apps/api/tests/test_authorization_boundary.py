@@ -47,6 +47,15 @@ UPLOAD_ROUTES = frozenset(
     }
 )
 
+# The job routes (package F1-04): enqueue and the owner-scoped status read, both actor-resolved, the
+# write additionally CSRF-guarded, and neither public.
+JOB_ROUTES = frozenset(
+    {
+        ("POST", "/api/v1/jobs"),
+        ("GET", "/api/v1/jobs/{job_id}"),
+    }
+)
+
 
 def _api_routes(app) -> list[APIRoute]:
     """Return every concrete `APIRoute` of the application.
@@ -128,6 +137,19 @@ def test_every_upload_route_exists_authenticated_and_non_public(app) -> None:
     }
     assert seen >= UPLOAD_ROUTES, f"an upload route is missing from the application: {UPLOAD_ROUTES - seen}"
     assert not UPLOAD_ROUTES & PUBLIC_ROUTES, "an upload route must never be public"
+
+
+def test_every_job_route_exists_authenticated_and_non_public(app) -> None:
+    """The job routes are all present, all actor-resolved, and none are public."""
+    seen = {
+        (method, route.path)
+        for route in _api_routes(app)
+        if route.path.startswith("/api/v1/jobs")
+        for method in route.methods
+        if method != "HEAD"
+    }
+    assert seen >= JOB_ROUTES, f"a job route is missing from the application: {JOB_ROUTES - seen}"
+    assert not JOB_ROUTES & PUBLIC_ROUTES, "a job route must never be public"
 
 
 def test_healthz_is_outside_the_boundary(app) -> None:

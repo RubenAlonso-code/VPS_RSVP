@@ -373,6 +373,29 @@ class UploadService:
             )
         return len(expired)
 
+    # ------------------------------------------------------------------ reading
+
+    def describe_upload(self, *, actor: Actor, upload_id: str, request_id: str | None = None) -> Upload:
+        """Return an owned upload's current state, or raise `AuthorizationDenied`.
+
+        The read use case behind the upload status endpoint (package F1-04 scope decision 6, closing
+        the F1-03 review finding): the transport asks the service, not a repository, so a status read
+        can never bypass the ownership rule or observe a different store than the use cases wrote to.
+        A wrong tenant, a wrong user, and an unknown identifier are the same information-free denial.
+        """
+        upload = self._uploads.get(actor.tenant_id, upload_id)
+        if upload is None or upload.owner_user_id != actor.user_id:
+            self._audit.record(
+                action="describe_upload",
+                outcome="denied",
+                reason="upload is absent or not owned by the actor",
+                actor_user_id=actor.user_id,
+                tenant_id=actor.tenant_id,
+                request_id=request_id,
+            )
+            raise AuthorizationDenied()
+        return upload
+
     # ------------------------------------------------------------------ helpers
 
     def _owned_document(self, actor: Actor, document_id: str, *, action: str, request_id: str | None) -> Document:
