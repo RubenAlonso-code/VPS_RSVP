@@ -21,6 +21,7 @@ from app.adapters.memory.identity import (
     InMemoryTenantRepository,
     InMemoryUserRepository,
 )
+from app.adapters.memory.jobs import InMemoryJobPublisher, InMemoryJobRepository
 from app.adapters.memory.storage import InMemoryObjectStorage
 from app.adapters.memory.uploads import (
     InMemoryDocumentRepository,
@@ -32,6 +33,7 @@ from app.adapters.security.passwords import Pbkdf2PasswordHasher
 from app.adapters.sqlalchemy_repos import (
     SqlAlchemyCredentialRepository,
     SqlAlchemyDocumentRepository,
+    SqlAlchemyJobRepository,
     SqlAlchemyObjectReferenceRepository,
     SqlAlchemySessionRepository,
     SqlAlchemyTenantRepository,
@@ -39,6 +41,8 @@ from app.adapters.sqlalchemy_repos import (
     SqlAlchemyUserRepository,
 )
 from app.application.identity import IdentityService
+from app.application.jobs import DEFAULT_MAX_ATTEMPTS, JobService
+from app.application.ports import JobPublisher
 from app.application.uploads import (
     DEFAULT_PRESIGN_TTL,
     DEFAULT_STREAM_CHUNK_SIZE,
@@ -182,4 +186,45 @@ def build_upload_service(
         presign_ttl=timedelta(seconds=min(storage_presign_ttl_seconds, int(DEFAULT_PRESIGN_TTL.total_seconds()))),
         part_size=storage_part_size_bytes,
         stream_chunk_size=DEFAULT_STREAM_CHUNK_SIZE,
+    )
+
+
+def build_job_service(
+    *,
+    database_url: str = "",
+    publisher: JobPublisher | None = None,
+    audit: LoggingAuditLog | DatabaseAuditLog | RecordingAuditLog | None = None,
+    clock: FixedClock | SystemClock | None = None,
+    default_max_attempts: int = DEFAULT_MAX_ATTEMPTS,
+) -> JobService:
+    """Compose a job service, durable when `database_url` is set, in-memory otherwise.
+
+    Durability of the job rows switches on `database_url` exactly as in `build_identity_service` and
+    `build_upload_service`: a PostgreSQL URL wires the SQLAlchemy job repository behind the same port
+    the in-memory adapter implements, an empty URL keeps everything in the process. The choice lives
+    here and only here, so callers pass settings through and do not know which half they got.
+
+    The publisher is injected, not chosen here: the service layer speaks the `JobPublisher` port and
+    **no Celery import exists below the adapters** (package F1-04 scope decision 3), so the hermetic
+    unit suite composes the in-memory publisher (the default) while the process composition — and any
+    caller that wants a real broker — passes a `CeleryJobPublisher` built around its own Celery app.
+
+    Callers that need deterministic time or a recording audit log inject them; the process composition
+    uses the system clock, the structured audit logger, and random identifiers.
+    """
+    identifiers = Uuid4IdGenerator()
+    resolved_clock = clock or SystemClock()
+
+    engine = create_engine(database_url) if database_url else None
+    return JobService(
+        jobs=SqlAlchemyJobRepository(engine) if engine else InMemoryJobRepository(),
+        publisher=publisher if publisher is not None else InMemoryJobPublisher(),
+        identifiers=identifiers,
+        clock=resolved_clock,
+        audit=(
+            audit
+            if audit is not None
+            else (DatabaseAuditLog(engine, identifiers, resolved_clock) if engine else LoggingAuditLog())
+        ),
+        default_max_attempts=default_max_attempts,
     )

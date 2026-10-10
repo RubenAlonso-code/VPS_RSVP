@@ -28,6 +28,7 @@ from sqlalchemy import (
     Engine,
     ForeignKey,
     Index,
+    Integer,
     String,
     Text,
     Uuid,
@@ -46,6 +47,7 @@ from app.domain.identity import (
     User,
     UserStatus,
 )
+from app.domain.jobs import Job, JobStatus, JobType
 from app.domain.uploads import (
     Document,
     ObjectReference,
@@ -635,3 +637,116 @@ class SqlAlchemyObjectReferenceRepository:
                 )
             )
             return _to_domain_object_reference(row) if row is not None else None
+
+
+# ------------------------------------------------------------------------------- jobs (F1-04)
+
+
+class JobRow(Base):
+    """The `jobs` table: the authoritative state of asynchronous work (package F1-04 scope decision 1).
+
+    `job_type` and `status` are CHECK-constrained to the `JobType` and `JobStatus` vocabularies in
+    migration 0003, mirroring `UploadRow.status`. `tenant_id` is nullable because system jobs (a
+    lifecycle sweep, for example) belong to no tenant. The unique index on `(job_type, idempotency_key)`
+    is what makes enqueue idempotency trustworthy under concurrency — the service's lookup relies on it
+    — and it lives in the migration like every other index in this codebase.
+    """
+
+    __tablename__ = "jobs"
+    __table_args__ = (
+        CheckConstraint("job_type IN ('diagnostic')", name="ck_jobs_job_type"),
+        CheckConstraint(
+            "status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled', 'dead')",
+            name="ck_jobs_status",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True)
+    tenant_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("tenants.id"), index=True)
+    job_type: Mapped[str] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(16))
+    attempts: Mapped[int] = mapped_column(Integer())
+    max_attempts: Mapped[int] = mapped_column(Integer())
+    correlation_id: Mapped[str | None] = mapped_column(String(64))
+    idempotency_key: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(Text())
+
+
+def _to_domain_job(row: JobRow) -> Job:
+    return Job(
+        id=str(row.id),
+        job_type=JobType(row.job_type),
+        status=JobStatus(row.status),
+        attempts=row.attempts,
+        max_attempts=row.max_attempts,
+        idempotency_key=row.idempotency_key,
+        tenant_id=str(row.tenant_id) if row.tenant_id is not None else None,
+        correlation_id=row.correlation_id,
+        created_at=row.created_at,
+        started_at=row.started_at,
+        finished_at=row.finished_at,
+        last_error=row.last_error,
+    )
+
+
+class SqlAlchemyJobRepository:
+    """Jobs in PostgreSQL, including the idempotency lookup enqueue collapses onto."""
+
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    def add(self, job: Job) -> None:
+        with SqlSession(self._engine) as session:
+            session.add(
+                JobRow(
+                    id=_as_uuid(job.id),
+                    tenant_id=_as_uuid(job.tenant_id) if job.tenant_id is not None else None,
+                    job_type=job.job_type.value,
+                    status=job.status.value,
+                    attempts=job.attempts,
+                    max_attempts=job.max_attempts,
+                    correlation_id=job.correlation_id,
+                    idempotency_key=job.idempotency_key,
+                    created_at=job.created_at,
+                    started_at=job.started_at,
+                    finished_at=job.finished_at,
+                    last_error=job.last_error,
+                )
+            )
+            try:
+                session.commit()
+            except IntegrityError as error:
+                # A repeated id or the (job_type, idempotency_key) uniqueness that enqueue idempotency
+                # depends on; a missing tenant reports the same way and the caller has ruled it out.
+                raise ValueError(f"job {job.id} already exists or violates a job constraint") from error
+
+    def get(self, job_id: str) -> Job | None:
+        with SqlSession(self._engine) as session:
+            row = session.get(JobRow, _as_uuid(job_id))
+            return _to_domain_job(row) if row is not None else None
+
+    def find_by_idempotency_key(self, job_type: JobType, idempotency_key: str) -> Job | None:
+        with SqlSession(self._engine) as session:
+            row = session.scalar(
+                select(JobRow).where(
+                    JobRow.job_type == job_type.value,
+                    JobRow.idempotency_key == idempotency_key,
+                )
+            )
+            return _to_domain_job(row) if row is not None else None
+
+    def save(self, job: Job) -> None:
+        """Persist a guarded transition's outcome, mirroring `SqlAlchemyUploadRepository.save`."""
+        with SqlSession(self._engine) as session:
+            row = session.get(JobRow, _as_uuid(job.id))
+            if row is None:
+                raise ValueError(f"job {job.id} does not exist")
+            row.status = job.status.value
+            row.attempts = job.attempts
+            row.started_at = job.started_at
+            row.finished_at = job.finished_at
+            row.last_error = job.last_error
+            session.commit()

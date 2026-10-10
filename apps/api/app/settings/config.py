@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     celery_broker_url: str = "redis://redis:6379/1"
     celery_result_backend: str = "redis://redis:6379/2"
 
+    # Asynchronous jobs (package F1-04). Default attempt ceiling for enqueued jobs; a per-type ceiling
+    # arrives with the types that need one. Exhausting it lands a job in `dead`, never in a broker-side
+    # retry queue (package scope decision 4).
+    job_max_attempts: int = 3
+
     # Private object storage (package F1-03, ADR 0006). An empty endpoint means "no object storage is
     # configured": runtime composition then falls back to the in-memory adapter, so local development
     # without Garage and the hermetic unit suite keep working unchanged.

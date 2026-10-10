@@ -15,6 +15,7 @@ from datetime import datetime
 from typing import Protocol
 
 from app.domain.identity import PasswordCredential, Session, Tenant, User
+from app.domain.jobs import Job, JobType
 from app.domain.uploads import CommittedPart, Document, ObjectReference, StoredObjectInfo, Upload
 
 
@@ -224,3 +225,40 @@ class ObjectReferenceRepository(Protocol):
     def get(self, tenant_id: str, reference_id: str) -> ObjectReference | None: ...
 
     def find_by_key(self, tenant_id: str, bucket: str, key: str) -> ObjectReference | None: ...
+
+
+class JobRepository(Protocol):
+    """Storage for jobs, the authoritative state (package F1-04 scope decision 1).
+
+    Not tenant-scoped on read, unlike the upload repositories: system jobs have no tenant, and
+    ownership enforcement for user-facing reads belongs to the use case that resolves the actor. The
+    idempotency lookup is the deduplication authority — enqueue asks it before inserting, and the
+    storage-level unique index on `(job_type, idempotency_key)` is what makes the answer trustworthy
+    under a concurrent enqueue.
+    """
+
+    def add(self, job: Job) -> None: ...
+
+    def get(self, job_id: str) -> Job | None: ...
+
+    def find_by_idempotency_key(self, job_type: JobType, idempotency_key: str) -> Job | None: ...
+
+    def save(self, job: Job) -> None:
+        """Persist a change to an existing job: a guarded transition's new status and timing."""
+        ...
+
+
+class JobPublisher(Protocol):
+    """Delivery of a queued job to the broker that workers consume.
+
+    The message carries the job's opaque id (and its correlation id in headers), never its state: the
+    worker loads authoritative state from PostgreSQL when it picks the job up, so a stale or duplicated
+    message cannot resurrect a decision the job row has already made.
+
+    `publish` may raise — a broker outage is a real failure. The enqueue use case inserts the job row
+    BEFORE calling this (package scope decision 3), so a raise here leaves a visible `queued` row and
+    never a phantom job: the caller saw the failure, and a retry of the enqueue collapses onto the same
+    row through the idempotency key.
+    """
+
+    def publish(self, job: Job) -> None: ...

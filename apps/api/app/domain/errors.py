@@ -75,3 +75,12 @@ class UploadExpired(InvalidUploadState):
 
 class SizeQuotaExceeded(InvalidValue):
     """A declared or actual upload size is over the configured quota."""
+
+
+class InvalidJobState(InvalidValue):
+    """A job was asked to do something its status does not allow.
+
+    Same family as `InvalidUploadState`: it describes a state machine refusal, not a secret. The real
+    current status reaches the audit log through the use case that refused, never through a caller that
+    echoes the message.
+    """
