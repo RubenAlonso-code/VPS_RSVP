@@ -14,6 +14,7 @@ from collections.abc import Iterator, Sequence
 from datetime import datetime
 from typing import Protocol
 
+from app.domain.canonical import CanonicalDocument, CanonicalToken, CanonicalVersionRecord
 from app.domain.identity import PasswordCredential, Session, Tenant, User
 from app.domain.jobs import Job, JobType
 from app.domain.progress import JobProgressEvent
@@ -255,6 +256,59 @@ class JobRepository(Protocol):
 
     def save(self, job: Job) -> None:
         """Persist a change to an existing job: a guarded transition's new status and timing."""
+        ...
+
+
+class CanonicalRepository(Protocol):
+    """Storage for immutable canonical document versions (package F2-01).
+
+    One row per (document, version): a stored version is never rewritten, only superseded by the next
+    version. Version numbers are 1-based and contiguous per document; contiguity is enforced at the
+    service level (F2-03 computes `latest + 1`), while storage enforces uniqueness of `(document,
+    version)` and the node-token integrity the model requires.
+
+    Session-per-call like every durable adapter here, and duplicate-identical behaviour mirrors the
+    other repositories: saving a `(document, version)` pair that already exists raises `ValueError`.
+    The `version_id` is an application-minted opaque row identifier; the identity consumers rely on
+    is `(version, node stable id, token ordinal)`.
+    """
+
+    def save_version(
+        self,
+        document_id: str,
+        document: CanonicalDocument,
+        *,
+        version_id: str,
+        version: int,
+        original_sha256: str,
+        created_at: datetime,
+    ) -> CanonicalVersionRecord:
+        """Persist one canonical version with its nodes and tokens, atomically."""
+        ...
+
+    def get_version(self, document_id: str, version: int) -> CanonicalVersionRecord | None:
+        """Return the stored version, fully re-validated, or None when it does not exist."""
+        ...
+
+    def latest_version(self, document_id: str) -> CanonicalVersionRecord | None:
+        """Return the highest stored version for a document, or None when there is none."""
+        ...
+
+    def tokens_in_range(
+        self,
+        document_id: str,
+        version: int,
+        node_stable_id: str,
+        *,
+        first_ordinal: int,
+        last_ordinal: int,
+    ) -> tuple[CanonicalToken, ...]:
+        """Return a node's tokens with `first_ordinal <= ordinal <= last_ordinal`, in ordinal order.
+
+        Minimal stub for the F2-04 range endpoint: the read side of "a client fetches large canonical
+        documents incrementally", scoped to one node. The endpoint's cursor and ETag semantics are
+        that package's concern; this only has to return the right tokens in a deterministic order.
+        """
         ...
 
 

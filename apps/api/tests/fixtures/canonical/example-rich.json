@@ -1,0 +1,352 @@
+{
+  "schema_version": 1,
+  "language": "en",
+  "original_length": 344,
+  "nodes": [
+    {
+      "type": "heading",
+      "stable_id": "420903dae3683881602e9e9ef007f1ab5d06b1ae7f16bd73ab01027c99fe7010",
+      "ordinal": 0,
+      "span": {
+        "start": 0,
+        "end": 27
+      },
+      "original_text": "The Canonical Content Model",
+      "normalized_text": "The Canonical Content Model",
+      "language": null,
+      "level": 1
+    },
+    {
+      "type": "paragraph",
+      "stable_id": "372047d06d674d3cb44591fc4644374eecae30b54ccd503e414621439bff9a5d",
+      "ordinal": 1,
+      "span": {
+        "start": 29,
+        "end": 75
+      },
+      "original_text": "This paragraph introduces the canonical model.",
+      "normalized_text": "This paragraph introduces the canonical model.",
+      "language": null
+    },
+    {
+      "type": "ordered_list",
+      "stable_id": "214e5418ee42b6fe5ca6f3fce4771df0bd30841b6b1c8925feff447d0af3e678",
+      "ordinal": 2,
+      "span": {
+        "start": 77,
+        "end": 134
+      },
+      "original_text": "First ordered item\n   - Nested bullet\nSecond ordered item",
+      "normalized_text": "First ordered item Nested bullet Second ordered item",
+      "language": null,
+      "children": [
+        {
+          "type": "list_item",
+          "stable_id": "c39c078eefbafe440639b15176efd38036d349bb07fa01f88508d6904bd9d355",
+          "ordinal": 0,
+          "span": {
+            "start": 77,
+            "end": 95
+          },
+          "original_text": "First ordered item",
+          "normalized_text": "First ordered item",
+          "language": null,
+          "children": [
+            {
+              "type": "unordered_list",
+              "stable_id": "299e0e39176c50015d5d5ddaa48edcdc9a9f4b011b47630a5f658c1c8f7f960d",
+              "ordinal": 0,
+              "span": {
+                "start": 99,
+                "end": 114
+              },
+              "original_text": "- Nested bullet",
+              "normalized_text": "Nested bullet",
+              "language": null,
+              "children": [
+                {
+                  "type": "list_item",
+                  "stable_id": "0c67e3590b4e88f7efbadd68b00585800a6d9d5bbdb0073b3a6cec8e34dff4d0",
+                  "ordinal": 0,
+                  "span": {
+                    "start": 101,
+                    "end": 114
+                  },
+                  "original_text": "Nested bullet",
+                  "normalized_text": "Nested bullet",
+                  "language": null,
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "list_item",
+          "stable_id": "fcdbc76262133c0497c281662ea0eb65c98ef4050aafb5cef78357a553949a2e",
+          "ordinal": 1,
+          "span": {
+            "start": 115,
+            "end": 134
+          },
+          "original_text": "Second ordered item",
+          "normalized_text": "Second ordered item",
+          "language": null,
+          "children": []
+        }
+      ]
+    },
+    {
+      "type": "quote",
+      "stable_id": "69f9e04df16895713cc5ce5704d1248cf5e507ad57068a98006708f8ffc7fbb2",
+      "ordinal": 3,
+      "span": {
+        "start": 136,
+        "end": 167
+      },
+      "original_text": "A quoted line worth preserving.",
+      "normalized_text": "A quoted line worth preserving.",
+      "language": "en-GB"
+    },
+    {
+      "type": "code_block",
+      "stable_id": "519c00d2fc0132b07e4713659122dbbe82aa0ebb835931a0ad174929facd675f",
+      "ordinal": 4,
+      "span": {
+        "start": 169,
+        "end": 202
+      },
+      "original_text": "def rsvp(words):\n    return words",
+      "normalized_text": "def rsvp(words):\n    return words",
+      "language": null,
+      "code_language": "python",
+      "fenced": true
+    },
+    {
+      "type": "table",
+      "stable_id": "4666bb3012d5b155e266b38beab7d2d5baa6be84faca6b8506c0d448023f60c9",
+      "ordinal": 5,
+      "span": {
+        "start": 204,
+        "end": 235
+      },
+      "original_text": "| Chair | Score |\n| Alpha | 9 |",
+      "normalized_text": "| Chair | Score | | Alpha | 9 |",
+      "language": null,
+      "children": [
+        {
+          "type": "table_row",
+          "stable_id": "5849975f7845142910f8ae8fbdd005e7ef7ae6eac6793d7317938dcd18685ad4",
+          "ordinal": 0,
+          "span": {
+            "start": 204,
+            "end": 221
+          },
+          "original_text": "| Chair | Score |",
+          "normalized_text": "| Chair | Score |",
+          "language": null,
+          "children": [
+            {
+              "type": "table_cell",
+              "stable_id": "49e2236ee7100dfc2a0c2940f589f1f1b075bbb2884c6ea1a432bc4cf7f69a9a",
+              "ordinal": 0,
+              "span": {
+                "start": 206,
+                "end": 211
+              },
+              "original_text": "Chair",
+              "normalized_text": "Chair",
+              "language": null,
+              "children": []
+            },
+            {
+              "type": "table_cell",
+              "stable_id": "b062762c2659858099c589dd6e75d2f7bd1ecb601dfa6e700f0c09aaa837ab91",
+              "ordinal": 1,
+              "span": {
+                "start": 214,
+                "end": 219
+              },
+              "original_text": "Score",
+              "normalized_text": "Score",
+              "language": null,
+              "children": []
+            }
+          ]
+        },
+        {
+          "type": "table_row",
+          "stable_id": "1e1ae55bc201906586629ad9109df95461a6d1d7e648dcbe6d0c9edfa543cd28",
+          "ordinal": 1,
+          "span": {
+            "start": 222,
+            "end": 235
+          },
+          "original_text": "| Alpha | 9 |",
+          "normalized_text": "| Alpha | 9 |",
+          "language": null,
+          "children": [
+            {
+              "type": "table_cell",
+              "stable_id": "7831695a434ab10a175e9268e582f45d0a5d261fe0448cfe08d5667337efeb97",
+              "ordinal": 0,
+              "span": {
+                "start": 224,
+                "end": 229
+              },
+              "original_text": "Alpha",
+              "normalized_text": "Alpha",
+              "language": null,
+              "children": []
+            },
+            {
+              "type": "table_cell",
+              "stable_id": "982076678669b777f692e600eb96dd1cf97a747f0a96ac3442b4a8d53042c62f",
+              "ordinal": 1,
+              "span": {
+                "start": 232,
+                "end": 233
+              },
+              "original_text": "9",
+              "normalized_text": "9",
+              "language": null,
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "image",
+      "stable_id": "f6f655d54dcb9cc2eba3e8f7a6e4be89c6a23f54d5da2c5fc1b4b34e10a5c1b7",
+      "ordinal": 6,
+      "span": {
+        "start": 237,
+        "end": 254
+      },
+      "original_text": "Figure: a red dot",
+      "normalized_text": "Figure: a red dot",
+      "language": null,
+      "alt": "a red dot"
+    },
+    {
+      "type": "footnote",
+      "stable_id": "0ca229742c5ab3dfe7bcbfc64366c596abc125990fd993ed10bb83b15be6732c",
+      "ordinal": 7,
+      "span": {
+        "start": 256,
+        "end": 284
+      },
+      "original_text": "See the footnote marker [1].",
+      "normalized_text": "See the footnote marker [1].",
+      "language": null,
+      "marker": "1"
+    },
+    {
+      "type": "paragraph",
+      "stable_id": "0e5b4f193ae0943a32ba7e6c9814429ed3d0c63e2f7c8ea902dd334ff2229f60",
+      "ordinal": 8,
+      "span": {
+        "start": 286,
+        "end": 294
+      },
+      "original_text": "Page one",
+      "normalized_text": "Page one",
+      "language": null
+    },
+    {
+      "type": "page_break",
+      "stable_id": "426ad0ee517da8f70fa5b2bd3820f1fbef8c9695c10e1fb414262be9d5fb3955",
+      "ordinal": 9,
+      "span": {
+        "start": 295,
+        "end": 296
+      },
+      "original_text": "\f",
+      "normalized_text": "\f",
+      "language": null
+    },
+    {
+      "type": "paragraph",
+      "stable_id": "5bf9a40f590a39abb2aca9bef8a0abf9c8044d432997d89f285b94757f27eec6",
+      "ordinal": 10,
+      "span": {
+        "start": 298,
+        "end": 306
+      },
+      "original_text": "Page two",
+      "normalized_text": "Page two",
+      "language": null
+    },
+    {
+      "type": "unsupported",
+      "stable_id": "1f9cc8aeb0d7718dd9618ae4126c505f3a45d95f5f3bde50ec9c1046d6a2b565",
+      "ordinal": 11,
+      "span": {
+        "start": 308,
+        "end": 344
+      },
+      "original_text": "PGP SIGNATURE BLOCK (binary content)",
+      "normalized_text": "PGP SIGNATURE BLOCK (binary content)",
+      "language": null,
+      "reason": "binary",
+      "note": "detached signature block; not readable content"
+    }
+  ],
+  "tokens": [
+    {
+      "node_stable_id": "372047d06d674d3cb44591fc4644374eecae30b54ccd503e414621439bff9a5d",
+      "ordinal": 0,
+      "span": {
+        "start": 29,
+        "end": 33
+      },
+      "normalized_text": "This"
+    },
+    {
+      "node_stable_id": "372047d06d674d3cb44591fc4644374eecae30b54ccd503e414621439bff9a5d",
+      "ordinal": 1,
+      "span": {
+        "start": 34,
+        "end": 43
+      },
+      "normalized_text": "paragraph"
+    },
+    {
+      "node_stable_id": "372047d06d674d3cb44591fc4644374eecae30b54ccd503e414621439bff9a5d",
+      "ordinal": 2,
+      "span": {
+        "start": 44,
+        "end": 54
+      },
+      "normalized_text": "introduces"
+    },
+    {
+      "node_stable_id": "372047d06d674d3cb44591fc4644374eecae30b54ccd503e414621439bff9a5d",
+      "ordinal": 3,
+      "span": {
+        "start": 55,
+        "end": 58
+      },
+      "normalized_text": "the"
+    },
+    {
+      "node_stable_id": "372047d06d674d3cb44591fc4644374eecae30b54ccd503e414621439bff9a5d",
+      "ordinal": 4,
+      "span": {
+        "start": 59,
+        "end": 68
+      },
+      "normalized_text": "canonical"
+    },
+    {
+      "node_stable_id": "372047d06d674d3cb44591fc4644374eecae30b54ccd503e414621439bff9a5d",
+      "ordinal": 5,
+      "span": {
+        "start": 69,
+        "end": 75
+      },
+      "normalized_text": "model."
+    }
+  ]
+}

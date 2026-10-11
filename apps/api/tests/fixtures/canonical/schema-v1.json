@@ -1,0 +1,1411 @@
+{
+  "$defs": {
+    "CanonicalToken": {
+      "additionalProperties": false,
+      "description": "One RSVP token, tied to its node and to the original bytes it was produced from.\n\nIdentity is (node stable id, ordinal) — the pair migration 0005 makes unique per version. `span`\npoints into the same immutable original the node spans point into.",
+      "properties": {
+        "node_stable_id": {
+          "title": "Node Stable Id",
+          "type": "string"
+        },
+        "ordinal": {
+          "minimum": 0,
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "span": {
+          "$ref": "#/$defs/SourceSpan"
+        },
+        "normalized_text": {
+          "maxLength": 128,
+          "title": "Normalized Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_stable_id",
+        "ordinal",
+        "span",
+        "normalized_text"
+      ],
+      "title": "CanonicalToken",
+      "type": "object"
+    },
+    "CodeBlockNode": {
+      "additionalProperties": false,
+      "description": "A verbatim code block.\n\n`code_language` is the tag the original carried (the fenced info string, or None for a plain\nblock) — it is a programming-language tag, deliberately a different field from the BCP-47\n`language` override every node carries. `fenced` records whether the block was fenced in the\noriginal.",
+      "properties": {
+        "type": {
+          "const": "code_block",
+          "title": "Type",
+          "type": "string"
+        },
+        "stable_id": {
+          "title": "Stable Id",
+          "type": "string"
+        },
+        "ordinal": {
+          "minimum": 0,
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "span": {
+          "$ref": "#/$defs/SourceSpan"
+        },
+        "original_text": {
+          "maxLength": 100000,
+          "title": "Original Text",
+          "type": "string"
+        },
+        "normalized_text": {
+          "maxLength": 100000,
+          "title": "Normalized Text",
+          "type": "string"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Language"
+        },
+        "code_language": {
+          "anyOf": [
+            {
+              "maxLength": 32,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Code Language"
+        },
+        "fenced": {
+          "title": "Fenced",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "stable_id",
+        "ordinal",
+        "span",
+        "original_text",
+        "normalized_text",
+        "fenced"
+      ],
+      "title": "CodeBlockNode",
+      "type": "object"
+    },
+    "FootnoteNode": {
+      "additionalProperties": false,
+      "description": "A footnote; `marker` is the reference label the original used.",
+      "properties": {
+        "type": {
+          "const": "footnote",
+          "title": "Type",
+          "type": "string"
+        },
+        "stable_id": {
+          "title": "Stable Id",
+          "type": "string"
+        },
+        "ordinal": {
+          "minimum": 0,
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "span": {
+          "$ref": "#/$defs/SourceSpan"
+        },
+        "original_text": {
+          "maxLength": 100000,
+          "title": "Original Text",
+          "type": "string"
+        },
+        "normalized_text": {
+          "maxLength": 100000,
+          "title": "Normalized Text",
+          "type": "string"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Language"
+        },
+        "marker": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Marker",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "stable_id",
+        "ordinal",
+        "span",
+        "original_text",
+        "normalized_text",
+        "marker"
+      ],
+      "title": "FootnoteNode",
+      "type": "object"
+    },
+    "HeadingNode": {
+      "additionalProperties": false,
+      "description": "A section heading; `level` is the heading depth, 1 (top) through 6.",
+      "properties": {
+        "type": {
+          "const": "heading",
+          "title": "Type",
+          "type": "string"
+        },
+        "stable_id": {
+          "title": "Stable Id",
+          "type": "string"
+        },
+        "ordinal": {
+          "minimum": 0,
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "span": {
+          "$ref": "#/$defs/SourceSpan"
+        },
+        "original_text": {
+          "maxLength": 100000,
+          "title": "Original Text",
+          "type": "string"
+        },
+        "normalized_text": {
+          "maxLength": 100000,
+          "title": "Normalized Text",
+          "type": "string"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Language"
+        },
+        "level": {
+          "maximum": 6,
+          "minimum": 1,
+          "title": "Level",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "stable_id",
+        "ordinal",
+        "span",
+        "original_text",
+        "normalized_text",
+        "level"
+      ],
+      "title": "HeadingNode",
+      "type": "object"
+    },
+    "ImageNode": {
+      "additionalProperties": false,
+      "description": "An image, with its alt text as a required bounded field.",
+      "properties": {
+        "type": {
+          "const": "image",
+          "title": "Type",
+          "type": "string"
+        },
+        "stable_id": {
+          "title": "Stable Id",
+          "type": "string"
+        },
+        "ordinal": {
+          "minimum": 0,
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "span": {
+          "$ref": "#/$defs/SourceSpan"
+        },
+        "original_text": {
+          "maxLength": 100000,
+          "title": "Original Text",
+          "type": "string"
+        },
+        "normalized_text": {
+          "maxLength": 100000,
+          "title": "Normalized Text",
+          "type": "string"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Language"
+        },
+        "alt": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Alt",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "stable_id",
+        "ordinal",
+        "span",
+        "original_text",
+        "normalized_text",
+        "alt"
+      ],
+      "title": "ImageNode",
+      "type": "object"
+    },
+    "ListItemNode": {
+      "additionalProperties": false,
+      "description": "One item of a list; children are the item's nested lists or paragraphs.",
+      "properties": {
+        "type": {
+          "const": "list_item",
+          "title": "Type",
+          "type": "string"
+        },
+        "stable_id": {
+          "title": "Stable Id",
+          "type": "string"
+        },
+        "ordinal": {
+          "minimum": 0,
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "span": {
+          "$ref": "#/$defs/SourceSpan"
+        },
+        "original_text": {
+          "maxLength": 100000,
+          "title": "Original Text",
+          "type": "string"
+        },
+        "normalized_text": {
+          "maxLength": 100000,
+          "title": "Normalized Text",
+          "type": "string"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Language"
+        },
+        "children": {
+          "default": [],
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "code_block": "#/$defs/CodeBlockNode",
+                "footnote": "#/$defs/FootnoteNode",
+                "heading": "#/$defs/HeadingNode",
+                "image": "#/$defs/ImageNode",
+                "list_item": "#/$defs/ListItemNode",
+                "ordered_list": "#/$defs/OrderedListNode",
+                "page_break": "#/$defs/PageBreakNode",
+                "paragraph": "#/$defs/ParagraphNode",
+                "quote": "#/$defs/QuoteNode",
+                "table": "#/$defs/TableNode",
+                "table_cell": "#/$defs/TableCellNode",
+                "table_row": "#/$defs/TableRowNode",
+                "unordered_list": "#/$defs/UnorderedListNode",
+                "unsupported": "#/$defs/UnsupportedNode"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/HeadingNode"
+              },
+              {
+                "$ref": "#/$defs/ParagraphNode"
+              },
+              {
+                "$ref": "#/$defs/OrderedListNode"
+              },
+              {
+                "$ref": "#/$defs/UnorderedListNode"
+              },
+              {
+                "$ref": "#/$defs/ListItemNode"
+              },
+              {
+                "$ref": "#/$defs/QuoteNode"
+              },
+              {
+                "$ref": "#/$defs/CodeBlockNode"
+              },
+              {
+                "$ref": "#/$defs/TableNode"
+              },
+              {
+                "$ref": "#/$defs/TableRowNode"
+              },
+              {
+                "$ref": "#/$defs/TableCellNode"
+              },
+              {
+                "$ref": "#/$defs/ImageNode"
+              },
+              {
+                "$ref": "#/$defs/FootnoteNode"
+              },
+              {
+                "$ref": "#/$defs/PageBreakNode"
+              },
+              {
+                "$ref": "#/$defs/UnsupportedNode"
+              }
+            ]
+          },
+          "title": "Children",
+          "type": "array"
+        }
+      },
+      "required": [
+        "type",
+        "stable_id",
+        "ordinal",
+        "span",
+        "original_text",
+        "normalized_text"
+      ],
+      "title": "ListItemNode",
+      "type": "object"
+    },
+    "OrderedListNode": {
+      "additionalProperties": false,
+      "description": "An ordered list; children are `list_item` nodes.",
+      "properties": {
+        "type": {
+          "const": "ordered_list",
+          "title": "Type",
+          "type": "string"
+        },
+        "stable_id": {
+          "title": "Stable Id",
+          "type": "string"
+        },
+        "ordinal": {
+          "minimum": 0,
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "span": {
+          "$ref": "#/$defs/SourceSpan"
+        },
+        "original_text": {
+          "maxLength": 100000,
+          "title": "Original Text",
+          "type": "string"
+        },
+        "normalized_text": {
+          "maxLength": 100000,
+          "title": "Normalized Text",
+          "type": "string"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Language"
+        },
+        "children": {
+          "default": [],
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "code_block": "#/$defs/CodeBlockNode",
+                "footnote": "#/$defs/FootnoteNode",
+                "heading": "#/$defs/HeadingNode",
+                "image": "#/$defs/ImageNode",
+                "list_item": "#/$defs/ListItemNode",
+                "ordered_list": "#/$defs/OrderedListNode",
+                "page_break": "#/$defs/PageBreakNode",
+                "paragraph": "#/$defs/ParagraphNode",
+                "quote": "#/$defs/QuoteNode",
+                "table": "#/$defs/TableNode",
+                "table_cell": "#/$defs/TableCellNode",
+                "table_row": "#/$defs/TableRowNode",
+                "unordered_list": "#/$defs/UnorderedListNode",
+                "unsupported": "#/$defs/UnsupportedNode"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/HeadingNode"
+              },
+              {
+                "$ref": "#/$defs/ParagraphNode"
+              },
+              {
+                "$ref": "#/$defs/OrderedListNode"
+              },
+              {
+                "$ref": "#/$defs/UnorderedListNode"
+              },
+              {
+                "$ref": "#/$defs/ListItemNode"
+              },
+              {
+                "$ref": "#/$defs/QuoteNode"
+              },
+              {
+                "$ref": "#/$defs/CodeBlockNode"
+              },
+              {
+                "$ref": "#/$defs/TableNode"
+              },
+              {
+                "$ref": "#/$defs/TableRowNode"
+              },
+              {
+                "$ref": "#/$defs/TableCellNode"
+              },
+              {
+                "$ref": "#/$defs/ImageNode"
+              },
+              {
+                "$ref": "#/$defs/FootnoteNode"
+              },
+              {
+                "$ref": "#/$defs/PageBreakNode"
+              },
+              {
+                "$ref": "#/$defs/UnsupportedNode"
+              }
+            ]
+          },
+          "title": "Children",
+          "type": "array"
+        }
+      },
+      "required": [
+        "type",
+        "stable_id",
+        "ordinal",
+        "span",
+        "original_text",
+        "normalized_text"
+      ],
+      "title": "OrderedListNode",
+      "type": "object"
+    },
+    "PageBreakNode": {
+      "additionalProperties": false,
+      "description": "An explicit page break in the original.",
+      "properties": {
+        "type": {
+          "const": "page_break",
+          "title": "Type",
+          "type": "string"
+        },
+        "stable_id": {
+          "title": "Stable Id",
+          "type": "string"
+        },
+        "ordinal": {
+          "minimum": 0,
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "span": {
+          "$ref": "#/$defs/SourceSpan"
+        },
+        "original_text": {
+          "maxLength": 100000,
+          "title": "Original Text",
+          "type": "string"
+        },
+        "normalized_text": {
+          "maxLength": 100000,
+          "title": "Normalized Text",
+          "type": "string"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Language"
+        }
+      },
+      "required": [
+        "type",
+        "stable_id",
+        "ordinal",
+        "span",
+        "original_text",
+        "normalized_text"
+      ],
+      "title": "PageBreakNode",
+      "type": "object"
+    },
+    "ParagraphNode": {
+      "additionalProperties": false,
+      "description": "A paragraph of prose.",
+      "properties": {
+        "type": {
+          "const": "paragraph",
+          "title": "Type",
+          "type": "string"
+        },
+        "stable_id": {
+          "title": "Stable Id",
+          "type": "string"
+        },
+        "ordinal": {
+          "minimum": 0,
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "span": {
+          "$ref": "#/$defs/SourceSpan"
+        },
+        "original_text": {
+          "maxLength": 100000,
+          "title": "Original Text",
+          "type": "string"
+        },
+        "normalized_text": {
+          "maxLength": 100000,
+          "title": "Normalized Text",
+          "type": "string"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Language"
+        }
+      },
+      "required": [
+        "type",
+        "stable_id",
+        "ordinal",
+        "span",
+        "original_text",
+        "normalized_text"
+      ],
+      "title": "ParagraphNode",
+      "type": "object"
+    },
+    "QuoteNode": {
+      "additionalProperties": false,
+      "description": "A block quotation.",
+      "properties": {
+        "type": {
+          "const": "quote",
+          "title": "Type",
+          "type": "string"
+        },
+        "stable_id": {
+          "title": "Stable Id",
+          "type": "string"
+        },
+        "ordinal": {
+          "minimum": 0,
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "span": {
+          "$ref": "#/$defs/SourceSpan"
+        },
+        "original_text": {
+          "maxLength": 100000,
+          "title": "Original Text",
+          "type": "string"
+        },
+        "normalized_text": {
+          "maxLength": 100000,
+          "title": "Normalized Text",
+          "type": "string"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Language"
+        }
+      },
+      "required": [
+        "type",
+        "stable_id",
+        "ordinal",
+        "span",
+        "original_text",
+        "normalized_text"
+      ],
+      "title": "QuoteNode",
+      "type": "object"
+    },
+    "SourceSpan": {
+      "additionalProperties": false,
+      "description": "A half-open `[start, end)` range of UTF-8 byte offsets into the immutable original.\n\nSpans are first-class (scope decision 4): every node and token points back at the exact bytes it\ncame from, so any derived view can be audited against the original without trusting the pipeline.",
+      "properties": {
+        "start": {
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        },
+        "end": {
+          "minimum": 0,
+          "title": "End",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "SourceSpan",
+      "type": "object"
+    },
+    "TableCellNode": {
+      "additionalProperties": false,
+      "description": "One cell of a table row; children, when present, are paragraphs.",
+      "properties": {
+        "type": {
+          "const": "table_cell",
+          "title": "Type",
+          "type": "string"
+        },
+        "stable_id": {
+          "title": "Stable Id",
+          "type": "string"
+        },
+        "ordinal": {
+          "minimum": 0,
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "span": {
+          "$ref": "#/$defs/SourceSpan"
+        },
+        "original_text": {
+          "maxLength": 100000,
+          "title": "Original Text",
+          "type": "string"
+        },
+        "normalized_text": {
+          "maxLength": 100000,
+          "title": "Normalized Text",
+          "type": "string"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Language"
+        },
+        "children": {
+          "default": [],
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "code_block": "#/$defs/CodeBlockNode",
+                "footnote": "#/$defs/FootnoteNode",
+                "heading": "#/$defs/HeadingNode",
+                "image": "#/$defs/ImageNode",
+                "list_item": "#/$defs/ListItemNode",
+                "ordered_list": "#/$defs/OrderedListNode",
+                "page_break": "#/$defs/PageBreakNode",
+                "paragraph": "#/$defs/ParagraphNode",
+                "quote": "#/$defs/QuoteNode",
+                "table": "#/$defs/TableNode",
+                "table_cell": "#/$defs/TableCellNode",
+                "table_row": "#/$defs/TableRowNode",
+                "unordered_list": "#/$defs/UnorderedListNode",
+                "unsupported": "#/$defs/UnsupportedNode"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/HeadingNode"
+              },
+              {
+                "$ref": "#/$defs/ParagraphNode"
+              },
+              {
+                "$ref": "#/$defs/OrderedListNode"
+              },
+              {
+                "$ref": "#/$defs/UnorderedListNode"
+              },
+              {
+                "$ref": "#/$defs/ListItemNode"
+              },
+              {
+                "$ref": "#/$defs/QuoteNode"
+              },
+              {
+                "$ref": "#/$defs/CodeBlockNode"
+              },
+              {
+                "$ref": "#/$defs/TableNode"
+              },
+              {
+                "$ref": "#/$defs/TableRowNode"
+              },
+              {
+                "$ref": "#/$defs/TableCellNode"
+              },
+              {
+                "$ref": "#/$defs/ImageNode"
+              },
+              {
+                "$ref": "#/$defs/FootnoteNode"
+              },
+              {
+                "$ref": "#/$defs/PageBreakNode"
+              },
+              {
+                "$ref": "#/$defs/UnsupportedNode"
+              }
+            ]
+          },
+          "title": "Children",
+          "type": "array"
+        }
+      },
+      "required": [
+        "type",
+        "stable_id",
+        "ordinal",
+        "span",
+        "original_text",
+        "normalized_text"
+      ],
+      "title": "TableCellNode",
+      "type": "object"
+    },
+    "TableNode": {
+      "additionalProperties": false,
+      "description": "A table; children are `table_row` nodes.",
+      "properties": {
+        "type": {
+          "const": "table",
+          "title": "Type",
+          "type": "string"
+        },
+        "stable_id": {
+          "title": "Stable Id",
+          "type": "string"
+        },
+        "ordinal": {
+          "minimum": 0,
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "span": {
+          "$ref": "#/$defs/SourceSpan"
+        },
+        "original_text": {
+          "maxLength": 100000,
+          "title": "Original Text",
+          "type": "string"
+        },
+        "normalized_text": {
+          "maxLength": 100000,
+          "title": "Normalized Text",
+          "type": "string"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Language"
+        },
+        "children": {
+          "default": [],
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "code_block": "#/$defs/CodeBlockNode",
+                "footnote": "#/$defs/FootnoteNode",
+                "heading": "#/$defs/HeadingNode",
+                "image": "#/$defs/ImageNode",
+                "list_item": "#/$defs/ListItemNode",
+                "ordered_list": "#/$defs/OrderedListNode",
+                "page_break": "#/$defs/PageBreakNode",
+                "paragraph": "#/$defs/ParagraphNode",
+                "quote": "#/$defs/QuoteNode",
+                "table": "#/$defs/TableNode",
+                "table_cell": "#/$defs/TableCellNode",
+                "table_row": "#/$defs/TableRowNode",
+                "unordered_list": "#/$defs/UnorderedListNode",
+                "unsupported": "#/$defs/UnsupportedNode"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/HeadingNode"
+              },
+              {
+                "$ref": "#/$defs/ParagraphNode"
+              },
+              {
+                "$ref": "#/$defs/OrderedListNode"
+              },
+              {
+                "$ref": "#/$defs/UnorderedListNode"
+              },
+              {
+                "$ref": "#/$defs/ListItemNode"
+              },
+              {
+                "$ref": "#/$defs/QuoteNode"
+              },
+              {
+                "$ref": "#/$defs/CodeBlockNode"
+              },
+              {
+                "$ref": "#/$defs/TableNode"
+              },
+              {
+                "$ref": "#/$defs/TableRowNode"
+              },
+              {
+                "$ref": "#/$defs/TableCellNode"
+              },
+              {
+                "$ref": "#/$defs/ImageNode"
+              },
+              {
+                "$ref": "#/$defs/FootnoteNode"
+              },
+              {
+                "$ref": "#/$defs/PageBreakNode"
+              },
+              {
+                "$ref": "#/$defs/UnsupportedNode"
+              }
+            ]
+          },
+          "title": "Children",
+          "type": "array"
+        }
+      },
+      "required": [
+        "type",
+        "stable_id",
+        "ordinal",
+        "span",
+        "original_text",
+        "normalized_text"
+      ],
+      "title": "TableNode",
+      "type": "object"
+    },
+    "TableRowNode": {
+      "additionalProperties": false,
+      "description": "One row of a table; children are `table_cell` nodes.",
+      "properties": {
+        "type": {
+          "const": "table_row",
+          "title": "Type",
+          "type": "string"
+        },
+        "stable_id": {
+          "title": "Stable Id",
+          "type": "string"
+        },
+        "ordinal": {
+          "minimum": 0,
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "span": {
+          "$ref": "#/$defs/SourceSpan"
+        },
+        "original_text": {
+          "maxLength": 100000,
+          "title": "Original Text",
+          "type": "string"
+        },
+        "normalized_text": {
+          "maxLength": 100000,
+          "title": "Normalized Text",
+          "type": "string"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Language"
+        },
+        "children": {
+          "default": [],
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "code_block": "#/$defs/CodeBlockNode",
+                "footnote": "#/$defs/FootnoteNode",
+                "heading": "#/$defs/HeadingNode",
+                "image": "#/$defs/ImageNode",
+                "list_item": "#/$defs/ListItemNode",
+                "ordered_list": "#/$defs/OrderedListNode",
+                "page_break": "#/$defs/PageBreakNode",
+                "paragraph": "#/$defs/ParagraphNode",
+                "quote": "#/$defs/QuoteNode",
+                "table": "#/$defs/TableNode",
+                "table_cell": "#/$defs/TableCellNode",
+                "table_row": "#/$defs/TableRowNode",
+                "unordered_list": "#/$defs/UnorderedListNode",
+                "unsupported": "#/$defs/UnsupportedNode"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/HeadingNode"
+              },
+              {
+                "$ref": "#/$defs/ParagraphNode"
+              },
+              {
+                "$ref": "#/$defs/OrderedListNode"
+              },
+              {
+                "$ref": "#/$defs/UnorderedListNode"
+              },
+              {
+                "$ref": "#/$defs/ListItemNode"
+              },
+              {
+                "$ref": "#/$defs/QuoteNode"
+              },
+              {
+                "$ref": "#/$defs/CodeBlockNode"
+              },
+              {
+                "$ref": "#/$defs/TableNode"
+              },
+              {
+                "$ref": "#/$defs/TableRowNode"
+              },
+              {
+                "$ref": "#/$defs/TableCellNode"
+              },
+              {
+                "$ref": "#/$defs/ImageNode"
+              },
+              {
+                "$ref": "#/$defs/FootnoteNode"
+              },
+              {
+                "$ref": "#/$defs/PageBreakNode"
+              },
+              {
+                "$ref": "#/$defs/UnsupportedNode"
+              }
+            ]
+          },
+          "title": "Children",
+          "type": "array"
+        }
+      },
+      "required": [
+        "type",
+        "stable_id",
+        "ordinal",
+        "span",
+        "original_text",
+        "normalized_text"
+      ],
+      "title": "TableRowNode",
+      "type": "object"
+    },
+    "UnorderedListNode": {
+      "additionalProperties": false,
+      "description": "An unordered list; children are `list_item` nodes.",
+      "properties": {
+        "type": {
+          "const": "unordered_list",
+          "title": "Type",
+          "type": "string"
+        },
+        "stable_id": {
+          "title": "Stable Id",
+          "type": "string"
+        },
+        "ordinal": {
+          "minimum": 0,
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "span": {
+          "$ref": "#/$defs/SourceSpan"
+        },
+        "original_text": {
+          "maxLength": 100000,
+          "title": "Original Text",
+          "type": "string"
+        },
+        "normalized_text": {
+          "maxLength": 100000,
+          "title": "Normalized Text",
+          "type": "string"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Language"
+        },
+        "children": {
+          "default": [],
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "code_block": "#/$defs/CodeBlockNode",
+                "footnote": "#/$defs/FootnoteNode",
+                "heading": "#/$defs/HeadingNode",
+                "image": "#/$defs/ImageNode",
+                "list_item": "#/$defs/ListItemNode",
+                "ordered_list": "#/$defs/OrderedListNode",
+                "page_break": "#/$defs/PageBreakNode",
+                "paragraph": "#/$defs/ParagraphNode",
+                "quote": "#/$defs/QuoteNode",
+                "table": "#/$defs/TableNode",
+                "table_cell": "#/$defs/TableCellNode",
+                "table_row": "#/$defs/TableRowNode",
+                "unordered_list": "#/$defs/UnorderedListNode",
+                "unsupported": "#/$defs/UnsupportedNode"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/HeadingNode"
+              },
+              {
+                "$ref": "#/$defs/ParagraphNode"
+              },
+              {
+                "$ref": "#/$defs/OrderedListNode"
+              },
+              {
+                "$ref": "#/$defs/UnorderedListNode"
+              },
+              {
+                "$ref": "#/$defs/ListItemNode"
+              },
+              {
+                "$ref": "#/$defs/QuoteNode"
+              },
+              {
+                "$ref": "#/$defs/CodeBlockNode"
+              },
+              {
+                "$ref": "#/$defs/TableNode"
+              },
+              {
+                "$ref": "#/$defs/TableRowNode"
+              },
+              {
+                "$ref": "#/$defs/TableCellNode"
+              },
+              {
+                "$ref": "#/$defs/ImageNode"
+              },
+              {
+                "$ref": "#/$defs/FootnoteNode"
+              },
+              {
+                "$ref": "#/$defs/PageBreakNode"
+              },
+              {
+                "$ref": "#/$defs/UnsupportedNode"
+              }
+            ]
+          },
+          "title": "Children",
+          "type": "array"
+        }
+      },
+      "required": [
+        "type",
+        "stable_id",
+        "ordinal",
+        "span",
+        "original_text",
+        "normalized_text"
+      ],
+      "title": "UnorderedListNode",
+      "type": "object"
+    },
+    "UnsupportedNode": {
+      "additionalProperties": false,
+      "description": "A placeholder for content the pipeline could not represent (scope decision 6).\n\n`reason` is the bounded vocabulary; `note` is a short operator-facing remark. The original bytes\nremain reachable through `span`, so a future schema version can re-process them.",
+      "properties": {
+        "type": {
+          "const": "unsupported",
+          "title": "Type",
+          "type": "string"
+        },
+        "stable_id": {
+          "title": "Stable Id",
+          "type": "string"
+        },
+        "ordinal": {
+          "minimum": 0,
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "span": {
+          "$ref": "#/$defs/SourceSpan"
+        },
+        "original_text": {
+          "maxLength": 100000,
+          "title": "Original Text",
+          "type": "string"
+        },
+        "normalized_text": {
+          "maxLength": 100000,
+          "title": "Normalized Text",
+          "type": "string"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Language"
+        },
+        "reason": {
+          "$ref": "#/$defs/UnsupportedReason"
+        },
+        "note": {
+          "maxLength": 200,
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "stable_id",
+        "ordinal",
+        "span",
+        "original_text",
+        "normalized_text",
+        "reason",
+        "note"
+      ],
+      "title": "UnsupportedNode",
+      "type": "object"
+    },
+    "UnsupportedReason": {
+      "description": "Why a block of the original could not be represented as a content node.\n\nBounded on purpose (scope decision 6): the reason is vocabulary a client can branch on, and the\nfree-text escape hatch is the 200-character `note`, not this enum.",
+      "enum": [
+        "binary",
+        "empty",
+        "exceeds_limits",
+        "unknown_format"
+      ],
+      "title": "UnsupportedReason",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The root of one parsed, normalized document version.\n\n`language` is the document-level BCP-47 tag (from detection or the upload's declaration); every\nnode may override it. `original_length` is the byte length of the immutable original every span\npoints into, stated here so span validation needs no I/O. `nodes` is the ordered forest of\ntop-level blocks; `tokens` is the flat, ordered token list (populated by F2-02's pipeline).\n\nValidation is the whole tree, every time: schema-version immutability, span bounds against\n`original_length`, stable-id re-derivation, and token integrity. A document that cannot prove\nits own consistency does not exist.",
+  "properties": {
+    "schema_version": {
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "language": {
+      "title": "Language",
+      "type": "string"
+    },
+    "original_length": {
+      "minimum": 0,
+      "title": "Original Length",
+      "type": "integer"
+    },
+    "nodes": {
+      "default": [],
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "code_block": "#/$defs/CodeBlockNode",
+            "footnote": "#/$defs/FootnoteNode",
+            "heading": "#/$defs/HeadingNode",
+            "image": "#/$defs/ImageNode",
+            "list_item": "#/$defs/ListItemNode",
+            "ordered_list": "#/$defs/OrderedListNode",
+            "page_break": "#/$defs/PageBreakNode",
+            "paragraph": "#/$defs/ParagraphNode",
+            "quote": "#/$defs/QuoteNode",
+            "table": "#/$defs/TableNode",
+            "table_cell": "#/$defs/TableCellNode",
+            "table_row": "#/$defs/TableRowNode",
+            "unordered_list": "#/$defs/UnorderedListNode",
+            "unsupported": "#/$defs/UnsupportedNode"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/HeadingNode"
+          },
+          {
+            "$ref": "#/$defs/ParagraphNode"
+          },
+          {
+            "$ref": "#/$defs/OrderedListNode"
+          },
+          {
+            "$ref": "#/$defs/UnorderedListNode"
+          },
+          {
+            "$ref": "#/$defs/ListItemNode"
+          },
+          {
+            "$ref": "#/$defs/QuoteNode"
+          },
+          {
+            "$ref": "#/$defs/CodeBlockNode"
+          },
+          {
+            "$ref": "#/$defs/TableNode"
+          },
+          {
+            "$ref": "#/$defs/TableRowNode"
+          },
+          {
+            "$ref": "#/$defs/TableCellNode"
+          },
+          {
+            "$ref": "#/$defs/ImageNode"
+          },
+          {
+            "$ref": "#/$defs/FootnoteNode"
+          },
+          {
+            "$ref": "#/$defs/PageBreakNode"
+          },
+          {
+            "$ref": "#/$defs/UnsupportedNode"
+          }
+        ]
+      },
+      "title": "Nodes",
+      "type": "array"
+    },
+    "tokens": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/CanonicalToken"
+      },
+      "title": "Tokens",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "language",
+    "original_length"
+  ],
+  "title": "CanonicalDocument",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rsvp.dev/schemas/canonical-document-v1.json"
+}

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "language": "en",
+  "original_length": 23,
+  "nodes": [
+    {
+      "type": "paragraph",
+      "stable_id": "da2e9b4bd9d7006d08aa118e9108b1d4b2e2558bd05bc23467269ad767f31783",
+      "ordinal": 0,
+      "span": {
+        "start": 0,
+        "end": 23
+      },
+      "original_text": "Hello, canonical world.",
+      "normalized_text": "Hello, canonical world.",
+      "language": null
+    }
+  ],
+  "tokens": []
+}
