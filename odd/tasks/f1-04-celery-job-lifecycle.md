@@ -50,7 +50,21 @@ transitions.
       subprocess + throwaway database, isolated queue `jobs-test.*`.
 - [x] F1-04-e — ADR 0013, `docs/architecture/jobs-and-workers.md`.
 - [x] V-1 — Full gate verified, including Redis restart and deliberate failure.
-- [ ] C-1 — Work-unit commit(s).
+- [x] C-1 — Work-unit commit(s).
+
+**C-1 commit identity (chained pair):** `58629ef` — `feat(jobs): add the job core — domain, service,
+ports, and migration 0003` (10 files, ~1000 lines) and `568d290` — `feat(jobs): add the diagnostic
+worker, job endpoints, and broker integration tests` (22 files, ~2468 lines), both on
+`feature/f1-04-celery-job-lifecycle`, based on `main` at `78c0a88`.
+
+**Review:** each commit reviewed as its own candidate with the detached-checkout pattern:
+`review-e19fad167e89c687` (core) and `review-1c93199931b1e35b` (surface), both risk medium, one
+review-reliability lens each, both **approved** with only informational findings, both authorities
+burned. Notable follow-ups recorded from the reviews: `save()` without compare-and-swap on guarded
+transitions (a narrow race between two workers), `retry` not republishing (heals only via a repeat
+enqueue), the poison probe being triggerable by any authenticated diagnostic enqueue (diagnostic-only,
+terminates in `dead`), and unknown-job deliveries raising loudly (intended, but worth a poison-message
+quarantine later).
 
 ## Evidence
 
