@@ -297,7 +297,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 
 **Milestone outcome:** TXT becomes validated, source-traceable canonical content through a retry-safe asynchronous pipeline.
 
-## [ ] F2-01 — Define the versioned canonical content model
+## [x] F2-01 — Define the versioned canonical content model
 
 - **Objective:** Establish one parser-independent representation for nodes, source spans, tokens, confidence, and original/normalized text.
 - **Prerequisites:** F0-03, F1-02.
