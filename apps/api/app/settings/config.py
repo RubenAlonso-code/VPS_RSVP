@@ -46,6 +46,17 @@ class Settings(BaseSettings):
     # retry queue (package scope decision 4).
     job_max_attempts: int = 3
 
+    # Realtime progress (package F1-05). Default on: when `redis_url` is set, the runtime composes the
+    # Redis Streams progress bus; setting this False forces the in-memory bus (development/tests).
+    # Progress is best-effort by contract — job state in PostgreSQL stays the only source of truth.
+    job_progress_enabled: bool = True
+    # Total time one SSE progress stream stays open (package F1-05). When it elapses the response ends
+    # cleanly so the client reconnects with its `Last-Event-ID`; a permanent connection is not a goal,
+    # and a bounded one keeps proxies and threadpool slots from being held forever.
+    job_progress_stream_deadline_seconds: float = 600.0
+    # Quiet-tail interval between heartbeat comment lines (`: heartbeat`) on a progress stream.
+    job_progress_heartbeat_seconds: float = 15.0
+
     # Private object storage (package F1-03, ADR 0006). An empty endpoint means "no object storage is
     # configured": runtime composition then falls back to the in-memory adapter, so local development
     # without Garage and the hermetic unit suite keep working unchanged.

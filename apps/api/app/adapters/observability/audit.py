@@ -19,6 +19,7 @@ from uuid import UUID
 from sqlalchemy.orm import Session as SqlSession
 
 from app.adapters.sqlalchemy_repos import AuditEventRow
+from app.domain.observability import redact_audit_text
 
 if TYPE_CHECKING:
     from sqlalchemy import Engine
@@ -43,14 +44,20 @@ class LoggingAuditLog:
         actor_user_id: str | None = None,
         tenant_id: str | None = None,
         request_id: str | None = None,
+        resource_type: str | None = None,
+        resource_id: str | None = None,
     ) -> None:
         extra: dict[str, Any] = {
             "audit_action": action,
             "audit_outcome": outcome,
-            "audit_reason": reason,
+            # Redaction happens at the entry point (package F1-05 scope decision 2): a reason carrying
+            # a presigned URL must be neutralized before it reaches any sink.
+            "audit_reason": redact_audit_text(reason),
             "actor_user_id": actor_user_id,
             "tenant_id": tenant_id,
             "request_id": request_id,
+            "audit_resource_type": resource_type,
+            "audit_resource_id": resource_id,
         }
         self._logger.info("audit", extra=extra)
 
@@ -82,6 +89,8 @@ class DatabaseAuditLog:
         actor_user_id: str | None = None,
         tenant_id: str | None = None,
         request_id: str | None = None,
+        resource_type: str | None = None,
+        resource_id: str | None = None,
     ) -> None:
         with SqlSession(self._engine) as session:
             session.add(
@@ -89,10 +98,15 @@ class DatabaseAuditLog:
                     id=UUID(self._identifiers.new_id()),
                     action=action,
                     outcome=outcome,
-                    reason=reason,
+                    # Redaction happens at the entry point (package F1-05 scope decision 2): the
+                    # `reason` column is Text and would otherwise accept an unbounded, unredacted
+                    # string. Resource ids are opaque application-minted ids and need no redaction.
+                    reason=redact_audit_text(reason),
                     actor_user_id=UUID(actor_user_id) if actor_user_id is not None else None,
                     tenant_id=UUID(tenant_id) if tenant_id is not None else None,
                     request_id=request_id,
+                    resource_type=resource_type,
+                    resource_id=resource_id,
                     created_at=self._clock.now(),
                 )
             )

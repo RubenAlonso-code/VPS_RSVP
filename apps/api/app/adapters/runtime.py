@@ -22,6 +22,7 @@ from app.adapters.memory.identity import (
     InMemoryUserRepository,
 )
 from app.adapters.memory.jobs import InMemoryJobPublisher, InMemoryJobRepository
+from app.adapters.memory.progress import InMemoryJobProgressBus
 from app.adapters.memory.storage import InMemoryObjectStorage
 from app.adapters.memory.uploads import (
     InMemoryDocumentRepository,
@@ -42,7 +43,7 @@ from app.adapters.sqlalchemy_repos import (
 )
 from app.application.identity import IdentityService
 from app.application.jobs import DEFAULT_MAX_ATTEMPTS, JobService
-from app.application.ports import JobPublisher
+from app.application.ports import JobProgressBus, JobPublisher
 from app.application.uploads import (
     DEFAULT_PRESIGN_TTL,
     DEFAULT_STREAM_CHUNK_SIZE,
@@ -196,6 +197,8 @@ def build_job_service(
     audit: LoggingAuditLog | DatabaseAuditLog | RecordingAuditLog | None = None,
     clock: FixedClock | SystemClock | None = None,
     default_max_attempts: int = DEFAULT_MAX_ATTEMPTS,
+    progress: JobProgressBus | None = None,
+    redis_url: str = "",
 ) -> JobService:
     """Compose a job service, durable when `database_url` is set, in-memory otherwise.
 
@@ -209,6 +212,13 @@ def build_job_service(
     unit suite composes the in-memory publisher (the default) while the process composition — and any
     caller that wants a real broker — passes a `CeleryJobPublisher` built around its own Celery app.
 
+    **Progress switches on `redis_url`** (package F1-05 scope decision 3): a configured Redis URL wires
+    the `RedisProgressBus` (Redis Streams, the adapter imports the redis client only here, so callers
+    without a URL never need it installed); an empty URL keeps progress delivery inside the process via
+    the in-memory bus. An explicitly injected `progress` bus wins over both, so tests can compose the
+    in-memory bus even when a Redis URL is set. Progress delivery is best-effort by contract — the bus
+    never becomes a source of truth, so composition choices here cannot affect job correctness.
+
     Callers that need deterministic time or a recording audit log inject them; the process composition
     uses the system clock, the structured audit logger, and random identifiers.
     """
@@ -216,6 +226,18 @@ def build_job_service(
     resolved_clock = clock or SystemClock()
 
     engine = create_engine(database_url) if database_url else None
+
+    if progress is not None:
+        resolved_progress: JobProgressBus | None = progress
+    elif redis_url:
+        # Deferred import: compositions without a redis_url (and the hermetic unit suite) never touch
+        # the redis client, exactly as the S3 composition defers boto3.
+        from app.adapters.redis_progress import RedisProgressBus
+
+        resolved_progress = RedisProgressBus(redis_url)
+    else:
+        resolved_progress = InMemoryJobProgressBus()
+
     return JobService(
         jobs=SqlAlchemyJobRepository(engine) if engine else InMemoryJobRepository(),
         publisher=publisher if publisher is not None else InMemoryJobPublisher(),
@@ -227,4 +249,5 @@ def build_job_service(
             else (DatabaseAuditLog(engine, identifiers, resolved_clock) if engine else LoggingAuditLog())
         ),
         default_max_attempts=default_max_attempts,
+        progress=resolved_progress,
     )

@@ -156,6 +156,10 @@ class AuditEventRow(Base):
     actor_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
     tenant_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("tenants.id"), index=True)
     request_id: Mapped[str | None] = mapped_column(String(64))
+    # Optional resource context (package F1-05, migration 0004): what the record is about. Bounded
+    # like `request_id`; both are nullable so pre-0004 records and resource-less records stay valid.
+    resource_type: Mapped[str | None] = mapped_column(String(32))
+    resource_id: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 

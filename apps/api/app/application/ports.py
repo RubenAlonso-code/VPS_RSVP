@@ -16,6 +16,7 @@ from typing import Protocol
 
 from app.domain.identity import PasswordCredential, Session, Tenant, User
 from app.domain.jobs import Job, JobType
+from app.domain.progress import JobProgressEvent
 from app.domain.uploads import CommittedPart, Document, ObjectReference, StoredObjectInfo, Upload
 
 
@@ -115,6 +116,13 @@ class AuditLog(Protocol):
     Security-relevant refusals are recorded here with their real reason, because a silent denial is
     impossible to investigate. The same reason must never reach a response: `AuditLog` has no method that
     returns anything, which is the structural half of that guarantee.
+
+    `resource_type` and `resource_id` (package F1-05 scope decision 1) name the resource the record is
+    about — `"job"`, `"upload"`, `"document"` — with its opaque identifier, so an operator can follow
+    one resource's trail without parsing reasons. Both are optional and default to None for records
+    that are not about a single resource (a size-quota denial before an upload exists, for example).
+    Implementations that accept free text run `redact_audit_text` over it; the resource fields are
+    opaque application-minted ids and need no redaction.
     """
 
     def record(
@@ -126,6 +134,8 @@ class AuditLog(Protocol):
         actor_user_id: str | None = None,
         tenant_id: str | None = None,
         request_id: str | None = None,
+        resource_type: str | None = None,
+        resource_id: str | None = None,
     ) -> None: ...
 
 
@@ -262,3 +272,61 @@ class JobPublisher(Protocol):
     """
 
     def publish(self, job: Job) -> None: ...
+
+
+# The sentinel `JobProgressBus.read` accepts as `after` to replay a job's entire retained history.
+# It is below every real stream id: Redis stream ids are numeric, and the in-memory bus's are too,
+# so both adapters treat it as "everything still retained".
+PROGRESS_STREAM_START = "0"
+
+
+class JobProgressBus(Protocol):
+    """Best-effort, tenant-safe progress delivery for one job's transitions (package F1-05).
+
+    This port is the subscription side of the plan's "authorized SSE" requirement, kept free of HTTP:
+    a later SSE endpoint consumes `read`'s event stream and owns authorization, heartbeats, and the
+    gap signal. The bus itself carries no tenant knowledge — topics are per job id, and the endpoint
+    checks subscription per topic at connect time (package scope decision 4) before ever calling
+    `read`.
+
+    **Payload policy.** Events are `JobProgressEvent` values only: job id, type and status vocabulary
+    values, attempt count, and a timestamp. There is no free-text field in the event type, so document
+    text, credentials, and signed URLs are structurally absent, not merely discouraged.
+
+    **Stream ids.** `publish` returns the stream id the bus assigned — an opaque, per-job monotonic,
+    lexicographically increasing string (Redis's `<ms>-<seq>`, the in-memory bus's zero-padded
+    counter). Ordering guarantees hold within one job's stream only.
+
+    **`read` contract** (designed for a `Last-Event-ID` consumer):
+
+    - Returns an iterator of `(stream_id, event)` pairs, at most `max_events` of them.
+    - `after=None` means live from now: events published after this call started, never history. A
+      non-blocking live read therefore yields nothing.
+    - `after=PROGRESS_STREAM_START` replays the job's entire retained history (oldest first).
+    - `after="<stream id>"` replays events strictly after that id, within the bus's retention.
+    - `after` naming an id the bus never saw or has already trimmed raises `JobProgressGap` (from the
+      first `next()` on the iterator) instead of guessing a resume point — gap handling is refetch,
+      not replay-forever (package scope decision 5).
+    - `block_seconds=None` returns only what is retained (or live) right now and stops. A positive
+      value keeps following the stream's tail until the deadline expires, yielding new events as they
+      are published — the long-poll/SSE tail.
+    """
+
+    def publish(self, job_id: str, event: JobProgressEvent) -> str:
+        """Append one event to `job_id`'s stream and return the bus-assigned stream id.
+
+        May raise — a broker outage is a real failure — but the JobService treats progress delivery as
+        best-effort and never lets a publish failure fail the transition it broadcasts.
+        """
+        ...
+
+    def read(
+        self,
+        job_id: str,
+        *,
+        after: str | None = None,
+        block_seconds: float | None = None,
+        max_events: int = 100,
+    ) -> Iterator[tuple[str, JobProgressEvent]]:
+        """Yield `(stream_id, event)` pairs per the class-level contract."""
+        ...

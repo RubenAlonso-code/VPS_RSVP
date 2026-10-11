@@ -20,9 +20,17 @@ completions, failures, retries, cancels, and refusals all leave a record with th
 
 from __future__ import annotations
 
+import logging
 from dataclasses import replace
 
-from app.application.ports import AuditLog, Clock, IdGenerator, JobPublisher, JobRepository
+from app.application.ports import (
+    AuditLog,
+    Clock,
+    IdGenerator,
+    JobProgressBus,
+    JobPublisher,
+    JobRepository,
+)
 from app.domain.authorization import Actor
 from app.domain.errors import AuthorizationDenied, InvalidJobState, InvalidValue
 from app.domain.jobs import (
@@ -38,6 +46,10 @@ from app.domain.jobs import (
     normalize_max_attempts,
     truncate_last_error,
 )
+from app.domain.progress import JobProgressEvent
+
+# Progress broadcasts are best-effort: a failed publish is logged here and never fails the transition.
+PROGRESS_LOGGER_NAME = "rsvp.jobs.progress"
 
 # The default attempt ceiling. A per-type ceiling arrives with the types that need one (package scope
 # decision 4); until then every job gets this, overridable per enqueue.
@@ -56,6 +68,7 @@ class JobService:
         clock: Clock,
         audit: AuditLog,
         default_max_attempts: int = DEFAULT_MAX_ATTEMPTS,
+        progress: JobProgressBus | None = None,
     ) -> None:
         self._jobs = jobs
         self._publisher = publisher
@@ -63,6 +76,8 @@ class JobService:
         self._clock = clock
         self._audit = audit
         self._default_max_attempts = normalize_max_attempts(default_max_attempts)
+        # Optional progress bus (package F1-05): None keeps existing compositions and tests unchanged.
+        self._progress = progress
 
     # ------------------------------------------------------------------ enqueue
 
@@ -130,6 +145,8 @@ class JobService:
             reason="job queued",
             tenant_id=tenant_id,
             request_id=request_id,
+            resource_type="job",
+            resource_id=job.id,
         )
         try:
             self._publisher.publish(job)
@@ -141,6 +158,8 @@ class JobService:
                 reason=f"job {job.id} queued but publish failed: {error}",
                 tenant_id=tenant_id,
                 request_id=request_id,
+                resource_type="job",
+                resource_id=job.id,
             )
             raise
         return job
@@ -159,7 +178,10 @@ class JobService:
             reason="job claimed for processing",
             tenant_id=job.tenant_id,
             request_id=request_id,
+            resource_type="job",
+            resource_id=job.id,
         )
+        self._emit_progress(claimed)
         return claimed
 
     def succeed(self, *, job_id: str, request_id: str | None = None) -> Job:
@@ -174,7 +196,10 @@ class JobService:
             reason="job completed",
             tenant_id=job.tenant_id,
             request_id=request_id,
+            resource_type="job",
+            resource_id=job.id,
         )
+        self._emit_progress(completed)
         return completed
 
     def fail(self, *, job_id: str, error: str, request_id: str | None = None) -> Job:
@@ -203,7 +228,10 @@ class JobService:
             reason=f"attempt {attempts} of {job.max_attempts} failed; job is {target}",
             tenant_id=job.tenant_id,
             request_id=request_id,
+            resource_type="job",
+            resource_id=job.id,
         )
+        self._emit_progress(failed)
         return failed
 
     def retry(self, *, job_id: str, request_id: str | None = None) -> Job:
@@ -222,6 +250,8 @@ class JobService:
                 reason=f"job is {job.status} with {job.attempts} of {job.max_attempts} attempts recorded",
                 tenant_id=job.tenant_id,
                 request_id=request_id,
+                resource_type="job",
+                resource_id=job.id,
             )
             raise InvalidJobState("job is not eligible for retry")
         self._guard(job, JobStatus.QUEUED, action="retry_job", request_id=request_id)
@@ -233,7 +263,10 @@ class JobService:
             reason="failed job requeued for another attempt",
             tenant_id=job.tenant_id,
             request_id=request_id,
+            resource_type="job",
+            resource_id=job.id,
         )
+        self._emit_progress(requeued)
         return requeued
 
     def cancel(self, *, job_id: str, reason: str | None = None, request_id: str | None = None) -> Job:
@@ -252,6 +285,8 @@ class JobService:
                 reason=f"job already {job.status}",
                 tenant_id=job.tenant_id,
                 request_id=request_id,
+                resource_type="job",
+                resource_id=job.id,
             )
             return job
         self._guard(job, JobStatus.CANCELLED, action="cancel_job", request_id=request_id)
@@ -263,7 +298,10 @@ class JobService:
             reason=reason.strip() if reason and reason.strip() else "job cancelled",
             tenant_id=job.tenant_id,
             request_id=request_id,
+            resource_type="job",
+            resource_id=job.id,
         )
+        self._emit_progress(cancelled)
         return cancelled
 
     # ------------------------------------------------------------------ queries
@@ -295,6 +333,8 @@ class JobService:
                 actor_user_id=actor.user_id,
                 tenant_id=actor.tenant_id,
                 request_id=request_id,
+                resource_type="job",
+                resource_id=job_id,
             )
             raise AuthorizationDenied()
         return job
@@ -313,6 +353,8 @@ class JobService:
                 outcome="denied",
                 reason="job does not exist",
                 request_id=request_id,
+                resource_type="job",
+                resource_id=job_id,
             )
             raise InvalidValue(f"job {job_id} does not exist")
         return job
@@ -327,6 +369,8 @@ class JobService:
                 reason=f"job status is {job.status}",
                 tenant_id=job.tenant_id,
                 request_id=request_id,
+                resource_type="job",
+                resource_id=job.id,
             )
             raise
 
@@ -349,6 +393,8 @@ class JobService:
                     reason=f"job {existing.id} already queued but republish failed: {error}",
                     tenant_id=existing.tenant_id,
                     request_id=request_id,
+                    resource_type="job",
+                    resource_id=existing.id,
                 )
                 raise
         self._audit.record(
@@ -357,6 +403,8 @@ class JobService:
             reason=f"idempotency key already enqueued for this job type; existing job is {existing.status}",
             tenant_id=existing.tenant_id,
             request_id=request_id,
+            resource_type="job",
+            resource_id=existing.id,
         )
         return existing
 
@@ -366,3 +414,29 @@ class JobService:
         if not candidate:
             raise InvalidValue("a recorded failure requires an error message")
         return candidate
+
+    def _emit_progress(self, job: Job) -> None:
+        """Broadcast one transition as a progress event, best-effort and never raising.
+
+        Called strictly after the row is saved (row first, then broadcast — the same ordering philosophy
+        as enqueue's row-before-publish, ADR 0013): a subscriber must never be told a state the row has
+        not reached. A bus failure is logged and swallowed on purpose: PostgreSQL job state is the only
+        source of truth, so a lost progress hint costs a client refresh, never correctness.
+        """
+        if self._progress is None:
+            return
+        event = JobProgressEvent(
+            job_id=job.id,
+            job_type=job.job_type,
+            status=job.status,
+            attempts=job.attempts,
+            occurred_at=self._clock.now(),
+        )
+        try:
+            self._progress.publish(job.id, event)
+        except Exception:
+            logging.getLogger(PROGRESS_LOGGER_NAME).warning(
+                "job progress publish failed",
+                extra={"job_id": job.id, "job_status": job.status.value, "attempts": job.attempts},
+                exc_info=True,
+            )

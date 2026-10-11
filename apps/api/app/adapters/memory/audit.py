@@ -12,7 +12,13 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True, slots=True)
 class AuditRecord:
-    """One recorded event."""
+    """One recorded event.
+
+    `resource_type` and `resource_id` mirror the port's optional resource context (package F1-05 scope
+    decision 1). Unlike the durable and logging adapters, this recorder keeps `reason` verbatim: tests
+    assert on the real reason text, and the redaction guarantee is pinned against the adapters that
+    write somewhere durable, not against the test double.
+    """
 
     action: str
     outcome: str
@@ -20,6 +26,8 @@ class AuditRecord:
     actor_user_id: str | None
     tenant_id: str | None
     request_id: str | None
+    resource_type: str | None = None
+    resource_id: str | None = None
 
 
 class RecordingAuditLog:
@@ -37,6 +45,8 @@ class RecordingAuditLog:
         actor_user_id: str | None = None,
         tenant_id: str | None = None,
         request_id: str | None = None,
+        resource_type: str | None = None,
+        resource_id: str | None = None,
     ) -> None:
         self._records.append(
             AuditRecord(
@@ -46,6 +56,8 @@ class RecordingAuditLog:
                 actor_user_id=actor_user_id,
                 tenant_id=tenant_id,
                 request_id=request_id,
+                resource_type=resource_type,
+                resource_id=resource_id,
             )
         )
 

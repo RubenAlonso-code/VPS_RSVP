@@ -142,6 +142,8 @@ class UploadService:
             actor_user_id=actor.user_id,
             tenant_id=actor.tenant_id,
             request_id=request_id,
+            resource_type="document",
+            resource_id=document.id,
         )
         return document
 
@@ -197,6 +199,8 @@ class UploadService:
             actor_user_id=actor.user_id,
             tenant_id=actor.tenant_id,
             request_id=request_id,
+            resource_type="upload",
+            resource_id=upload.id,
         )
         return StartedUpload(upload=upload, part_urls=self._presign_parts(upload, self._expected_part_count(upload)))
 
@@ -244,6 +248,8 @@ class UploadService:
                 actor_user_id=actor.user_id,
                 tenant_id=actor.tenant_id,
                 request_id=request_id,
+                resource_type="upload",
+                resource_id=upload.id,
             )
             raise InvalidUploadState("upload is not accepting part completions")
 
@@ -303,6 +309,8 @@ class UploadService:
             actor_user_id=actor.user_id,
             tenant_id=upload.tenant_id,
             request_id=request_id,
+            resource_type="upload",
+            resource_id=upload.id,
         )
         return CompletedUpload(upload=completed, object_reference=reference)
 
@@ -325,6 +333,8 @@ class UploadService:
                 actor_user_id=actor.user_id,
                 tenant_id=upload.tenant_id,
                 request_id=request_id,
+                resource_type="upload",
+                resource_id=upload.id,
             )
             return
         if upload.status is UploadStatus.COMPLETED:
@@ -335,6 +345,8 @@ class UploadService:
                 actor_user_id=actor.user_id,
                 tenant_id=upload.tenant_id,
                 request_id=request_id,
+                resource_type="upload",
+                resource_id=upload.id,
             )
             raise InvalidUploadState("a completed upload cannot be aborted")
 
@@ -347,6 +359,8 @@ class UploadService:
             actor_user_id=actor.user_id,
             tenant_id=upload.tenant_id,
             request_id=request_id,
+            resource_type="upload",
+            resource_id=upload.id,
         )
 
     # ------------------------------------------------------------------ cleanup
@@ -370,6 +384,8 @@ class UploadService:
                 actor_user_id=upload.owner_user_id,
                 tenant_id=upload.tenant_id,
                 request_id=request_id,
+                resource_type="upload",
+                resource_id=upload.id,
             )
         return len(expired)
 
@@ -392,6 +408,8 @@ class UploadService:
                 actor_user_id=actor.user_id,
                 tenant_id=actor.tenant_id,
                 request_id=request_id,
+                resource_type="upload",
+                resource_id=upload_id,
             )
             raise AuthorizationDenied()
         return upload
@@ -408,6 +426,8 @@ class UploadService:
                 actor_user_id=actor.user_id,
                 tenant_id=actor.tenant_id,
                 request_id=request_id,
+                resource_type="document",
+                resource_id=document_id,
             )
             raise AuthorizationDenied()
         return document
@@ -422,6 +442,8 @@ class UploadService:
                 actor_user_id=actor.user_id,
                 tenant_id=actor.tenant_id,
                 request_id=request_id,
+                resource_type="upload",
+                resource_id=upload_id,
             )
             raise AuthorizationDenied()
         return upload
@@ -435,6 +457,8 @@ class UploadService:
                 actor_user_id=upload.owner_user_id,
                 tenant_id=upload.tenant_id,
                 request_id=request_id,
+                resource_type="upload",
+                resource_id=upload.id,
             )
             raise InvalidUploadState("upload is no longer active")
         if upload.is_expired_at(self._clock.now()):
@@ -499,6 +523,8 @@ class UploadService:
             actor_user_id=upload.owner_user_id,
             tenant_id=upload.tenant_id,
             request_id=request_id,
+            resource_type="upload",
+            resource_id=upload.id,
         )
 
     def _discard_object(self, upload: Upload, key: str, *, reason: str, request_id: str | None) -> None:
@@ -512,6 +538,8 @@ class UploadService:
             actor_user_id=upload.owner_user_id,
             tenant_id=upload.tenant_id,
             request_id=request_id,
+            resource_type="upload",
+            resource_id=upload.id,
         )
 
     def _teardown_storage(self, upload: Upload, *, abort_multipart: bool, delete_prefix: bool = True) -> None:
