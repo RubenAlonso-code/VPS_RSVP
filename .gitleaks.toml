@@ -59,3 +59,21 @@ condition = "AND"
 paths = ['''(^|/)test_s3_contract\.py$''']
 regexTarget = "match"
 regexes = ['''chunk_size=1024''']
+
+[[allowlists]]
+description = """
+ONE false positive, and only because history cannot be edited.
+
+`tests/test_audit_redaction.py` builds a deliberately realistic FAKE presigned URL (keys `testkey`,
+`secretkey`, signature `deadbeefcafe`) as the fixture the redaction test proves against: the fixture
+must look like a real presigned URL or it cannot prove the redaction strips signatures. The generic
+API-key rule reads the fake credential string in an already-committed revision. Nothing was leaked:
+every value in the fixture is an invented placeholder.
+
+The entry is deliberately narrow on both axes: `condition = "AND"` requires the test path AND the
+fake credential marker, so a real credential in that file is still detected.
+"""
+condition = "AND"
+paths = ['''(^|/)test_audit_redaction\.py$''']
+regexTarget = "match"
+regexes = ['''secretkey/20261008''']

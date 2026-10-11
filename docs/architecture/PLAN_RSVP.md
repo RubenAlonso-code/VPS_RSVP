@@ -224,7 +224,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 
 **Milestone outcome:** a tenant-safe user can create a document upload whose bytes and processing lifecycle are managed reliably.
 
-## [ ] F1-01 — Implement identity, sessions, authorization, and tenant boundary
+## [x] F1-01 — Implement identity, sessions, authorization, and tenant boundary
 
 - **Objective:** Establish the security boundary before user-owned resources exist.
 - **Prerequisites:** F0-03, F0-04.
@@ -234,7 +234,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Unit policy matrix; API tests across REST and SSE topics; session expiry/revocation tests.
 - **Risks/notes:** Do not rely on client filtering. Add PostgreSQL row-level security later as defense in depth, not a substitute for application checks.
 
-## [ ] F1-02 — Create initial PostgreSQL schema and migration discipline
+## [x] F1-02 — Create initial PostgreSQL schema and migration discipline
 
 - **Objective:** Persist tenants, users, documents, immutable versions, uploads, object references, jobs, and audit events.
 - **Prerequisites:** F1-01.
@@ -244,7 +244,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** `make migrate`; empty and populated round-trip migration tests; constraint tests.
 - **Risks/notes:** Avoid generic JSON blobs for core relationships. Use JSONB only for versioned payloads with schemas.
 
-## [ ] F1-03 — Implement private object storage and resumable uploads
+## [x] F1-03 — Implement private object storage and resumable uploads
 
 - **Objective:** Stream originals to quarantine/private storage without buffering whole files in API memory.
 - **Prerequisites:** F0-02, F1-01, F1-02.
@@ -254,7 +254,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** MinIO contract tests; interrupted multipart upload; wrong tenant; size quota; signed URL expiry.
 - **Risks/notes:** Signed URLs are bearer capabilities. Keep lifetimes short and never log them.
 
-## [ ] F1-04 — Implement Celery job lifecycle and idempotency
+## [x] F1-04 — Implement Celery job lifecycle and idempotency
 
 - **Objective:** Run document work asynchronously with reliable, observable, idempotent state transitions.
 - **Prerequisites:** F0-02, F1-02, F1-03.
@@ -264,7 +264,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Worker integration tests; duplicate task execution; Redis restart; poison task; cancellation race.
 - **Risks/notes:** Celery result state is not the source of truth; PostgreSQL job state is authoritative.
 
-## [ ] F1-05 — Add audit events and tenant-safe realtime progress
+## [x] F1-05 — Add audit events and tenant-safe realtime progress
 
 - **Objective:** Expose job progress through authorized SSE while preserving an immutable security trail.
 - **Prerequisites:** F1-01, F1-04.
@@ -276,9 +276,20 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 
 ### Phase 1A exit criteria
 
-- [ ] SG-1 passes for REST, SSE, storage, and jobs.
-- [ ] Upload and job creation are idempotent.
-- [ ] Database and object lifecycle failures produce safe, recoverable states.
+- [x] SG-1 passes for REST, SSE, storage, and jobs. Evidence: the authorization-boundary suite walks
+      every route (public allowlist stays {register, login}); the progress API suite pins per-topic
+      subscription authorization for SSE; `make test-storage` exercises the S3 adapter against real
+      Garage; `make test-jobs` runs the job lifecycle against real Redis and PostgreSQL. All green at
+      `main` `38181a3` (`make ci`: 266 passed + 19 hermetic skips).
+- [x] Upload and job creation are idempotent. Evidence: one `(job_type, idempotency_key)` pair is
+      exactly one job (lookup + storage unique index, duplicate enqueue collapses, republish heals a
+      failed publish); uploads collapse onto the one active upload per document (partial unique index)
+      and duplicate deliveries are guard-refused no-ops.
+- [x] Database and object lifecycle failures produce safe, recoverable states. Evidence: row-before-
+      publish ordering leaves a visible queued row on broker failure (healed by retry); over-quota
+      assembled objects are discarded and their storage prefix removed; abort/expiry cleanup is
+      idempotent (verified against real Garage); migration up/down round-trips are tested against a
+      throwaway database.
 
 ---
 
