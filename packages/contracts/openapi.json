@@ -1216,6 +1216,45 @@
         ]
       }
     },
+    "/api/v1/jobs/{job_id}/events": {
+      "get": {
+        "description": "Server-Sent Events for one job's transitions, as best-effort hints alongside the authoritative job status endpoint. Frames: `event: progress` with an `id:` and a data JSON of job_id, job_type, status, attempts, occurred_at; `event: gap` telling the client to refetch and reconnect; `: heartbeat` comment lines while quiet. Send `Last-Event-ID` to resume after a seen stream id (omitting it replays retained history). The stream ends on its own after ten minutes; reconnect with the last seen id. A wrong tenant, an unknown job, and an ownerless system job are the same 403 as every other job read.",
+        "operationId": "stream_job_progress_api_v1_jobs__job_id__events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": "A text/event-stream of progress frames: rendered, not a JSON document."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Stream a job's progress events",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
     "/api/v1/uploads/{upload_id}": {
       "get": {
         "description": "Returns the calling user's view of one of their uploads. The response describes state only and never carries a presigned URL; resume by requesting new URLs from the part-urls endpoint.",

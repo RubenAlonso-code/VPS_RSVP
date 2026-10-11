@@ -16,6 +16,7 @@ import pytest
 from app.adapters.memory.audit import RecordingAuditLog
 from app.adapters.memory.identity import CountingIdGenerator, FixedClock
 from app.adapters.memory.jobs import InMemoryJobPublisher, InMemoryJobRepository
+from app.adapters.memory.progress import InMemoryJobProgressBus
 from app.application.jobs import JobService
 from app.domain.errors import InvalidJobState, InvalidValue
 from app.domain.jobs import JobStatus
@@ -33,9 +34,10 @@ class JobHarness:
     publisher: InMemoryJobPublisher
     clock: FixedClock
     audit: RecordingAuditLog
+    progress: InMemoryJobProgressBus | None = None
 
 
-def build_job_harness(*, default_max_attempts: int = 3) -> JobHarness:
+def build_job_harness(*, default_max_attempts: int = 3, progress: InMemoryJobProgressBus | None = None) -> JobHarness:
     jobs = InMemoryJobRepository()
     publisher = InMemoryJobPublisher()
     clock = FixedClock(BASE_TIME)
@@ -47,8 +49,9 @@ def build_job_harness(*, default_max_attempts: int = 3) -> JobHarness:
         clock=clock,
         audit=audit,
         default_max_attempts=default_max_attempts,
+        progress=progress,
     )
-    return JobHarness(service=service, jobs=jobs, publisher=publisher, clock=clock, audit=audit)
+    return JobHarness(service=service, jobs=jobs, publisher=publisher, clock=clock, audit=audit, progress=progress)
 
 
 def enqueue(
@@ -278,3 +281,63 @@ def test_correlation_and_timing_travel_with_the_job() -> None:
     assert job.created_at == BASE_TIME
     claimed = harness.service.claim(job_id=job.id)
     assert claimed.started_at == BASE_TIME
+
+
+# --------------------------------------------------------------------- progress broadcasts (F1-05)
+
+
+def test_progress_events_are_broadcast_after_the_row_is_saved() -> None:
+    bus = InMemoryJobProgressBus()
+    harness = build_job_harness(progress=bus)
+    job = enqueue(harness)
+    # Enqueue itself broadcasts nothing: the bus carries transitions, not creation.
+    assert bus.history(job.id) == ()
+
+    harness.service.claim(job_id=job.id)
+    events = bus.history(job.id)
+    assert [(streamed[1].status, streamed[1].attempts) for streamed in events] == [(JobStatus.RUNNING, 0)]
+    assert events[0][1].job_id == job.id
+    assert events[0][1].job_type is job.job_type
+    # The row already agrees with the last broadcast: the save precedes the publish, never the reverse.
+    assert harness.jobs.get(job.id).status is JobStatus.RUNNING
+
+    harness.clock.advance(timedelta(minutes=1))
+    harness.service.succeed(job_id=job.id)
+    assert [streamed[1].status for streamed in bus.history(job.id)] == [
+        JobStatus.RUNNING,
+        JobStatus.SUCCEEDED,
+    ]
+
+
+def test_progress_events_carry_the_recorded_attempt_count() -> None:
+    bus = InMemoryJobProgressBus()
+    harness = build_job_harness(progress=bus)
+    job = enqueue(harness)
+    harness.service.claim(job_id=job.id)
+    harness.service.fail(job_id=job.id, error="attempt failed")
+
+    statuses = [(streamed[1].status, streamed[1].attempts) for streamed in bus.history(job.id)]
+    assert statuses == [(JobStatus.RUNNING, 0), (JobStatus.FAILED, 1)]
+
+
+def test_an_exploding_progress_bus_never_fails_a_transition() -> None:
+    class ExplodingBus:
+        """A broker outage, simulated: every publish raises."""
+
+        def publish(self, job_id, event):
+            raise RuntimeError("broker down")
+
+        def read(self, *args, **kwargs):
+            return iter(())
+
+    harness = build_job_harness(progress=ExplodingBus())  # type: ignore[arg-type]
+    job = enqueue(harness)
+
+    claimed = harness.service.claim(job_id=job.id)
+    assert claimed.status is JobStatus.RUNNING
+    assert harness.jobs.get(job.id).status is JobStatus.RUNNING
+
+    harness.clock.advance(timedelta(minutes=1))
+    succeeded = harness.service.succeed(job_id=job.id)
+    assert succeeded.status is JobStatus.SUCCEEDED
+    assert harness.jobs.get(job.id).status is JobStatus.SUCCEEDED

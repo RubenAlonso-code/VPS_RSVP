@@ -61,6 +61,7 @@ wrong tenant, an unknown identifier, and an ownerless system job are the same `4
 | --- | --- | --- |
 | POST | `/api/v1/jobs` | Enqueue a diagnostic job for the caller's tenant (201; a duplicate key collapses onto the existing job and returns 200 with the same id). |
 | GET | `/api/v1/jobs/{job_id}` | The job's authoritative state from PostgreSQL — never the broker's. |
+| GET | `/api/v1/jobs/{job_id}/events` | Server-Sent Events of the job's transitions (see Progress streaming below). Best-effort hints; the status read above stays authoritative. |
 
 ### Error mapping
 
@@ -69,6 +70,43 @@ wrong tenant, an unknown identifier, and an ownerless system job are the same `4
 | `AuthorizationDenied` (foreign, ownerless, absent) | 403 | `forbidden` |
 | `InvalidJobState` (a guarded transition was refused) | 409 | `conflict` |
 | `InvalidValue` (idempotency key out of range, unknown job) | 422 | `validation_error` |
+
+## Progress streaming
+
+Package F1-05 pushes a job's transitions to subscribers over Server-Sent Events. The decisions are in
+[ADR 0014](../decisions/0014-audit-and-progress-streaming.md); the operational summary:
+
+- **Endpoint and authorization.** `GET /api/v1/jobs/{job_id}/events` answers `text/event-stream`.
+  Subscription is authorized exactly once at connect: the job is resolved through the same read use
+  case as the status endpoint, so a wrong tenant, an ownerless system job, and an unknown job are the
+  same information-free `403 forbidden`, audited like every other denial. Unauthenticated requests
+  are the usual `401`.
+- **Headers.** Send `Last-Event-ID: <stream id>` to resume strictly after a seen event. Without the
+  header the connection replays the job's full retained history (oldest first). `Cache-Control:
+  no-cache` and `X-Accel-Buffering: no` are set on the response so proxies neither cache nor buffer.
+- **Frames.** A transition is one frame:
+
+  ```
+  id: 1760000000000-1
+  event: progress
+  data: {"job_id":"…","job_type":"diagnostic","status":"running","attempts":0,"occurred_at":"…"}
+  ```
+
+  The `data` JSON carries exactly those five fields — no free text, so nothing to leak. A lost
+  history position is answered with one `event: gap` frame (no `id:`) telling the client to refetch
+  job state and reconnect live. While the tail is quiet, `: heartbeat` comment lines keep the
+  connection warm; browsers never surface them.
+- **Deadline.** The stream ends on its own after `JOB_PROGRESS_STREAM_DEADLINE_SECONDS` (default
+  600 s). This is deliberate: clients reconnect with `Last-Event-ID` and lose nothing, while proxies
+  and server threadpool slots are released instead of held forever.
+- **Client contract** (`apps/web/lib/progress.ts`, `connect(jobId, handlers)`): track `lastEventId`
+  from `id:` frames; on `gap`, refetch the job status and let the wrapper reconnect live (a fresh
+  connection carries no `Last-Event-ID`); treat every frame as a hint — after any gap or error,
+  `GET /api/v1/jobs/{job_id}` is the truth.
+- **Retention.** Redis keeps at most ~1000 entries per job (`rsvp:progress:{job_id}`); the in-memory
+  bus used in tests and offline development behaves identically within a process. A Redis restart
+  legitimately loses history: every reconnecting client is then answered with a gap and refetches —
+  the safe direction, because PostgreSQL job state never depended on the stream.
 
 ## Lifecycle states
 

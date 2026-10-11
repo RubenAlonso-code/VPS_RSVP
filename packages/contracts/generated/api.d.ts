@@ -184,6 +184,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream a job's progress events
+         * @description Server-Sent Events for one job's transitions, as best-effort hints alongside the authoritative job status endpoint. Frames: `event: progress` with an `id:` and a data JSON of job_id, job_type, status, attempts, occurred_at; `event: gap` telling the client to refetch and reconnect; `: heartbeat` comment lines while quiet. Send `Last-Event-ID` to resume after a seen stream id (omitting it replays retained history). The stream ends on its own after ten minutes; reconnect with the last seen id. A wrong tenant, an unknown job, and an ownerless system job are the same 403 as every other job read.
+         */
+        get: operations["stream_job_progress_api_v1_jobs__job_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/uploads/{upload_id}": {
         parameters: {
             query?: never;
@@ -1121,6 +1141,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobStatusResponse"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    stream_job_progress_api_v1_jobs__job_id__events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A text/event-stream of progress frames: rendered, not a JSON document. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
                 };
             };
             /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */

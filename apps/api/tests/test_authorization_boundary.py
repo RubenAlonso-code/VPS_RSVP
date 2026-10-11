@@ -56,6 +56,14 @@ JOB_ROUTES = frozenset(
     }
 )
 
+# The progress stream route (package F1-05): a read, actor-resolved like every other job read, and
+# never public — subscription authorization happens at connect time, before the first frame.
+PROGRESS_ROUTES = frozenset(
+    {
+        ("GET", "/api/v1/jobs/{job_id}/events"),
+    }
+)
+
 
 def _api_routes(app) -> list[APIRoute]:
     """Return every concrete `APIRoute` of the application.
@@ -148,8 +156,10 @@ def test_every_job_route_exists_authenticated_and_non_public(app) -> None:
         for method in route.methods
         if method != "HEAD"
     }
-    assert seen >= JOB_ROUTES, f"a job route is missing from the application: {JOB_ROUTES - seen}"
-    assert not JOB_ROUTES & PUBLIC_ROUTES, "a job route must never be public"
+    assert seen >= JOB_ROUTES | PROGRESS_ROUTES, (
+        f"a job route is missing from the application: {(JOB_ROUTES | PROGRESS_ROUTES) - seen}"
+    )
+    assert not (JOB_ROUTES | PROGRESS_ROUTES) & PUBLIC_ROUTES, "a job route must never be public"
 
 
 def test_healthz_is_outside_the_boundary(app) -> None:

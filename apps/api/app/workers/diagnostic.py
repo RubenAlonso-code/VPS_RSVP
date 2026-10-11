@@ -83,7 +83,10 @@ def job_service() -> JobService:
     """Return the worker's job service, composing it from the settings on first use."""
     global _job_service
     if _job_service is None:
-        _job_service = build_job_service(database_url=get_settings().database_url)
+        # redis_url wires the progress bus: without it the worker's transitions would never publish
+        # progress events, and the SSE stream subscribers watch would stay silent.
+        settings = get_settings()
+        _job_service = build_job_service(database_url=settings.database_url, redis_url=settings.redis_url)
     return _job_service
 
 

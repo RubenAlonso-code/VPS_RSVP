@@ -48,8 +48,10 @@ import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config
 from app.adapters.celery_publisher import CeleryJobPublisher
+from app.adapters.redis_progress import RedisProgressBus
 from app.adapters.sqlalchemy_repos import SqlAlchemyJobRepository
 from app.application.jobs import JobService
+from app.application.ports import PROGRESS_STREAM_START
 from app.worker import celery_app
 from sqlalchemy.engine import make_url
 
@@ -315,6 +317,38 @@ class BrokerLifecycleTest(unittest.TestCase):
         assert row is not None
         self.assertEqual(row.status.value, "cancelled")
         self.assertEqual(row.attempts, 0)
+
+    def test_job_transitions_stream_progress_through_real_redis(self) -> None:
+        """The worker's transitions publish progress events; the stream replays them monotonic."""
+        bus = RedisProgressBus(os.environ["REDIS_URL"])
+        job = self._enqueue()
+        _wait_until(
+            lambda: (row := self._job_row(job.id)) is not None and row.status.value == "succeeded",
+            DELIVERY_TIMEOUT_SECONDS,
+            f"job {job.id} to reach succeeded",
+        )
+
+        # Full history from the stream start: the worker's claim (running) and succeed transitions.
+        replayed = list(bus.read(job.id, after=PROGRESS_STREAM_START, block_seconds=0))
+        self.assertGreaterEqual(len(replayed), 2)
+        statuses = [event.status.value for _, event in replayed]
+        self.assertEqual(statuses[0], "running")
+        self.assertEqual(statuses[-1], "succeeded")
+        ids = [stream_id for stream_id, _ in replayed]
+        self.assertEqual(ids, sorted(ids))  # monotonic, lexicographically increasing
+        for _, event in replayed:
+            # Structural payload policy: every event belongs to the subscribed job.
+            self.assertEqual(event.job_id, job.id)
+
+        # Resuming after the first id yields only the strictly-later events.
+        resumed = list(bus.read(job.id, after=ids[0], block_seconds=0))
+        self.assertEqual([stream_id for stream_id, _ in resumed], ids[1:])
+
+        # Each job has its own stream: the other job's id never appears on this one.
+        other = self._enqueue()
+        self.assertNotEqual(other.id, job.id)
+        for _, event in replayed:
+            self.assertNotEqual(event.job_id, other.id)
 
 
 if __name__ == "__main__":

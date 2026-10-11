@@ -84,3 +84,15 @@ class InvalidJobState(InvalidValue):
     current status reaches the audit log through the use case that refused, never through a caller that
     echoes the message.
     """
+
+
+class JobProgressGap(DomainError):
+    """A progress stream no longer retains the event a reader asked to continue from.
+
+    Package F1-05 scope decision 5: gap handling is refetch, not replay-forever. A `JobProgressBus`
+    raises this when `read` is given a `after` identifier it never saw or has already trimmed from its
+    retention window, instead of silently guessing where to resume. The consumer (the SSE endpoint)
+    answers it with a gap signal telling the client to refetch job state and continue from the tail —
+    a stale reconnect can therefore never be served from a wrong position, and a stream id can never
+    be used to probe another job's history.
+    """

@@ -25,10 +25,12 @@ from app.api.health import router as health_router
 from app.api.jobs import router as jobs_router
 from app.api.middleware import RequestIdMiddleware
 from app.api.openapi import build_openapi_schema
+from app.api.progress import router as progress_router
 from app.api.schemas import ErrorEnvelope
 from app.api.uploads import router as uploads_router
 from app.application.identity import IdentityService
 from app.application.jobs import JobService
+from app.application.ports import JobProgressBus
 from app.application.uploads import UploadService
 from app.settings.config import get_settings
 
@@ -38,17 +40,35 @@ ERROR_ENVELOPE_DESCRIPTION = (
 )
 
 
+def _build_progress_bus(redis_url: str) -> JobProgressBus:
+    """Compose the process-wide progress bus (package F1-05 scope decision 3).
+
+    A configured, enabled Redis URL wires the Redis Streams bus; anything else keeps delivery in the
+    process with the in-memory bus, so unit tests and offline development need no Redis. This mirrors
+    the rule `app.adapters.runtime.build_job_service` applies — it lives here so the single bus
+    instance can be shared between that composition and the SSE endpoint's application state.
+    """
+    if redis_url:
+        from app.adapters.redis_progress import RedisProgressBus
+
+        return RedisProgressBus(redis_url)
+    from app.adapters.memory.progress import InMemoryJobProgressBus
+
+    return InMemoryJobProgressBus()
+
+
 def create_app(
     identity_service: IdentityService | None = None,
     upload_service: UploadService | None = None,
     job_service: JobService | None = None,
+    progress_bus: JobProgressBus | None = None,
 ) -> FastAPI:
     """Build the API application.
 
-    `identity_service`, `upload_service`, and `job_service` are injectable so that tests can supply
-    services wired to movable clocks and recording audit logs; the default compositions are durable
-    when the matching settings are present and in-memory otherwise, as documented in
-    `app.adapters.runtime`.
+    `identity_service`, `upload_service`, `job_service`, and `progress_bus` are injectable so that
+    tests can supply services wired to movable clocks and recording audit logs; the default
+    compositions are durable when the matching settings are present and in-memory otherwise, as
+    documented in `app.adapters.runtime`.
     """
     settings = get_settings()
 
@@ -67,6 +87,7 @@ def create_app(
     app.include_router(auth_router)
     app.include_router(uploads_router)
     app.include_router(jobs_router)
+    app.include_router(progress_router)
     # Durable when DATABASE_URL is set (Compose always sets it); in-memory otherwise, so unit tests
     # and offline development need no database. See app/adapters/runtime.py and ADR 0011.
     app.state.identity_service = identity_service or build_identity_service(database_url=settings.database_url)
@@ -83,6 +104,13 @@ def create_app(
         upload_ttl_seconds=settings.upload_ttl_seconds,
         max_upload_bytes=settings.upload_max_bytes,
     )
+    # The progress bus is composed once and shared: the job service publishes into it and the SSE
+    # endpoint reads from it (package F1-05 scope decision 3), so one instance is installed on the
+    # application state and handed to the default service composition. An injected bus wins, as an
+    # injected job service does; a Redis URL (when progress is enabled) selects the Redis Streams bus.
+    resolved_progress = progress_bus or _build_progress_bus(settings.redis_url if settings.job_progress_enabled else "")
+    app.state.progress_bus = resolved_progress
+
     # The status read goes through the service's `describe_upload` use case (F1-04 scope decision 6):
     # no repository or private attribute is exposed on the application state any more.
 
@@ -98,6 +126,7 @@ def create_app(
             database_url=settings.database_url,
             publisher=CeleryJobPublisher(celery_app),
             default_max_attempts=settings.job_max_attempts,
+            progress=resolved_progress,
         )
     app.state.job_service = job_service
 
