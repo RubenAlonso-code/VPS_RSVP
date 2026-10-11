@@ -58,6 +58,19 @@ trail.
 - [x] V-1 — Full gate verified, including deliberate failure.
 - [ ] C-1 — Work-unit commit(s).
 
+**C-1 commit identity (chained pair):** `f768f2f` — `feat(observability): add audit resource context
+and the job progress bus` (14 files, ~697 lines) and `fcc3c38` — `feat(observability): add the SSE
+progress endpoint, web client, and streaming tests` (15 files, ~1347 lines), both on
+`feature/f1-05-audit-and-progress`, based on `main` at `9e7a101`.
+
+**Review:** each commit reviewed as its own candidate: `review-1d9a4514e3e7e283` (core) and
+`review-aea5c2b0d7ac6672` (surface), both risk medium, one review-reliability lens each, both
+**approved** with only informational findings, both authorities burned. Follow-ups recorded from the
+reviews: reconnect backoff for the gap path in the web client (a rapid gap storm can loop), a doc
+mismatch in the gap description in progress.ts, empty `Last-Event-ID` header semantics (replays from
+start), threadpool hold on the sync streaming generator, and the worker ignoring the
+`job_progress_enabled` gate.
+
 ## Evidence
 
 ### Delegation
