@@ -84,7 +84,12 @@ human-readable derived representation, without ever exposing internal object key
   passed, 33 skipped; mypy clean (66 files); ruff clean.
 - F2-04-e: ADR 0018 written.
 - V-1: `make ci` green; deliberate-failure check recorded below.
-- C-1: commits + native review + merge recorded below.
+- C-1: work-unit commit `9698f59` (16 files, +2636, docs alongside behavior) on
+  `feature/f2-04-content-ranges-markdown`; native review lineage `review-20c071ca0d9cf147`,
+  tier medium, lens review-reliability, **APPROVED**, authority burned (consumed revision
+  b1690856). 3 informational findings (non-blocking, later work): R3-f1 `api/content.py:55-57`
+  (WARNING), R3-f2 `domain/markdown_export.py:60-67` (SUGGESTION),
+  R3-f3 `application/content.py:126-135` (SUGGESTION). Merged --ff-only to main and pushed.
 
 ## Record of checks
 
