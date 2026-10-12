@@ -317,7 +317,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Unit/property tests across Unicode, punctuation, numbers, URLs, code, and mixed scripts.
 - **Risks/notes:** Language confidence can be low; preserve user correction and never silently apply an incompatible tokenizer.
 
-## [ ] F2-03 — Implement safe TXT ingestion
+## [x] F2-03 — Implement safe TXT ingestion
 
 - **Objective:** Deliver the smallest complete format path from upload to canonical content.
 - **Prerequisites:** F1-03, F1-04, F2-01, F2-02.
@@ -327,7 +327,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Golden fixtures; encoding matrix; duplicate execution; cancellation; exact-byte deduplication within allowed tenant boundary.
 - **Risks/notes:** Encoding detection is probabilistic; expose a safe correction path rather than corrupting content silently.
 
-## [ ] F2-04 — Expose canonical content ranges and enriched Markdown export
+## [x] F2-04 — Expose canonical content ranges and enriched Markdown export
 
 - **Objective:** Let clients fetch large canonical documents incrementally and inspect a human-readable derived representation.
 - **Prerequisites:** F2-01, F2-03.
