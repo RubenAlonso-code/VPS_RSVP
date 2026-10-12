@@ -307,7 +307,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Schema round trips; Unicode property tests; stable-ID tests; invalid-tree rejection.
 - **Risks/notes:** Do not make Markdown the canonical source. Markdown is a derived view/export.
 
-## [ ] F2-02 — Build deterministic normalization and tokenization
+## [x] F2-02 — Build deterministic normalization and tokenization
 
 - **Objective:** Produce consistent normalized text, sentences, chunks, RSVP tokens, and source mappings.
 - **Prerequisites:** F2-01.
