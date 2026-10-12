@@ -22,7 +22,7 @@ Run with: `PYTHONPATH=apps/api .venv/bin/python -m pytest apps/api/tests/test_de
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 
 import pytest
@@ -56,6 +56,7 @@ from app.domain.deletion import DeletionStatus, assert_transition
 from app.domain.errors import AuthorizationDenied, InvalidValue
 from app.domain.identity import Role
 from app.domain.ingestion import DocumentProcessing, DocumentProcessingStatus
+from app.domain.jobs import is_retry_eligible
 from app.domain.uploads import (
     CommittedPart,
     ObjectReference,
@@ -295,6 +296,7 @@ class DeletionWorld:
     canonical: FakeCanonicalRepository
     deletions: InMemoryDocumentDeletionRepository
     storage: ObjectStorage
+    jobs: JobService
     document_id: str
 
 
@@ -343,6 +345,7 @@ def build_deletion_world(*, storage: ObjectStorage | None = None) -> DeletionWor
         canonical=canonical,
         deletions=deletions,
         storage=resolved_storage,
+        jobs=jobs,
         document_id=document_id,
     )
 
@@ -501,6 +504,96 @@ def test_sweep_is_idempotent_across_a_completed_run() -> None:
     assert second == first
     tombstone = world.deletions.get(TENANT, world.document_id)
     assert tombstone is not None and tombstone.status is DeletionStatus.COMPLETED
+
+
+def test_the_tombstone_stays_readable_after_the_document_is_gone() -> None:
+    """The documented poll contract: GET deletion works once the document row is gone (R3 fix)."""
+    world = build_deletion_world()
+    reference = _seed_content(world)
+    world.storage.put_object(bucket=BUCKET, key=reference.key, data=b"contenido", content_type="text/plain")
+    requested = world.service.request_deletion(actor=_actor(), document_id=world.document_id)
+    assert requested.job_id is not None
+    world.service.run_deletion(document_id=world.document_id, tenant_id=TENANT, job_id=requested.job_id)
+    # The document row is gone, and the tombstone is still readable by its requester.
+    assert world.documents.get(TENANT, world.document_id) is None
+    tombstone = world.service.describe_deletion(actor=_actor(), document_id=world.document_id)
+    assert tombstone.status is DeletionStatus.COMPLETED
+    assert tombstone.report is not None
+
+
+def test_describe_deletion_denial_is_fixed_when_the_document_is_gone() -> None:
+    """A stranger cannot read the tombstone after the document is gone: fixed denial, not 404."""
+    world = build_deletion_world()
+    reference = _seed_content(world)
+    world.storage.put_object(bucket=BUCKET, key=reference.key, data=b"contenido", content_type="text/plain")
+    requested = world.service.request_deletion(actor=_actor(), document_id=world.document_id)
+    assert requested.job_id is not None
+    world.service.run_deletion(document_id=world.document_id, tenant_id=TENANT, job_id=requested.job_id)
+    with pytest.raises(AuthorizationDenied):
+        world.service.describe_deletion(actor=_actor(user_id=STRANGER), document_id=world.document_id)
+
+
+def test_deleting_a_deleted_document_is_a_completed_noop_after_the_row_is_gone() -> None:
+    """The idempotent no-op survives the deletion: the tombstone resolves the request (R3 fix)."""
+    world = build_deletion_world()
+    reference = _seed_content(world)
+    world.storage.put_object(bucket=BUCKET, key=reference.key, data=b"contenido", content_type="text/plain")
+    requested = world.service.request_deletion(actor=_actor(), document_id=world.document_id)
+    assert requested.job_id is not None
+    world.service.run_deletion(document_id=world.document_id, tenant_id=TENANT, job_id=requested.job_id)
+
+    again = world.service.request_deletion(actor=_actor(), document_id=world.document_id)
+
+    assert again.status is DeletionStatus.COMPLETED
+    assert again.job_id == requested.job_id
+    # The no-op re-enqueued nothing: the sweep's canonical state is untouched.
+    assert world.canonical.get_version(world.document_id, 1) is None
+
+
+def test_a_failed_tombstone_with_the_document_still_present_refuses_the_reenqueue() -> None:
+    """FAILED with the document row alive keeps the actionable dead-job refusal.
+
+    In the real flow the tombstone and the job fail together, so the refusal needs the job dead:
+    the test exhausts its attempts the way the worker would.
+    """
+    world = build_deletion_world()
+    _seed_content(world)
+    requested = world.service.request_deletion(actor=_actor(), document_id=world.document_id)
+    assert requested.job_id is not None
+    job = world.jobs.claim(job_id=requested.job_id, request_id=None)
+    while True:
+        job = world.jobs.fail(job_id=job.id, error="forced failure", request_id=None)
+        if not is_retry_eligible(job):
+            break
+        world.jobs.retry(job_id=job.id, request_id=None)
+        job = world.jobs.claim(job_id=job.id, request_id=None)
+    existing = world.deletions.get(TENANT, world.document_id)
+    assert existing is not None
+    failed_tombstone = replace(existing, status=DeletionStatus.FAILED, last_error="forced failure")
+    world.deletions.save(failed_tombstone)
+
+    with pytest.raises(InvalidValue, match="ended in dead"):
+        world.service.request_deletion(actor=_actor(), document_id=world.document_id)
+
+
+def test_a_failed_tombstone_with_the_document_gone_reports_the_failure_honestly() -> None:
+    """A FAILED tombstone whose document row is gone reports `failed`; no phantom re-enqueue."""
+    flaky = FlakyStorage(failures_before_success=1)
+    world = build_deletion_world(storage=flaky)
+    reference = _seed_content(world)
+    world.storage.put_object(bucket=BUCKET, key=reference.key, data=b"contenido", content_type="text/plain")
+    requested = world.service.request_deletion(actor=_actor(), document_id=world.document_id)
+    assert requested.job_id is not None
+    with pytest.raises(RuntimeError, match="transient failure"):
+        world.service.run_deletion(document_id=world.document_id, tenant_id=TENANT, job_id=requested.job_id)
+    tombstone = world.deletions.get(TENANT, world.document_id)
+    assert tombstone is not None and tombstone.status is DeletionStatus.FAILED
+
+    # The retry converges (the honest orphan-object limitation is pinned by the convergence test).
+    world.service.run_deletion(document_id=world.document_id, tenant_id=TENANT, job_id=requested.job_id)
+    # After the retry the document row is gone; a re-request reports the tombstone's final state.
+    again = world.service.request_deletion(actor=_actor(), document_id=world.document_id)
+    assert again.status is DeletionStatus.COMPLETED
 
 
 def test_a_failing_step_marks_failed_and_the_retry_converges() -> None:

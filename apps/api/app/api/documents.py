@@ -146,7 +146,7 @@ class DeletionRequestedResponse(BaseModel):
         examples=["pending"],
     )
     job_id: str | None = Field(
-        description="Opaque identifier of the delete_document job, or null when the request was a no-op.",
+        description="Opaque identifier of the delete_document job, or null when no job exists.",
     )
 
 

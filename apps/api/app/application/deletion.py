@@ -97,12 +97,47 @@ class DeletionService:
         has); a completed one is a no-op; a failed one re-enqueues the same key and collapses onto
         the dead job, which this service refuses with the actionable explanation instead of
         stranding the tombstone.
+
+        Resolution is tombstone-first: once the sweep has run, the document row is gone, so the
+        request can no longer depend on it. The tombstone carries `requested_by_user_id`, which is
+        the same ownership link the document row carried — the idempotent no-op contract survives
+        the deletion, and a stranger's request stays a fixed, non-enumerable denial.
         """
+        existing = self._deletions.get(actor.tenant_id, document_id)
+        if existing is not None and existing.requested_by_user_id != actor.user_id:
+            self._audit.record(
+                action="request_deletion",
+                outcome="denied",
+                reason="deletion tombstone was requested by another user",
+                actor_user_id=actor.user_id,
+                tenant_id=actor.tenant_id,
+                request_id=request_id,
+                resource_type="document",
+                resource_id=document_id,
+            )
+            raise AuthorizationDenied()
+        if (
+            existing is not None
+            and existing.status is not DeletionStatus.FAILED
+            and (
+                existing.status is DeletionStatus.COMPLETED or self._documents.get(actor.tenant_id, document_id) is None
+            )
+        ):
+            # PENDING and RUNNING collapse onto the job they already have; COMPLETED is a no-op.
+            # A FAILED tombstone whose document row is already gone also returns as-is: reporting
+            # the recorded failure honestly beats pretending another enqueue can help.
+            self._audit.record(
+                action="request_deletion",
+                outcome="allowed",
+                reason="deletion tombstone already exists",
+                actor_user_id=actor.user_id,
+                tenant_id=actor.tenant_id,
+                request_id=request_id,
+                resource_type="document",
+                resource_id=document_id,
+            )
+            return RequestedDeletion(document_id=document_id, status=existing.status, job_id=existing.last_job_id)
         document = self._owned_document(actor, document_id, action="request_deletion", request_id=request_id)
-        existing = self._deletions.get(actor.tenant_id, document.id)
-        if existing is not None and existing.status is DeletionStatus.COMPLETED:
-            # Deleting a deleted document is a no-op, not an error: the tombstone already says so.
-            return RequestedDeletion(document_id=document.id, status=existing.status, job_id=existing.last_job_id)
 
         job = self._jobs.enqueue(
             job_type="delete_document",
@@ -149,12 +184,29 @@ class DeletionService:
         return RequestedDeletion(document_id=document.id, status=status, job_id=job.id)
 
     def describe_deletion(self, *, actor: Actor, document_id: str, request_id: str | None = None) -> DocumentDeletion:
-        """Return the owned document's tombstone, or raise the non-enumerable denial."""
+        """Return the owned document's tombstone, or raise the non-enumerable denial.
+
+        Resolution is tombstone-first (see `request_deletion`): the documented poll contract — the
+        tombstone stays readable after the document itself is gone — resolves ownership through the
+        tombstone's `requested_by_user_id`, not through a document row the sweep has deleted.
+        """
+        existing = self._deletions.get(actor.tenant_id, document_id)
+        if existing is not None:
+            if existing.requested_by_user_id != actor.user_id:
+                self._audit.record(
+                    action="read_deletion",
+                    outcome="denied",
+                    reason="deletion tombstone was requested by another user",
+                    actor_user_id=actor.user_id,
+                    tenant_id=actor.tenant_id,
+                    request_id=request_id,
+                    resource_type="document",
+                    resource_id=document_id,
+                )
+                raise AuthorizationDenied()
+            return existing
         self._owned_document(actor, document_id, action="read_deletion", request_id=request_id)
-        deletion = self._deletions.get(actor.tenant_id, document_id)
-        if deletion is None:
-            raise InvalidValue("deletion has not been requested for this document")
-        return deletion
+        raise InvalidValue("deletion has not been requested for this document")
 
     # ------------------------------------------------------------------ running (worker side)
 
