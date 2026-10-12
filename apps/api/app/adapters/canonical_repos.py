@@ -24,6 +24,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
+from pydantic import TypeAdapter
 from sqlalchemy import (
     BigInteger,
     Boolean,
@@ -38,6 +39,7 @@ from sqlalchemy import (
     UniqueConstraint,
     Uuid,
     select,
+    tuple_,
 )
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column
@@ -50,6 +52,7 @@ from app.domain.canonical import (
     CanonicalNode,
     CanonicalToken,
     CanonicalVersionRecord,
+    CanonicalVersionSummary,
     SourceSpan,
     iter_nodes,
 )
@@ -428,6 +431,137 @@ class SqlAlchemyCanonicalRepository:
                 )
                 for row in rows
             )
+
+    # ------------------------------------------------------------------ range reads (F2-04)
+
+    def version_summary(self, document_id: str, version: int) -> CanonicalVersionSummary | None:
+        """Return a version's identity and counts without loading its nodes or tokens.
+
+        The version row is the manifest: its id is the strong ETag (versions are immutable), its
+        counts bound pagination, and its language/schema the client needs before reading. None when
+        the document has no such version — the caller decides between 404 and 412.
+        """
+        with SqlSession(self._engine) as session:
+            row = session.scalar(
+                select(DocumentVersionRow).where(
+                    DocumentVersionRow.document_id == _as_uuid(document_id),
+                    DocumentVersionRow.version == version,
+                )
+            )
+            if row is None:
+                return None
+            return CanonicalVersionSummary(
+                version_id=str(row.id),
+                version=row.version,
+                schema_version=row.schema_version,
+                language=row.language,
+                node_count=row.node_count,
+                token_count=row.token_count,
+                original_sha256=row.original_sha256,
+                created_at=row.created_at,
+            )
+
+    def latest_version_number(self, document_id: str) -> int | None:
+        """Return the highest stored version number for a document, or None when there is none."""
+        with SqlSession(self._engine) as session:
+            return session.scalar(
+                select(DocumentVersionRow.version)
+                .where(DocumentVersionRow.document_id == _as_uuid(document_id))
+                .order_by(DocumentVersionRow.version.desc())
+                .limit(1)
+            )
+
+    def has_node(self, document_id: str, version: int, node_stable_id: str) -> bool:
+        """Return whether a stable id exists in the version, at any tree depth.
+
+        The token-range endpoint's existence check: an empty token range is honest for a real node
+        (a heading has none) but a missing node is a client error the endpoint must distinguish.
+        """
+        with SqlSession(self._engine) as session:
+            version_row = session.scalar(
+                select(DocumentVersionRow.id).where(
+                    DocumentVersionRow.document_id == _as_uuid(document_id),
+                    DocumentVersionRow.version == version,
+                )
+            )
+            if version_row is None:
+                return False
+            return (
+                session.scalar(
+                    select(CanonicalNodeRow.id).where(
+                        CanonicalNodeRow.version_id == version_row,
+                        CanonicalNodeRow.stable_id == node_stable_id,
+                    )
+                )
+                is not None
+            )
+
+    def content_page(
+        self,
+        document_id: str,
+        version: int,
+        *,
+        after_span_start: int,
+        after_stable_id: str,
+        limit: int,
+    ) -> tuple[CanonicalNode, ...] | None:
+        """Return the next page of top-level nodes in document order, subtrees embedded.
+
+        Document order is `(span_start, stable_id)`: parents strictly contain their children, so
+        top-level nodes never overlap and the pair is a stable total order over an immutable
+        version. `after_*` is the last delivered node's pair; the page is everything strictly
+        following it, up to `limit` top-level nodes with their full descendant trees. None when the
+        version does not exist; an empty tuple is the honest end-of-document page.
+
+        Subtrees are expanded by parent sets, not by loading the whole version: the page's rows,
+        then their children, then grandchildren, until the expansion closes.
+        """
+        with SqlSession(self._engine) as session:
+            version_row = session.scalar(
+                select(DocumentVersionRow).where(
+                    DocumentVersionRow.document_id == _as_uuid(document_id),
+                    DocumentVersionRow.version == version,
+                )
+            )
+            if version_row is None:
+                return None
+            page_rows = session.scalars(
+                select(CanonicalNodeRow)
+                .where(
+                    CanonicalNodeRow.version_id == version_row.id,
+                    CanonicalNodeRow.parent_id.is_(None),
+                    tuple_(CanonicalNodeRow.span_start, CanonicalNodeRow.stable_id)
+                    > (after_span_start, after_stable_id),
+                )
+                .order_by(CanonicalNodeRow.span_start, CanonicalNodeRow.stable_id)
+                .limit(limit)
+            ).all()
+            if not page_rows:
+                return ()
+
+            # Expand the page's subtrees level by level: one query per depth, not per node. Depth is
+            # bounded by the model's own structure (list/table nesting), and every fetched row is
+            # reachable from a page node, so nothing outside the page is ever returned.
+            rows_by_id = {row.id: row for row in page_rows}
+            children_by_parent: dict[uuid.UUID, list[CanonicalNodeRow]] = {}
+            frontier: list[uuid.UUID] = [row.id for row in page_rows]
+            while frontier:
+                child_rows = session.scalars(
+                    select(CanonicalNodeRow).where(
+                        CanonicalNodeRow.version_id == version_row.id,
+                        CanonicalNodeRow.parent_id.in_(frontier),
+                    )
+                ).all()
+                for child in child_rows:
+                    children_by_parent.setdefault(child.parent_id, []).append(child)  # type: ignore[arg-type]
+                    rows_by_id.setdefault(child.id, child)
+                frontier = [child.id for child in child_rows]
+
+            def build(row: CanonicalNodeRow) -> dict[str, object]:
+                return _node_to_payload(row, [build(child) for child in children_by_parent.get(row.id, [])])
+
+            node_adapter: TypeAdapter[CanonicalNode] = TypeAdapter(CanonicalNode)
+            return tuple(node_adapter.validate_python(build(row)) for row in page_rows)
 
     def _load_record(self, session: SqlSession, version_row: DocumentVersionRow) -> CanonicalVersionRecord:
         node_rows = list(

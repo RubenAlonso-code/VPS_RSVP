@@ -561,3 +561,22 @@ class CanonicalVersionRecord:
     document: CanonicalDocument
     original_sha256: str
     created_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class CanonicalVersionSummary:
+    """A stored version's identity and counts, without its content (package F2-04).
+
+    The read-side manifest for the range endpoints: `version_id` is the strong ETag (versions are
+    immutable, so the row identity pins exactly one content state), the counts bound pagination,
+    and `schema_version`/`language` let a client decide whether it can read the version at all.
+    """
+
+    version_id: str
+    version: int
+    schema_version: int
+    language: str
+    node_count: int
+    token_count: int
+    original_sha256: str
+    created_at: datetime

@@ -41,6 +41,79 @@
         "title": "AccountCreated",
         "type": "object"
       },
+      "CanonicalNodePayload": {
+        "additionalProperties": true,
+        "description": "One canonical node as stored, in the content API's payloads (package F2-04).\n\nThe model's own JSON shape — type, stable id, span, texts, and the type-specific variant fields\nthe node carries — passed through validated, so the client sees exactly what the domain sees.",
+        "properties": {
+          "children": {
+            "description": "Nested nodes, when the type allows them.",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Children",
+            "type": "array"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The node's BCP-47 language override, when set.",
+            "title": "Language"
+          },
+          "normalized_text": {
+            "description": "The node's normalized text.",
+            "title": "Normalized Text",
+            "type": "string"
+          },
+          "ordinal": {
+            "description": "The node's ordinal among its siblings.",
+            "title": "Ordinal",
+            "type": "integer"
+          },
+          "original_text": {
+            "description": "The node's exact original text.",
+            "title": "Original Text",
+            "type": "string"
+          },
+          "span": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Original UTF-8 byte span `{start, end}`.",
+            "title": "Span",
+            "type": "object"
+          },
+          "stable_id": {
+            "description": "The content-derived stable id (F2-01).",
+            "title": "Stable Id",
+            "type": "string"
+          },
+          "type": {
+            "description": "The node type, from the canonical vocabulary.",
+            "examples": [
+              "paragraph"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "stable_id",
+          "ordinal",
+          "span",
+          "original_text",
+          "normalized_text"
+        ],
+        "title": "CanonicalNodePayload",
+        "type": "object"
+      },
       "CommittedPartBody": {
         "additionalProperties": false,
         "description": "One part the client reports as uploaded, with the ETag storage returned for it.",
@@ -84,6 +157,76 @@
           "parts"
         ],
         "title": "CompleteUploadRequest",
+        "type": "object"
+      },
+      "ContentPageResponse": {
+        "description": "One page of top-level nodes plus its traversal cursor.",
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          },
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "node_count": {
+            "title": "Node Count",
+            "type": "integer"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/CanonicalNodePayload"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "schema_version": {
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "token_count": {
+            "title": "Token Count",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "version_id": {
+            "description": "The immutable version identity; use it as the ETag.",
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "version_id",
+          "version",
+          "schema_version",
+          "language",
+          "node_count",
+          "token_count",
+          "nodes",
+          "next_cursor",
+          "has_more"
+        ],
+        "title": "ContentPageResponse",
         "type": "object"
       },
       "CreateDocumentRequest": {
@@ -790,6 +933,54 @@
         "title": "StartUploadRequest",
         "type": "object"
       },
+      "TokenRangeResponse": {
+        "description": "One node's tokens in the requested ordinal range.",
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          },
+          "first_ordinal": {
+            "title": "First Ordinal",
+            "type": "integer"
+          },
+          "last_ordinal": {
+            "title": "Last Ordinal",
+            "type": "integer"
+          },
+          "node_stable_id": {
+            "title": "Node Stable Id",
+            "type": "string"
+          },
+          "tokens": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Tokens",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "version_id": {
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "version_id",
+          "version",
+          "node_stable_id",
+          "first_ordinal",
+          "last_ordinal",
+          "tokens"
+        ],
+        "title": "TokenRangeResponse",
+        "type": "object"
+      },
       "UploadCompleted": {
         "additionalProperties": false,
         "description": "Result of completing an upload: the assembled original's identity and integrity.",
@@ -1195,6 +1386,201 @@
         "summary": "Create a document",
         "tags": [
           "uploads"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/content": {
+      "get": {
+        "description": "Return a page of top-level nodes in document order, subtrees embedded.\n\nOmit `cursor` for the first page; follow `next_cursor` until `has_more` is false. `version`\npins an explicit version; without it the page reads the latest version at traversal start, and\nthe cursor keeps the traversal pinned to that version even if a new one lands mid-read.",
+        "operationId": "read_content_page_api_v1_documents__document_id__content_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Opaque cursor from the previous page.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous page.",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Top-level nodes per page (default 20).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Top-level nodes per page (default 20).",
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Read one page of a document's canonical content",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/content/tokens": {
+      "get": {
+        "description": "Return one node's tokens with `first_ordinal <= ordinal <= last_ordinal`, in ordinal order.",
+        "operationId": "read_token_range_api_v1_documents__document_id__content_tokens_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "First token ordinal (inclusive).",
+            "in": "query",
+            "name": "first_ordinal",
+            "required": true,
+            "schema": {
+              "description": "First token ordinal (inclusive).",
+              "minimum": 0,
+              "title": "First Ordinal",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Last token ordinal (inclusive).",
+            "in": "query",
+            "name": "last_ordinal",
+            "required": true,
+            "schema": {
+              "description": "Last token ordinal (inclusive).",
+              "minimum": 0,
+              "title": "Last Ordinal",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The node whose tokens to read.",
+            "in": "query",
+            "name": "node_stable_id",
+            "required": true,
+            "schema": {
+              "description": "The node whose tokens to read.",
+              "title": "Node Stable Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenRangeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Read a node's tokens in an ordinal range",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/export": {
+      "get": {
+        "description": "Return the enriched Markdown rendering of one version as a safe attachment.\n\nThe filename derives from the document title with control characters, quotes, and path\nseparators removed; non-ASCII titles ride in `filename*` (RFC 5987). The rendering contains no\nactive content by construction — treat it as untrusted at render time anyway.",
+        "operationId": "export_document_api_v1_documents__document_id__export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Export a document version as Markdown",
+        "tags": [
+          "content"
         ]
       }
     },

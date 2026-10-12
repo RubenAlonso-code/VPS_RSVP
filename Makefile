@@ -214,6 +214,10 @@ test-jobs: ## Run the job lifecycle integration tests against real Redis and a t
 	$(COMPOSE) build api
 	$(COMPOSE) run --rm --no-deps -T -v "$(PWD)/apps/api:/src:ro" api sh -c "cd /src && python tests/test_jobs_broker.py"
 
+test-content: ## Run the content range-read container tests against the compose PostgreSQL
+	$(COMPOSE) build api
+	$(COMPOSE) run --rm --no-deps -T -v "$(PWD)/apps/api:/src:ro" api sh -c "cd /src && python tests/test_content_container.py"
+
 test-ingestion: ## Run the ingestion container tests against the compose PostgreSQL (throwaway database)
 	$(COMPOSE) build api
 	$(COMPOSE) run --rm --no-deps -T -v "$(PWD)/apps/api:/src:ro" api sh -c "cd /src && python tests/test_ingestion_container.py"

@@ -14,7 +14,13 @@ from collections.abc import Iterator, Sequence
 from datetime import datetime
 from typing import Protocol
 
-from app.domain.canonical import CanonicalDocument, CanonicalToken, CanonicalVersionRecord
+from app.domain.canonical import (
+    CanonicalDocument,
+    CanonicalNode,
+    CanonicalToken,
+    CanonicalVersionRecord,
+    CanonicalVersionSummary,
+)
 from app.domain.identity import PasswordCredential, Session, Tenant, User
 from app.domain.ingestion import DocumentProcessing
 from app.domain.jobs import Job, JobType
@@ -344,9 +350,46 @@ class CanonicalRepository(Protocol):
     ) -> tuple[CanonicalToken, ...]:
         """Return a node's tokens with `first_ordinal <= ordinal <= last_ordinal`, in ordinal order.
 
-        Minimal stub for the F2-04 range endpoint: the read side of "a client fetches large canonical
-        documents incrementally", scoped to one node. The endpoint's cursor and ETag semantics are
-        that package's concern; this only has to return the right tokens in a deterministic order.
+        The RSVP engine's read path (package F2-04): a reader pages through the document's structure
+        and fetches one node's tokens at a time, so a large document never needs a whole-document
+        load. Scoped to one node on purpose — token identity is `(node, ordinal)`.
+        """
+        ...
+
+    def version_summary(self, document_id: str, version: int) -> CanonicalVersionSummary | None:
+        """Return a version's identity and counts without its content, or None when absent.
+
+        The manifest read for the range endpoints: the version row's id is the strong ETag, the
+        counts bound pagination, and absence is the caller's 404/412 decision.
+        """
+        ...
+
+    def latest_version_number(self, document_id: str) -> int | None:
+        """Return the highest stored version number, or None when the document has no versions."""
+        ...
+
+    def has_node(self, document_id: str, version: int, node_stable_id: str) -> bool:
+        """Return whether a stable id exists in the version, at any tree depth.
+
+        Lets the token-range endpoint distinguish a real node's empty range (honest) from a missing
+        node (a client error).
+        """
+        ...
+
+    def content_page(
+        self,
+        document_id: str,
+        version: int,
+        *,
+        after_span_start: int,
+        after_stable_id: str,
+        limit: int,
+    ) -> tuple[CanonicalNode, ...] | None:
+        """Return the next page of top-level nodes with subtrees embedded, in document order.
+
+        Document order is `(span_start, stable_id)`, the stable total order over an immutable
+        version. `after_*` is the last delivered node's pair; the page is everything strictly
+        following it. None when the version does not exist; an empty tuple ends the document.
         """
         ...
 

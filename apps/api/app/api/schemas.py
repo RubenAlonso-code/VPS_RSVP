@@ -8,6 +8,8 @@ See docs/architecture/api-contract.md for the conventions these models implement
 
 from __future__ import annotations
 
+from typing import Any
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -383,3 +385,22 @@ class DocumentProcessingResponse(BaseModel):
     updated_at: str | None = Field(
         description="When the state last moved, as an RFC 3339 UTC timestamp, or null before the first save.",
     )
+
+
+class CanonicalNodePayload(BaseModel):
+    """One canonical node as stored, in the content API's payloads (package F2-04).
+
+    The model's own JSON shape — type, stable id, span, texts, and the type-specific variant fields
+    the node carries — passed through validated, so the client sees exactly what the domain sees.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    type: str = Field(description="The node type, from the canonical vocabulary.", examples=["paragraph"])
+    stable_id: str = Field(description="The content-derived stable id (F2-01).")
+    ordinal: int = Field(description="The node's ordinal among its siblings.")
+    span: dict[str, int] = Field(description="Original UTF-8 byte span `{start, end}`.")
+    original_text: str = Field(description="The node's exact original text.")
+    normalized_text: str = Field(description="The node's normalized text.")
+    language: str | None = Field(default=None, description="The node's BCP-47 language override, when set.")
+    children: list[dict[str, Any]] = Field(default_factory=list, description="Nested nodes, when the type allows them.")

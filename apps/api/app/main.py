@@ -19,12 +19,14 @@ from __future__ import annotations
 from fastapi import FastAPI
 
 from app.adapters.runtime import (
+    build_content_service,
     build_identity_service,
     build_ingestion_service,
     build_job_service,
     build_upload_service,
 )
 from app.api.auth import router as auth_router
+from app.api.content import router as content_router
 from app.api.documents import router as documents_router
 from app.api.errors import register_error_handlers
 from app.api.health import router as health_router
@@ -34,6 +36,7 @@ from app.api.openapi import build_openapi_schema
 from app.api.progress import router as progress_router
 from app.api.schemas import ErrorEnvelope
 from app.api.uploads import router as uploads_router
+from app.application.content import ContentService
 from app.application.identity import IdentityService
 from app.application.ingestion import IngestionService
 from app.application.jobs import JobService
@@ -70,6 +73,7 @@ def create_app(
     job_service: JobService | None = None,
     progress_bus: JobProgressBus | None = None,
     ingestion_service: IngestionService | None = None,
+    content_service: ContentService | None = None,
 ) -> FastAPI:
     """Build the API application.
 
@@ -95,6 +99,7 @@ def create_app(
     app.include_router(auth_router)
     app.include_router(uploads_router)
     app.include_router(documents_router)
+    app.include_router(content_router)
     app.include_router(jobs_router)
     app.include_router(progress_router)
     # Durable when DATABASE_URL is set (Compose always sets it); in-memory otherwise, so unit tests
@@ -158,6 +163,13 @@ def create_app(
         )
         if settings.database_url
         else None
+    )
+
+    # The content service is read-only and shares the durability switch: durable when DATABASE_URL is
+    # set, absent otherwise (the endpoints fail loudly at request time, like the ingestion ones).
+    # An injected service wins, exactly like the other injectable services.
+    app.state.content_service = content_service or (
+        build_content_service(database_url=settings.database_url) if settings.database_url else None
     )
 
     app.openapi = lambda: build_openapi_schema(app)  # type: ignore[method-assign]

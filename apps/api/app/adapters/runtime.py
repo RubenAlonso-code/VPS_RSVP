@@ -45,6 +45,7 @@ from app.adapters.sqlalchemy_repos import (
     SqlAlchemyUserRepository,
 )
 from app.adapters.txt_extractor import TxtExtractor
+from app.application.content import ContentService
 from app.application.identity import IdentityService
 from app.application.ingestion import IngestionService
 from app.application.jobs import DEFAULT_MAX_ATTEMPTS, JobService
@@ -255,6 +256,40 @@ def build_job_service(
         ),
         default_max_attempts=default_max_attempts,
         progress=resolved_progress,
+    )
+
+
+def build_content_service(
+    *,
+    database_url: str = "",
+    canonical: CanonicalRepository | None = None,
+    audit: LoggingAuditLog | DatabaseAuditLog | RecordingAuditLog | None = None,
+) -> ContentService:
+    """Compose the content service: durable when `database_url` is set, injected otherwise.
+
+    Content is read-only and storage-free: it needs the documents repository (ownership), the
+    canonical repository (the only durable dependency, with no in-memory half — F2-01), and the
+    audit log. A composition without `database_url` must inject its own canonical repository,
+    exactly like `build_ingestion_service`.
+    """
+    engine = create_engine(database_url) if database_url else None
+    if engine is not None:
+        canonical_repo: CanonicalRepository = SqlAlchemyCanonicalRepository(engine)
+    elif canonical is not None:
+        canonical_repo = canonical
+    else:
+        raise ValueError(
+            "content service requires database_url or an injected canonical repository; "
+            "canonical persistence has no in-memory half (package F2-01)"
+        )
+    return ContentService(
+        documents=SqlAlchemyDocumentRepository(engine) if engine else InMemoryDocumentRepository(),
+        canonical=canonical_repo,
+        audit=(
+            audit
+            if audit is not None
+            else (DatabaseAuditLog(engine, Uuid4IdGenerator(), SystemClock()) if engine else LoggingAuditLog())
+        ),
     )
 
 
