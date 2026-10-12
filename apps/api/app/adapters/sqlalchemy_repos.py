@@ -23,6 +23,7 @@ from datetime import datetime
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     Engine,
@@ -33,12 +34,14 @@ from sqlalchemy import (
     Text,
     Uuid,
     select,
+    text,
     update,
 )
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.orm import Session as SqlSession
 
+from app.domain.deletion import DeletionReport, DeletionStatus, DocumentDeletion
 from app.domain.identity import (
     PasswordCredential,
     Role,
@@ -525,6 +528,19 @@ class SqlAlchemyDocumentRepository:
                 return None
             return _to_domain_document(row)
 
+    def delete(self, tenant_id: str, document_id: str) -> None:
+        """Remove the document row; the caller has purged everything that references it.
+
+        Part of the deletion sweep (package F2-05): the tombstone in `document_deletions` is what
+        survives, so this is a real delete, not a status flip.
+        """
+        with SqlSession(self._engine) as session:
+            row = session.get(DocumentRow, _as_uuid(document_id))
+            if row is None or str(row.tenant_id) != tenant_id:
+                return  # already gone: the sweep's idempotence contract
+            session.delete(row)
+            session.commit()
+
 
 class SqlAlchemyUploadRepository:
     """Uploads in PostgreSQL, including the expiry scan the cleanup job uses."""
@@ -593,6 +609,26 @@ class SqlAlchemyUploadRepository:
             ).all()
             return [_to_domain_upload(row) for row in rows]
 
+    def delete_for_document(self, tenant_id: str, document_id: str) -> int:
+        """Delete every upload row of a document in the tenant; return how many were removed.
+
+        Part of the deletion sweep (package F2-05): completed and expired upload rows alike are
+        historical pointers whose useful life ended with the document.
+        """
+        with SqlSession(self._engine) as session:
+            rows = list(
+                session.scalars(
+                    select(UploadRow.id).where(
+                        UploadRow.tenant_id == _as_uuid(tenant_id),
+                        UploadRow.document_id == _as_uuid(document_id),
+                    )
+                ).all()
+            )
+            for row_id in rows:
+                session.delete(session.get(UploadRow, row_id))
+            session.commit()
+            return len(rows)
+
 
 class SqlAlchemyObjectReferenceRepository:
     """Object references in PostgreSQL, by identifier and by (bucket, key)."""
@@ -655,6 +691,56 @@ class SqlAlchemyObjectReferenceRepository:
                 .limit(1)
             )
             return _to_domain_object_reference(row) if row is not None else None
+
+    def find_by_hash(self, tenant_id: str, sha256_hex: str) -> ObjectReference | None:
+        """Return one existing reference with this exact digest in the tenant, oldest first.
+
+        The dedup lookup (package F2-05): identical bytes are shareable across references, and the
+        oldest survivor is the most durable pointer. Tenant-scoped on purpose — matching bytes in
+        another tenant are invisible, so permissions never merge.
+        """
+        with SqlSession(self._engine) as session:
+            row = session.scalar(
+                select(ObjectReferenceRow)
+                .where(ObjectReferenceRow.tenant_id == _as_uuid(tenant_id), ObjectReferenceRow.sha256_hex == sha256_hex)
+                .order_by(ObjectReferenceRow.created_at.asc(), ObjectReferenceRow.id.asc())
+                .limit(1)
+            )
+            return _to_domain_object_reference(row) if row is not None else None
+
+    def delete_for_document(self, tenant_id: str, document_id: str) -> list[ObjectReference]:
+        """Delete every reference of a document in the tenant and return what was removed.
+
+        The caller owns the refcount decision: each returned reference's (bucket, key) must be
+        checked for surviving references before the stored object is deleted.
+        """
+        with SqlSession(self._engine) as session:
+            rows = list(
+                session.scalars(
+                    select(ObjectReferenceRow).where(
+                        ObjectReferenceRow.tenant_id == _as_uuid(tenant_id),
+                        ObjectReferenceRow.document_id == _as_uuid(document_id),
+                    )
+                ).all()
+            )
+            for row in rows:
+                session.delete(row)
+            session.commit()
+            return [_to_domain_object_reference(row) for row in rows]
+
+    def exists_for_key(self, tenant_id: str, bucket: str, key: str) -> bool:
+        """Return whether any reference in the tenant still points at this stored object."""
+        with SqlSession(self._engine) as session:
+            return (
+                session.scalar(
+                    select(ObjectReferenceRow.id).where(
+                        ObjectReferenceRow.tenant_id == _as_uuid(tenant_id),
+                        ObjectReferenceRow.bucket == bucket,
+                        ObjectReferenceRow.key == key,
+                    )
+                )
+                is not None
+            )
 
 
 # ---------------------------------------------------------------- document processing (F2-03)
@@ -735,6 +821,124 @@ class SqlAlchemyDocumentProcessingRepository:
             row.updated_at = processing.updated_at if processing.updated_at is not None else datetime.now()
             session.commit()
 
+    def delete(self, tenant_id: str, document_id: str) -> None:
+        with SqlSession(self._engine) as session:
+            row = session.get(DocumentProcessingRow, _as_uuid(document_id))
+            if row is None or str(row.tenant_id) != tenant_id:
+                return  # already gone: the sweep's idempotence contract
+            session.delete(row)
+            session.commit()
+
+
+# ------------------------------------------------------------------- deletions (F2-05)
+
+
+class DocumentDeletionRow(Base):
+    """The `document_deletions` table: one document's deletion state machine and report.
+
+    The tombstone: it exists before the document row dies and survives it (note the deliberate
+    absence of a document foreign key). `status` is CHECK-constrained to the F2-05 vocabulary
+    (migration 0007); the report columns are typed counts, not JSON, so the honest state is
+    queryable. `last_job_id` is a plain column like the processing row's: job rows are prunable.
+    """
+
+    __tablename__ = "document_deletions"
+
+    document_id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), index=True)
+    requested_by_user_id: Mapped[uuid.UUID] = mapped_column(Uuid())
+    status: Mapped[str] = mapped_column(String(16))
+    canonical_versions_deleted: Mapped[int] = mapped_column(Integer(), server_default="0")
+    tokens_deleted: Mapped[int] = mapped_column(Integer(), server_default="0")
+    references_deleted: Mapped[int] = mapped_column(Integer(), server_default="0")
+    uploads_deleted: Mapped[int] = mapped_column(Integer(), server_default="0")
+    objects_deleted: Mapped[int] = mapped_column(Integer(), server_default="0")
+    objects_deferred: Mapped[int] = mapped_column(Integer(), server_default="0")
+    backups_pending: Mapped[bool] = mapped_column(Boolean(), server_default=text("true"))
+    last_error: Mapped[str | None] = mapped_column(String(500))
+    last_job_id: Mapped[uuid.UUID | None] = mapped_column(Uuid())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+def _to_domain_document_deletion(row: DocumentDeletionRow) -> DocumentDeletion:
+    report = (
+        DeletionReport(
+            canonical_versions_deleted=row.canonical_versions_deleted,
+            tokens_deleted=row.tokens_deleted,
+            references_deleted=row.references_deleted,
+            uploads_deleted=row.uploads_deleted,
+            objects_deleted=row.objects_deleted,
+            objects_deferred=row.objects_deferred,
+            backups_pending=row.backups_pending,
+        )
+        if row.status == DeletionStatus.COMPLETED.value
+        else None
+    )
+    return DocumentDeletion(
+        document_id=str(row.document_id),
+        tenant_id=str(row.tenant_id),
+        requested_by_user_id=str(row.requested_by_user_id),
+        status=DeletionStatus(row.status),
+        report=report,
+        last_error=row.last_error,
+        last_job_id=str(row.last_job_id) if row.last_job_id is not None else None,
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+    )
+
+
+class SqlAlchemyDocumentDeletionRepository:
+    """The document deletion tombstone in PostgreSQL, tenant-scoped on read."""
+
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    def add(self, deletion: DocumentDeletion) -> None:
+        with SqlSession(self._engine) as session:
+            session.add(
+                DocumentDeletionRow(
+                    document_id=_as_uuid(deletion.document_id),
+                    tenant_id=_as_uuid(deletion.tenant_id),
+                    requested_by_user_id=_as_uuid(deletion.requested_by_user_id),
+                    status=deletion.status.value,
+                    last_error=deletion.last_error,
+                    last_job_id=_as_uuid(deletion.last_job_id) if deletion.last_job_id is not None else None,
+                    created_at=deletion.created_at,
+                    updated_at=deletion.updated_at if deletion.updated_at is not None else deletion.created_at,
+                )
+            )
+            try:
+                session.commit()
+            except IntegrityError as error:
+                raise ValueError(f"document deletion row for {deletion.document_id} already exists") from error
+
+    def get(self, tenant_id: str, document_id: str) -> DocumentDeletion | None:
+        with SqlSession(self._engine) as session:
+            row = session.get(DocumentDeletionRow, _as_uuid(document_id))
+            if row is None or str(row.tenant_id) != tenant_id:
+                return None
+            return _to_domain_document_deletion(row)
+
+    def save(self, deletion: DocumentDeletion) -> None:
+        with SqlSession(self._engine) as session:
+            row = session.get(DocumentDeletionRow, _as_uuid(deletion.document_id))
+            if row is None or str(row.tenant_id) != deletion.tenant_id:
+                raise ValueError(f"document deletion row for {deletion.document_id} does not exist")
+            row.status = deletion.status.value
+            report = deletion.report or DeletionReport()
+            row.canonical_versions_deleted = report.canonical_versions_deleted
+            row.tokens_deleted = report.tokens_deleted
+            row.references_deleted = report.references_deleted
+            row.uploads_deleted = report.uploads_deleted
+            row.objects_deleted = report.objects_deleted
+            row.objects_deferred = report.objects_deferred
+            row.backups_pending = report.backups_pending
+            row.last_error = deletion.last_error
+            row.last_job_id = _as_uuid(deletion.last_job_id) if deletion.last_job_id is not None else None
+            row.updated_at = deletion.updated_at if deletion.updated_at is not None else datetime.now()
+            session.commit()
+
 
 # ------------------------------------------------------------------------------- jobs (F1-04)
 
@@ -751,7 +955,7 @@ class JobRow(Base):
 
     __tablename__ = "jobs"
     __table_args__ = (
-        CheckConstraint("job_type IN ('diagnostic', 'ingest_document')", name="ck_jobs_job_type"),
+        CheckConstraint("job_type IN ('diagnostic', 'ingest_document', 'delete_document')", name="ck_jobs_job_type"),
         CheckConstraint(
             "status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled', 'dead')",
             name="ck_jobs_status",

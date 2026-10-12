@@ -32,5 +32,5 @@ celery_app.conf.update(
     enable_utc=True,
     # Task modules register themselves on import; without this the worker consumes messages for
     # tasks it never registered. Per-type modules follow the app.workers.{job_type} convention.
-    imports=["app.workers.diagnostic", "app.workers.ingest"],
+    imports=["app.workers.diagnostic", "app.workers.ingest", "app.workers.deleter"],
 )

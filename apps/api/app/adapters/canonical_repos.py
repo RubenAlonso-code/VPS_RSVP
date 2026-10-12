@@ -24,6 +24,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
+import sqlalchemy as sa
 from pydantic import TypeAdapter
 from sqlalchemy import (
     BigInteger,
@@ -562,6 +563,37 @@ class SqlAlchemyCanonicalRepository:
 
             node_adapter: TypeAdapter[CanonicalNode] = TypeAdapter(CanonicalNode)
             return tuple(node_adapter.validate_python(build(row)) for row in page_rows)
+
+    def purge_document(self, document_id: str) -> tuple[int, int]:
+        """Delete every version, node, and token of a document; return (versions, tokens) removed.
+
+        Part of the deletion sweep (package F2-05). Idempotent: a document with no versions returns
+        (0, 0). Children are deleted before their version rows so the token-to-node and node-to-
+        version foreign keys never see a dangling parent.
+        """
+        with SqlSession(self._engine) as session:
+            version_rows = list(
+                session.scalars(
+                    select(DocumentVersionRow).where(DocumentVersionRow.document_id == _as_uuid(document_id))
+                ).all()
+            )
+            if not version_rows:
+                return (0, 0)
+            version_ids = [row.id for row in version_rows]
+            token_count = 0
+            for version_id in version_ids:
+                token_count += len(
+                    list(
+                        session.scalars(
+                            select(CanonicalTokenRow).where(CanonicalTokenRow.version_id == version_id)
+                        ).all()
+                    )
+                )
+            session.execute(sa.delete(CanonicalTokenRow).where(CanonicalTokenRow.version_id.in_(version_ids)))
+            session.execute(sa.delete(CanonicalNodeRow).where(CanonicalNodeRow.version_id.in_(version_ids)))
+            session.execute(sa.delete(DocumentVersionRow).where(DocumentVersionRow.id.in_(version_ids)))
+            session.commit()
+            return (len(version_rows), token_count)
 
     def _load_record(self, session: SqlSession, version_row: DocumentVersionRow) -> CanonicalVersionRecord:
         node_rows = list(

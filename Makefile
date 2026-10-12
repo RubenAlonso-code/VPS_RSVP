@@ -222,6 +222,10 @@ test-ingestion: ## Run the ingestion container tests against the compose Postgre
 	$(COMPOSE) build api
 	$(COMPOSE) run --rm --no-deps -T -v "$(PWD)/apps/api:/src:ro" api sh -c "cd /src && python tests/test_ingestion_container.py"
 
+test-deletion: ## Run the deletion/dedup container tests against the compose PostgreSQL (throwaway database)
+	$(COMPOSE) build api
+	$(COMPOSE) run --rm --no-deps -T -v "$(PWD)/apps/api:/src:ro" api sh -c "cd /src && python tests/test_deletion_container.py"
+
 # Targets whose dependencies arrive in a later package. They fail loudly instead of doing nothing,
 # so that a documented command never silently succeeds without effect.
 

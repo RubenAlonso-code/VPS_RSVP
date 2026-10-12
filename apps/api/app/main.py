@@ -20,6 +20,7 @@ from fastapi import FastAPI
 
 from app.adapters.runtime import (
     build_content_service,
+    build_deletion_service,
     build_identity_service,
     build_ingestion_service,
     build_job_service,
@@ -37,6 +38,7 @@ from app.api.progress import router as progress_router
 from app.api.schemas import ErrorEnvelope
 from app.api.uploads import router as uploads_router
 from app.application.content import ContentService
+from app.application.deletion import DeletionService
 from app.application.identity import IdentityService
 from app.application.ingestion import IngestionService
 from app.application.jobs import JobService
@@ -74,6 +76,7 @@ def create_app(
     progress_bus: JobProgressBus | None = None,
     ingestion_service: IngestionService | None = None,
     content_service: ContentService | None = None,
+    deletion_service: DeletionService | None = None,
 ) -> FastAPI:
     """Build the API application.
 
@@ -117,6 +120,7 @@ def create_app(
         storage_part_size_bytes=settings.object_storage_part_size_bytes,
         upload_ttl_seconds=settings.upload_ttl_seconds,
         max_upload_bytes=settings.upload_max_bytes,
+        dedup_enabled=settings.upload_dedup_enabled,
     )
     # The progress bus is composed once and shared: the job service publishes into it and the SSE
     # endpoint reads from it (package F1-05 scope decision 3), so one instance is installed on the
@@ -170,6 +174,12 @@ def create_app(
     # An injected service wins, exactly like the other injectable services.
     app.state.content_service = content_service or (
         build_content_service(database_url=settings.database_url) if settings.database_url else None
+    )
+
+    # The deletion service shares the durability switch and the job service. Like ingestion and
+    # content, an injected service wins and a composition without DATABASE_URL installs nothing.
+    app.state.deletion_service = deletion_service or (
+        build_deletion_service(database_url=settings.database_url, jobs=job_service) if settings.database_url else None
     )
 
     app.openapi = lambda: build_openapi_schema(app)  # type: ignore[method-assign]

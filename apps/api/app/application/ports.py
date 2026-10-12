@@ -21,6 +21,7 @@ from app.domain.canonical import (
     CanonicalVersionRecord,
     CanonicalVersionSummary,
 )
+from app.domain.deletion import DocumentDeletion
 from app.domain.identity import PasswordCredential, Session, Tenant, User
 from app.domain.ingestion import DocumentProcessing
 from app.domain.jobs import Job, JobType
@@ -216,6 +217,10 @@ class DocumentRepository(Protocol):
 
     def get(self, tenant_id: str, document_id: str) -> Document | None: ...
 
+    def delete(self, tenant_id: str, document_id: str) -> None:
+        """Remove the document row; an already-gone document is a no-op (F2-05 sweep idempotence)."""
+        ...
+
 
 class UploadRepository(Protocol):
     """Storage for uploads, tenant-scoped on read.
@@ -235,6 +240,10 @@ class UploadRepository(Protocol):
 
     def list_expired(self, *, before: datetime, limit: int) -> list[Upload]: ...
 
+    def delete_for_document(self, tenant_id: str, document_id: str) -> int:
+        """Delete every upload row of a document; return how many were removed (F2-05 sweep)."""
+        ...
+
 
 class ObjectReferenceRepository(Protocol):
     """Storage for object references."""
@@ -253,6 +262,26 @@ class ObjectReferenceRepository(Protocol):
         """
         ...
 
+    def find_by_hash(self, tenant_id: str, sha256_hex: str) -> ObjectReference | None:
+        """Return one existing reference with this exact digest in the tenant, oldest first.
+
+        The dedup lookup (package F2-05): tenant-scoped on purpose, so matching bytes in another
+        tenant are invisible and permissions never merge.
+        """
+        ...
+
+    def delete_for_document(self, tenant_id: str, document_id: str) -> list[ObjectReference]:
+        """Delete every reference of a document in the tenant and return what was removed.
+
+        The caller owns the refcount decision: each returned reference's (bucket, key) must be
+        checked for surviving references before the stored object is deleted.
+        """
+        ...
+
+    def exists_for_key(self, tenant_id: str, bucket: str, key: str) -> bool:
+        """Return whether any reference in the tenant still points at this stored object."""
+        ...
+
 
 class DocumentProcessingRepository(Protocol):
     """Storage for the per-document ingestion state machine (package F2-03).
@@ -267,6 +296,10 @@ class DocumentProcessingRepository(Protocol):
 
     def save(self, processing: DocumentProcessing) -> None:
         """Persist a guarded transition's new state, declared charset, error, or job link."""
+        ...
+
+    def delete(self, tenant_id: str, document_id: str) -> None:
+        """Remove the processing row; an already-gone row is a no-op (F2-05 sweep idempotence)."""
         ...
 
 
@@ -356,6 +389,14 @@ class CanonicalRepository(Protocol):
         """
         ...
 
+    def purge_document(self, document_id: str) -> tuple[int, int]:
+        """Delete every version, node, and token of a document; return (versions, tokens) removed.
+
+        Part of the deletion sweep (package F2-05). Idempotent: a document with no versions returns
+        (0, 0).
+        """
+        ...
+
     def version_summary(self, document_id: str, version: int) -> CanonicalVersionSummary | None:
         """Return a version's identity and counts without its content, or None when absent.
 
@@ -391,6 +432,23 @@ class CanonicalRepository(Protocol):
         version. `after_*` is the last delivered node's pair; the page is everything strictly
         following it. None when the version does not exist; an empty tuple ends the document.
         """
+        ...
+
+
+class DocumentDeletionRepository(Protocol):
+    """Storage for the per-document deletion tombstone (package F2-05).
+
+    One row per document deletion; the row outlives the document it names, so a client can poll the
+    deletion's state after the document itself is gone. Reads are tenant-scoped like every other
+    document-adjacent repository.
+    """
+
+    def add(self, deletion: DocumentDeletion) -> None: ...
+
+    def get(self, tenant_id: str, document_id: str) -> DocumentDeletion | None: ...
+
+    def save(self, deletion: DocumentDeletion) -> None:
+        """Persist a transition's new status, report counts, error, and job link."""
         ...
 
 

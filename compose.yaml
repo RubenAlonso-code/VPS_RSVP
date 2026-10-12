@@ -157,6 +157,7 @@ services:
       - -Q
       - jobs.diagnostic
       - jobs.ingest
+      - jobs.delete
     environment:
       APP_ENV: ${APP_ENV:-development}
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is missing — run make bootstrap}

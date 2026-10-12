@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     # Ingestion switches. No consumer exists yet; the first arrives with ingestion.
     ocr_enabled: bool = False
     upload_max_bytes: int = 52428800
+    # Exact-byte dedup at upload completion (package F2-05). Off by default until proven: when on,
+    # identical bytes in the same tenant share one stored object through reference counting.
+    upload_dedup_enabled: bool = False
     pdf_max_pages: int = 2000
 
     # Infrastructure endpoints. Not used for readiness in F0-02.

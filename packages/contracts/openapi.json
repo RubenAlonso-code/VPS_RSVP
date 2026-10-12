@@ -249,6 +249,178 @@
         "title": "CreateDocumentRequest",
         "type": "object"
       },
+      "DeletionReportResponse": {
+        "additionalProperties": false,
+        "description": "What the deletion sweep removed, and what it deliberately did not.",
+        "properties": {
+          "backups_pending": {
+            "description": "Always true while backup expiry is asynchronous: live removal is complete, but backups expire on their own schedule.",
+            "title": "Backups Pending",
+            "type": "boolean"
+          },
+          "canonical_versions_deleted": {
+            "description": "Canonical versions removed.",
+            "title": "Canonical Versions Deleted",
+            "type": "integer"
+          },
+          "objects_deferred": {
+            "description": "Stored objects kept because another reference still uses them.",
+            "title": "Objects Deferred",
+            "type": "integer"
+          },
+          "objects_deleted": {
+            "description": "Stored objects removed from storage.",
+            "title": "Objects Deleted",
+            "type": "integer"
+          },
+          "references_deleted": {
+            "description": "Object references removed.",
+            "title": "References Deleted",
+            "type": "integer"
+          },
+          "tokens_deleted": {
+            "description": "Canonical tokens removed.",
+            "title": "Tokens Deleted",
+            "type": "integer"
+          },
+          "uploads_deleted": {
+            "description": "Upload rows removed.",
+            "title": "Uploads Deleted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "canonical_versions_deleted",
+          "tokens_deleted",
+          "references_deleted",
+          "uploads_deleted",
+          "objects_deleted",
+          "objects_deferred",
+          "backups_pending"
+        ],
+        "title": "DeletionReportResponse",
+        "type": "object"
+      },
+      "DeletionRequestedResponse": {
+        "additionalProperties": false,
+        "description": "Result of a deletion request: the tombstone the client polls.",
+        "properties": {
+          "document_id": {
+            "description": "Opaque identifier of the document being deleted.",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Opaque identifier of the delete_document job, or null when the request was a no-op.",
+            "title": "Job Id"
+          },
+          "status": {
+            "description": "Deletion status after the request: pending, running, completed, or failed.",
+            "examples": [
+              "pending"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "status",
+          "job_id"
+        ],
+        "title": "DeletionRequestedResponse",
+        "type": "object"
+      },
+      "DeletionStatusResponse": {
+        "additionalProperties": false,
+        "description": "The authoritative deletion state of one document, read from PostgreSQL.",
+        "properties": {
+          "document_id": {
+            "description": "Opaque identifier of the deleted document.",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bounded, actionable message from the last failed sweep, or null.",
+            "title": "Last Error"
+          },
+          "last_job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Opaque identifier of the job that last touched this state, or null.",
+            "title": "Last Job Id"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeletionReportResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the sweep removed, present once the deletion completed."
+          },
+          "requested_at": {
+            "description": "When the deletion was requested, as an RFC 3339 UTC timestamp.",
+            "title": "Requested At",
+            "type": "string"
+          },
+          "status": {
+            "description": "One of pending, running, completed, failed.",
+            "examples": [
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the state last moved, as an RFC 3339 UTC timestamp, or null.",
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "document_id",
+          "status",
+          "report",
+          "last_error",
+          "last_job_id",
+          "requested_at",
+          "updated_at"
+        ],
+        "title": "DeletionStatusResponse",
+        "type": "object"
+      },
       "DocumentCreated": {
         "additionalProperties": false,
         "description": "Result of a successful document creation.",
@@ -1389,6 +1561,49 @@
         ]
       }
     },
+    "/api/v1/documents/{document_id}": {
+      "delete": {
+        "description": "Record the deletion tombstone and enqueue the asynchronous sweep.\n\nIdempotent: deleting an already-deleted document is a no-op that reports `completed`; a\ndeletion already in flight reports its current status without duplicating work.",
+        "operationId": "request_deletion_api_v1_documents__document_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletionRequestedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Request deletion of a document",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
     "/api/v1/documents/{document_id}/content": {
       "get": {
         "description": "Return a page of top-level nodes in document order, subtrees embedded.\n\nOmit `cursor` for the first page; follow `next_cursor` until `has_more` is false. `version`\npins an explicit version; without it the page reads the latest version at traversal start, and\nthe cursor keeps the traversal pinned to that version even if a new one lands mid-read.",
@@ -1545,6 +1760,49 @@
         "summary": "Read a node's tokens in an ordinal range",
         "tags": [
           "content"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/deletion": {
+      "get": {
+        "description": "Return the authoritative deletion state; works after the document itself is gone.",
+        "operationId": "get_deletion_api_v1_documents__document_id__deletion_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletionStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Read a document's deletion state",
+        "tags": [
+          "documents"
         ]
       }
     },

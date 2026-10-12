@@ -102,6 +102,7 @@ class UploadService:
         presign_ttl: timedelta = DEFAULT_PRESIGN_TTL,
         part_size: int = 8 * 1024 * 1024,
         stream_chunk_size: int = DEFAULT_STREAM_CHUNK_SIZE,
+        dedup_enabled: bool = False,
     ) -> None:
         if max_upload_bytes <= 0:
             raise InvalidValue("max_upload_bytes must be positive")
@@ -120,6 +121,10 @@ class UploadService:
         self._presign_ttl = presign_ttl
         self._part_size = part_size
         self._stream_chunk_size = stream_chunk_size
+        # Exact-byte dedup (package F2-05): when enabled, a completed upload whose digest matches an
+        # existing reference in the same tenant reuses the stored object instead of keeping its own
+        # assembled bytes. Tenant-scoped by construction: permissions never merge, only bytes.
+        self._dedup_enabled = dedup_enabled
 
     # ------------------------------------------------------------------ documents
 
@@ -278,6 +283,15 @@ class UploadService:
             raise SizeQuotaExceeded("assembled upload is over the size quota")
 
         sha256_hex = self._streamed_sha256(key)
+
+        # Exact-byte dedup (package F2-05, scope decision 1): a tenant-scoped hash lookup finds an
+        # earlier upload of the same bytes. The new reference points at the existing stored object
+        # and the just-assembled bytes are discarded — storage is shared, ownership is not: the
+        # reference keeps its own content type, upload id, and document id.
+        shared = self._object_references.find_by_hash(upload.tenant_id, sha256_hex) if self._dedup_enabled else None
+        if shared is not None and shared.key != key:
+            self._storage.delete_object(bucket=self._bucket, key=key)
+            key = shared.key
 
         now = self._clock.now()
         reference = ObjectReference(

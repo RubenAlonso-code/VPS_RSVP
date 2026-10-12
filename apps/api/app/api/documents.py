@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -129,4 +129,139 @@ def get_processing(
         last_error=processing.last_error,
         last_job_id=processing.last_job_id,
         updated_at=processing.updated_at.isoformat() if processing.updated_at is not None else None,
+    )
+
+
+# ------------------------------------------------------------------ deletion (F2-05)
+
+
+class DeletionRequestedResponse(BaseModel):
+    """Result of a deletion request: the tombstone the client polls."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    document_id: str = Field(description="Opaque identifier of the document being deleted.")
+    status: str = Field(
+        description="Deletion status after the request: pending, running, completed, or failed.",
+        examples=["pending"],
+    )
+    job_id: str | None = Field(
+        description="Opaque identifier of the delete_document job, or null when the request was a no-op.",
+    )
+
+
+class DeletionReportResponse(BaseModel):
+    """What the deletion sweep removed, and what it deliberately did not."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    canonical_versions_deleted: int = Field(description="Canonical versions removed.")
+    tokens_deleted: int = Field(description="Canonical tokens removed.")
+    references_deleted: int = Field(description="Object references removed.")
+    uploads_deleted: int = Field(description="Upload rows removed.")
+    objects_deleted: int = Field(description="Stored objects removed from storage.")
+    objects_deferred: int = Field(description="Stored objects kept because another reference still uses them.")
+    backups_pending: bool = Field(
+        description=(
+            "Always true while backup expiry is asynchronous: live removal is complete, but backups "
+            "expire on their own schedule."
+        ),
+    )
+
+
+class DeletionStatusResponse(BaseModel):
+    """The authoritative deletion state of one document, read from PostgreSQL."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    document_id: str = Field(description="Opaque identifier of the deleted document.")
+    status: str = Field(description="One of pending, running, completed, failed.", examples=["completed"])
+    report: DeletionReportResponse | None = Field(
+        description="What the sweep removed, present once the deletion completed.",
+    )
+    last_error: str | None = Field(description="Bounded, actionable message from the last failed sweep, or null.")
+    last_job_id: str | None = Field(description="Opaque identifier of the job that last touched this state, or null.")
+    requested_at: str = Field(description="When the deletion was requested, as an RFC 3339 UTC timestamp.")
+    updated_at: str | None = Field(description="When the state last moved, as an RFC 3339 UTC timestamp, or null.")
+
+
+def get_deletion_service(request: Request) -> Any:
+    """Return the process-wide deletion service installed on the application state."""
+    service = getattr(request.app.state, "deletion_service", None)
+    if service is None:
+        # A missing service is a wiring mistake, not a client error, and stays out of every envelope.
+        raise RuntimeError("no deletion service was installed on the application state")
+    return service
+
+
+DeletionServiceDep = Annotated[Any, Depends(get_deletion_service)]
+
+
+@router.delete(
+    "/api/v1/documents/{document_id}",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=DeletionRequestedResponse,
+    summary="Request deletion of a document",
+)
+def request_deletion(
+    document_id: str,
+    request: Request,
+    context: WriterDep,
+    deletion: DeletionServiceDep,
+) -> DeletionRequestedResponse:
+    """Record the deletion tombstone and enqueue the asynchronous sweep.
+
+    Idempotent: deleting an already-deleted document is a no-op that reports `completed`; a
+    deletion already in flight reports its current status without duplicating work.
+    """
+    with _domain_errors():
+        requested = deletion.request_deletion(
+            actor=context.actor,
+            document_id=document_id,
+            request_id=request_id_of(request),
+        )
+    return DeletionRequestedResponse(
+        document_id=requested.document_id,
+        status=requested.status.value,
+        job_id=requested.job_id,
+    )
+
+
+@router.get(
+    "/api/v1/documents/{document_id}/deletion",
+    response_model=DeletionStatusResponse,
+    summary="Read a document's deletion state",
+)
+def get_deletion(
+    document_id: str,
+    request: Request,
+    context: ActorDep,
+    deletion: DeletionServiceDep,
+) -> DeletionStatusResponse:
+    """Return the authoritative deletion state; works after the document itself is gone."""
+    with _domain_errors():
+        tombstone = deletion.describe_deletion(
+            actor=context.actor,
+            document_id=document_id,
+            request_id=request_id_of(request),
+        )
+    report = None
+    if tombstone.report is not None:
+        report = DeletionReportResponse(
+            canonical_versions_deleted=tombstone.report.canonical_versions_deleted,
+            tokens_deleted=tombstone.report.tokens_deleted,
+            references_deleted=tombstone.report.references_deleted,
+            uploads_deleted=tombstone.report.uploads_deleted,
+            objects_deleted=tombstone.report.objects_deleted,
+            objects_deferred=tombstone.report.objects_deferred,
+            backups_pending=tombstone.report.backups_pending,
+        )
+    return DeletionStatusResponse(
+        document_id=tombstone.document_id,
+        status=tombstone.status.value,
+        report=report,
+        last_error=tombstone.last_error,
+        last_job_id=tombstone.last_job_id,
+        requested_at=tombstone.created_at.isoformat(),
+        updated_at=tombstone.updated_at.isoformat() if tombstone.updated_at is not None else None,
     )
