@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -264,4 +265,70 @@ def get_deletion(
         last_job_id=tombstone.last_job_id,
         requested_at=tombstone.created_at.isoformat(),
         updated_at=tombstone.updated_at.isoformat() if tombstone.updated_at is not None else None,
+    )
+
+
+# ------------------------------------------------------------------ library (F3-01)
+
+
+class DocumentSummaryModel(BaseModel):
+    """One library row."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    document_id: str = Field(description="Opaque identifier of the document.")
+    title: str = Field(description="The document's title as the user wrote it.")
+    created_at: datetime = Field(description="RFC 3339 UTC timestamp of creation.")
+    processing_status: str | None = Field(
+        description="Ingestion state: pending, processing, ready, or failed; null when never requested.",
+        examples=["ready"],
+    )
+
+
+class DocumentListModel(BaseModel):
+    """The signed-in user's library, newest first."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    documents: list[DocumentSummaryModel] = Field(description="The user's documents, newest first.")
+
+
+def get_document_service(request: Request) -> Any:
+    """Return the process-wide document service installed on the application state."""
+    service = getattr(request.app.state, "document_service", None)
+    if service is None:
+        # A missing service is a wiring mistake, not a client error, and stays out of every envelope.
+        raise RuntimeError("no document service was installed on the application state")
+    return service
+
+
+DocumentServiceDep = Annotated[Any, Depends(get_document_service)]
+
+
+@router.get(
+    "/api/v1/documents",
+    response_model=DocumentListModel,
+    summary="List the signed-in user's documents",
+)
+def list_documents(
+    request: Request,
+    context: ActorDep,
+    documents: DocumentServiceDep,
+) -> DocumentListModel:
+    """The library: every document the actor owns in the tenant, newest first.
+
+    Another user's documents in the same tenant are invisible, indistinguishably from an empty
+    library — the fixed-denial rule applied to a list.
+    """
+    summaries = documents.list_documents(actor=context.actor, request_id=request_id_of(request))
+    return DocumentListModel(
+        documents=[
+            DocumentSummaryModel(
+                document_id=summary.document_id,
+                title=summary.title,
+                created_at=summary.created_at,
+                processing_status=summary.processing_status.value if summary.processing_status else None,
+            )
+            for summary in summaries
+        ]
     )

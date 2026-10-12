@@ -111,13 +111,174 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List the signed-in user's documents
+         * @description The library: every document the actor owns in the tenant, newest first.
+         *
+         *     Another user's documents in the same tenant are invisible, indistinguishably from an empty
+         *     library — the fixed-denial rule applied to a list.
+         */
+        get: operations["list_documents_api_v1_documents_get"];
         put?: never;
         /**
          * Create a document
          * @description Creates a document owned by the calling user, in their tenant. The document is metadata only; its original bytes arrive by the upload endpoints. Requires an authenticated actor.
          */
         post: operations["create_document_api_v1_documents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Request deletion of a document
+         * @description Record the deletion tombstone and enqueue the asynchronous sweep.
+         *
+         *     Idempotent: deleting an already-deleted document is a no-op that reports `completed`; a
+         *     deletion already in flight reports its current status without duplicating work.
+         */
+        delete: operations["request_deletion_api_v1_documents__document_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one page of a document's canonical content
+         * @description Return a page of top-level nodes in document order, subtrees embedded.
+         *
+         *     Omit `cursor` for the first page; follow `next_cursor` until `has_more` is false. `version`
+         *     pins an explicit version; without it the page reads the latest version at traversal start, and
+         *     the cursor keeps the traversal pinned to that version even if a new one lands mid-read.
+         */
+        get: operations["read_content_page_api_v1_documents__document_id__content_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/content/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a node's tokens in an ordinal range
+         * @description Return one node's tokens with `first_ordinal <= ordinal <= last_ordinal`, in ordinal order.
+         */
+        get: operations["read_token_range_api_v1_documents__document_id__content_tokens_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a document's deletion state
+         * @description Return the authoritative deletion state; works after the document itself is gone.
+         */
+        get: operations["get_deletion_api_v1_documents__document_id__deletion_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export a document version as Markdown
+         * @description Return the enriched Markdown rendering of one version as a safe attachment.
+         *
+         *     The filename derives from the document title with control characters, quotes, and path
+         *     separators removed; non-ASCII titles ride in `filename*` (RFC 5987). The rendering contains no
+         *     active content by construction — treat it as untrusted at render time anyway.
+         */
+        get: operations["export_document_api_v1_documents__document_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/ingestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request ingestion of a document's completed upload
+         * @description Queue the `ingest_document` job for the document's latest completed upload.
+         *
+         *     Idempotent for the same bytes: a repeat request collapses onto the queued or existing job rather
+         *     than duplicating work. Different bytes (a new upload) start the next canonical version.
+         */
+        post: operations["request_ingestion_api_v1_documents__document_id__ingestion_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/processing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a document's ingestion state
+         * @description Return the authoritative processing state; 422 when ingestion has never been requested.
+         */
+        get: operations["get_processing_api_v1_documents__document_id__processing_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -320,6 +481,62 @@ export interface components {
             user_id: string;
         };
         /**
+         * CanonicalNodePayload
+         * @description One canonical node as stored, in the content API's payloads (package F2-04).
+         *
+         *     The model's own JSON shape — type, stable id, span, texts, and the type-specific variant fields
+         *     the node carries — passed through validated, so the client sees exactly what the domain sees.
+         */
+        CanonicalNodePayload: {
+            /**
+             * Children
+             * @description Nested nodes, when the type allows them.
+             */
+            children?: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Language
+             * @description The node's BCP-47 language override, when set.
+             */
+            language?: string | null;
+            /**
+             * Normalized Text
+             * @description The node's normalized text.
+             */
+            normalized_text: string;
+            /**
+             * Ordinal
+             * @description The node's ordinal among its siblings.
+             */
+            ordinal: number;
+            /**
+             * Original Text
+             * @description The node's exact original text.
+             */
+            original_text: string;
+            /**
+             * Span
+             * @description Original UTF-8 byte span `{start, end}`.
+             */
+            span: {
+                [key: string]: number;
+            };
+            /**
+             * Stable Id
+             * @description The content-derived stable id (F2-01).
+             */
+            stable_id: string;
+            /**
+             * Type
+             * @description The node type, from the canonical vocabulary.
+             * @example paragraph
+             */
+            type: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
          * CommittedPartBody
          * @description One part the client reports as uploaded, with the ETag storage returned for it.
          */
@@ -348,6 +565,35 @@ export interface components {
             parts: components["schemas"]["CommittedPartBody"][];
         };
         /**
+         * ContentPageResponse
+         * @description One page of top-level nodes plus its traversal cursor.
+         */
+        ContentPageResponse: {
+            /** Document Id */
+            document_id: string;
+            /** Has More */
+            has_more: boolean;
+            /** Language */
+            language: string;
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Node Count */
+            node_count: number;
+            /** Nodes */
+            nodes: components["schemas"]["CanonicalNodePayload"][];
+            /** Schema Version */
+            schema_version: number;
+            /** Token Count */
+            token_count: number;
+            /** Version */
+            version: number;
+            /**
+             * Version Id
+             * @description The immutable version identity; use it as the ETag.
+             */
+            version_id: string;
+        };
+        /**
          * CreateDocumentRequest
          * @description Creation of a document: metadata only, its original bytes arrive by upload.
          */
@@ -358,6 +604,108 @@ export interface components {
              * @example Chapter 1
              */
             title: string;
+        };
+        /**
+         * DeletionReportResponse
+         * @description What the deletion sweep removed, and what it deliberately did not.
+         */
+        DeletionReportResponse: {
+            /**
+             * Backups Pending
+             * @description Always true while backup expiry is asynchronous: live removal is complete, but backups expire on their own schedule.
+             */
+            backups_pending: boolean;
+            /**
+             * Canonical Versions Deleted
+             * @description Canonical versions removed.
+             */
+            canonical_versions_deleted: number;
+            /**
+             * Objects Deferred
+             * @description Stored objects kept because another reference still uses them.
+             */
+            objects_deferred: number;
+            /**
+             * Objects Deleted
+             * @description Stored objects removed from storage.
+             */
+            objects_deleted: number;
+            /**
+             * References Deleted
+             * @description Object references removed.
+             */
+            references_deleted: number;
+            /**
+             * Tokens Deleted
+             * @description Canonical tokens removed.
+             */
+            tokens_deleted: number;
+            /**
+             * Uploads Deleted
+             * @description Upload rows removed.
+             */
+            uploads_deleted: number;
+        };
+        /**
+         * DeletionRequestedResponse
+         * @description Result of a deletion request: the tombstone the client polls.
+         */
+        DeletionRequestedResponse: {
+            /**
+             * Document Id
+             * @description Opaque identifier of the document being deleted.
+             */
+            document_id: string;
+            /**
+             * Job Id
+             * @description Opaque identifier of the delete_document job, or null when no job exists.
+             */
+            job_id: string | null;
+            /**
+             * Status
+             * @description Deletion status after the request: pending, running, completed, or failed.
+             * @example pending
+             */
+            status: string;
+        };
+        /**
+         * DeletionStatusResponse
+         * @description The authoritative deletion state of one document, read from PostgreSQL.
+         */
+        DeletionStatusResponse: {
+            /**
+             * Document Id
+             * @description Opaque identifier of the deleted document.
+             */
+            document_id: string;
+            /**
+             * Last Error
+             * @description Bounded, actionable message from the last failed sweep, or null.
+             */
+            last_error: string | null;
+            /**
+             * Last Job Id
+             * @description Opaque identifier of the job that last touched this state, or null.
+             */
+            last_job_id: string | null;
+            /** @description What the sweep removed, present once the deletion completed. */
+            report: components["schemas"]["DeletionReportResponse"] | null;
+            /**
+             * Requested At
+             * @description When the deletion was requested, as an RFC 3339 UTC timestamp.
+             */
+            requested_at: string;
+            /**
+             * Status
+             * @description One of pending, running, completed, failed.
+             * @example completed
+             */
+            status: string;
+            /**
+             * Updated At
+             * @description When the state last moved, as an RFC 3339 UTC timestamp, or null.
+             */
+            updated_at: string | null;
         };
         /**
          * DocumentCreated
@@ -382,6 +730,82 @@ export interface components {
             /**
              * Title
              * @description Normalised document title.
+             */
+            title: string;
+        };
+        /**
+         * DocumentListModel
+         * @description The signed-in user's library, newest first.
+         */
+        DocumentListModel: {
+            /**
+             * Documents
+             * @description The user's documents, newest first.
+             */
+            documents: components["schemas"]["DocumentSummaryModel"][];
+        };
+        /**
+         * DocumentProcessingResponse
+         * @description The authoritative ingestion state of one document, read from PostgreSQL.
+         */
+        DocumentProcessingResponse: {
+            /**
+             * Declared Charset
+             * @description The user-declared charset for the decode ladder, when one was requested, or null.
+             */
+            declared_charset: string | null;
+            /**
+             * Document Id
+             * @description Opaque identifier of the document.
+             */
+            document_id: string;
+            /**
+             * Last Error
+             * @description Bounded, actionable message from the last failed attempt, or null.
+             */
+            last_error: string | null;
+            /**
+             * Last Job Id
+             * @description Opaque identifier of the job that last touched this state, or null.
+             */
+            last_job_id: string | null;
+            /**
+             * Status
+             * @description One of pending, processing, ready, failed.
+             * @example ready
+             */
+            status: string;
+            /**
+             * Updated At
+             * @description When the state last moved, as an RFC 3339 UTC timestamp, or null before the first save.
+             */
+            updated_at: string | null;
+        };
+        /**
+         * DocumentSummaryModel
+         * @description One library row.
+         */
+        DocumentSummaryModel: {
+            /**
+             * Created At
+             * Format: date-time
+             * @description RFC 3339 UTC timestamp of creation.
+             */
+            created_at: string;
+            /**
+             * Document Id
+             * @description Opaque identifier of the document.
+             */
+            document_id: string;
+            /**
+             * Processing Status
+             * @description Ingestion state: pending, processing, ready, or failed; null when never requested.
+             * @example ready
+             */
+            processing_status: string | null;
+            /**
+             * Title
+             * @description The document's title as the user wrote it.
              */
             title: string;
         };
@@ -490,6 +914,39 @@ export interface components {
              * @description API contract version (info.version of the OpenAPI document).
              */
             version: string;
+        };
+        /**
+         * IngestionRequest
+         * @description Optional body for an ingestion request; an empty body requests ingestion with defaults.
+         */
+        IngestionRequest: {
+            /**
+             * Charset Override
+             * @description Declare the original's charset for the decode ladder (utf-8, utf-16, latin-1, cp1252). Use it to correct a failed or fallback decode; omit it to use the ladder's defaults.
+             */
+            charset_override?: string | null;
+        };
+        /**
+         * IngestionRequested
+         * @description Result of requesting ingestion: the queued job and the document state it is bound to.
+         */
+        IngestionRequested: {
+            /**
+             * Document Id
+             * @description Opaque identifier of the document being ingested.
+             */
+            document_id: string;
+            /**
+             * Job Id
+             * @description Opaque identifier of the ingest_document job. Use it to read its status.
+             */
+            job_id: string;
+            /**
+             * Status
+             * @description Document processing status after the request.
+             * @example pending
+             */
+            status: string;
         };
         /**
          * JobEnqueued
@@ -733,6 +1190,28 @@ export interface components {
              * @description Declared size of the original, in bytes. Over-quota declarations are refused.
              */
             expected_size_bytes: number;
+        };
+        /**
+         * TokenRangeResponse
+         * @description One node's tokens in the requested ordinal range.
+         */
+        TokenRangeResponse: {
+            /** Document Id */
+            document_id: string;
+            /** First Ordinal */
+            first_ordinal: number;
+            /** Last Ordinal */
+            last_ordinal: number;
+            /** Node Stable Id */
+            node_stable_id: string;
+            /** Tokens */
+            tokens: {
+                [key: string]: unknown;
+            }[];
+            /** Version */
+            version: number;
+            /** Version Id */
+            version_id: string;
         };
         /**
          * UploadCompleted
@@ -1022,6 +1501,35 @@ export interface operations {
             };
         };
     };
+    list_documents_api_v1_documents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentListModel"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     create_document_api_v1_documents_post: {
         parameters: {
             query?: never;
@@ -1042,6 +1550,237 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentCreated"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    request_deletion_api_v1_documents__document_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionRequestedResponse"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_content_page_api_v1_documents__document_id__content_get: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from the previous page. */
+                cursor?: string | null;
+                /** @description Top-level nodes per page (default 20). */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentPageResponse"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_token_range_api_v1_documents__document_id__content_tokens_get: {
+        parameters: {
+            query: {
+                /** @description First token ordinal (inclusive). */
+                first_ordinal: number;
+                /** @description Last token ordinal (inclusive). */
+                last_ordinal: number;
+                /** @description The node whose tokens to read. */
+                node_stable_id: string;
+            };
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenRangeResponse"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_deletion_api_v1_documents__document_id__deletion_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionStatusResponse"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    export_document_api_v1_documents__document_id__export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    request_ingestion_api_v1_documents__document_id__ingestion_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["IngestionRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngestionRequested"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_processing_api_v1_documents__document_id__processing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentProcessingResponse"];
                 };
             };
             /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */

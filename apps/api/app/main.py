@@ -21,6 +21,7 @@ from fastapi import FastAPI
 from app.adapters.runtime import (
     build_content_service,
     build_deletion_service,
+    build_document_service,
     build_identity_service,
     build_ingestion_service,
     build_job_service,
@@ -39,6 +40,7 @@ from app.api.schemas import ErrorEnvelope
 from app.api.uploads import router as uploads_router
 from app.application.content import ContentService
 from app.application.deletion import DeletionService
+from app.application.documents import DocumentService
 from app.application.identity import IdentityService
 from app.application.ingestion import IngestionService
 from app.application.jobs import JobService
@@ -76,6 +78,7 @@ def create_app(
     progress_bus: JobProgressBus | None = None,
     ingestion_service: IngestionService | None = None,
     content_service: ContentService | None = None,
+    document_service: DocumentService | None = None,
     deletion_service: DeletionService | None = None,
 ) -> FastAPI:
     """Build the API application.
@@ -174,6 +177,12 @@ def create_app(
     # An injected service wins, exactly like the other injectable services.
     app.state.content_service = content_service or (
         build_content_service(database_url=settings.database_url) if settings.database_url else None
+    )
+
+    # The document library service is read-only and shares the durability switch (F3-01); an injected
+    # service wins, exactly like the other injectable services.
+    app.state.document_service = document_service or (
+        build_document_service(database_url=settings.database_url) if settings.database_url else None
     )
 
     # The deletion service shares the durability switch and the job service. Like ingestion and

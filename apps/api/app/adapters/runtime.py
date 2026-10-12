@@ -49,6 +49,7 @@ from app.adapters.sqlalchemy_repos import (
 from app.adapters.txt_extractor import TxtExtractor
 from app.application.content import ContentService
 from app.application.deletion import DeletionService
+from app.application.documents import DocumentService
 from app.application.identity import IdentityService
 from app.application.ingestion import IngestionService
 from app.application.jobs import DEFAULT_MAX_ATTEMPTS, JobService
@@ -294,6 +295,28 @@ def build_content_service(
     return ContentService(
         documents=SqlAlchemyDocumentRepository(engine) if engine else InMemoryDocumentRepository(),
         canonical=canonical_repo,
+        audit=(
+            audit
+            if audit is not None
+            else (DatabaseAuditLog(engine, Uuid4IdGenerator(), SystemClock()) if engine else LoggingAuditLog())
+        ),
+    )
+
+
+def build_document_service(
+    *,
+    database_url: str = "",
+    audit: LoggingAuditLog | DatabaseAuditLog | RecordingAuditLog | None = None,
+) -> DocumentService:
+    """Compose the document library service: durable when `database_url` is set.
+
+    The library is read-only: documents (ownership scope) plus processing rows (the state the UI
+    shows). No storage, no canonical dependency, no broker.
+    """
+    engine = create_engine(database_url) if database_url else None
+    return DocumentService(
+        documents=SqlAlchemyDocumentRepository(engine) if engine else InMemoryDocumentRepository(),
+        processing=SqlAlchemyDocumentProcessingRepository(engine) if engine else InMemoryDocumentProcessingRepository(),
         audit=(
             audit
             if audit is not None

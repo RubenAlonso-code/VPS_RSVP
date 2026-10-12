@@ -541,6 +541,29 @@ class SqlAlchemyDocumentRepository:
             session.delete(row)
             session.commit()
 
+    def list_for_owner(self, tenant_id: str, owner_user_id: str) -> list[Document]:
+        """Every document the owner has in the tenant, newest first (F3-01 library)."""
+        with SqlSession(self._engine) as session:
+            rows = (
+                session.query(DocumentRow)
+                .filter(
+                    DocumentRow.tenant_id == _as_uuid(tenant_id),
+                    DocumentRow.owner_user_id == _as_uuid(owner_user_id),
+                )
+                .order_by(DocumentRow.created_at.desc(), DocumentRow.id.desc())
+                .all()
+            )
+            return [
+                Document(
+                    id=str(row.id),
+                    tenant_id=str(row.tenant_id),
+                    owner_user_id=str(row.owner_user_id),
+                    title=row.title,
+                    created_at=row.created_at,
+                )
+                for row in rows
+            ]
+
 
 class SqlAlchemyUploadRepository:
     """Uploads in PostgreSQL, including the expiry scan the cleanup job uses."""

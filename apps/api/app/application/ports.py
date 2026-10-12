@@ -221,6 +221,10 @@ class DocumentRepository(Protocol):
         """Remove the document row; an already-gone document is a no-op (F2-05 sweep idempotence)."""
         ...
 
+    def list_for_owner(self, tenant_id: str, owner_user_id: str) -> list[Document]:
+        """Every document the owner has in the tenant, newest first (F3-01 library)."""
+        ...
+
 
 class UploadRepository(Protocol):
     """Storage for uploads, tenant-scoped on read.

@@ -1,0 +1,147 @@
+/**
+ * The traditional reader's interaction contracts (package F3-01).
+ *
+ * jsdom has no layout engine, so IntersectionObserver-driven behaviors are tested through the
+ * contracts that do not need geometry: ordered page appending with one in-flight page, the manual
+ * fallback button, keyboard focus movement, anchor restoration from `?at=`, and the partial-error
+ * state. The observer wiring itself is E2E territory (F3-06).
+ */
+
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { ContentPageResponse } from "@/lib/api";
+import { TraditionalReader } from "@/features/reader/TraditionalReader";
+
+const BASE = "http://api.test";
+
+function page(overrides: Partial<ContentPageResponse>, ids: string[]): ContentPageResponse {
+  return {
+    document_id: "doc-1",
+    version_id: "version-1",
+    version: 1,
+    schema_version: 1,
+    language: "es",
+    node_count: ids.length,
+    token_count: ids.length,
+    nodes: ids.map((stable_id, ordinal) => ({
+      type: "paragraph",
+      stable_id,
+      ordinal,
+      span: { start: 0, end: 5 },
+      original_text: `original ${ordinal}`,
+      normalized_text: `párrafo ${stable_id}`,
+      language: null,
+    })),
+    next_cursor: null,
+    has_more: false,
+    ...overrides,
+  };
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("TraditionalReader", () => {
+  it("loads the first page and renders blocks in document order", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(page({}, ["a", "b"])), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<TraditionalReader baseUrl={BASE} documentId="doc-1" />);
+    expect(await screen.findByText("párrafo a")).toBeInTheDocument();
+    expect(screen.getByText("párrafo b")).toBeInTheDocument();
+    expect(screen.getByTestId("reader-end")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("appends the next page through the cursor and stops at the end", async () => {
+    const first = page({ next_cursor: "cur2", has_more: true }, ["a"]);
+    const second = page({}, ["b", "c"]);
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(first), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(second), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    render(<TraditionalReader baseUrl={BASE} documentId="doc-1" />);
+
+    const button = await screen.findByRole("button", { name: "Cargar más" });
+    await user.click(button);
+
+    expect(await screen.findByText("párrafo c")).toBeInTheDocument();
+    expect(screen.getByText("párrafo a")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      `${BASE}/api/v1/documents/doc-1/content?cursor=cur2`,
+      expect.anything(),
+    );
+    expect(screen.getByTestId("reader-end")).toBeInTheDocument();
+  });
+
+  it("shows a partial error without losing loaded content", async () => {
+    const first = page({ next_cursor: "cur2", has_more: true }, ["a"]);
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(first), { status: 200 }))
+      .mockRejectedValueOnce(new Error("red caída"));
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    render(<TraditionalReader baseUrl={BASE} documentId="doc-1" />);
+
+    await user.click(await screen.findByRole("button", { name: "Cargar más" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("red caída");
+    expect(screen.getByText("párrafo a")).toBeInTheDocument(); // content survives a failed page
+  });
+
+  it("moves focus block by block with j/k and never past the ends", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(page({}, ["a", "b", "c"])), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    render(<TraditionalReader baseUrl={BASE} documentId="doc-1" />);
+    await screen.findByText("párrafo a");
+    // Keyboard navigation lives inside the reader: focus a block first, as a reader would.
+    (document.querySelector('[data-stable-id="a"]') as HTMLElement).focus();
+
+    await user.keyboard("j"); // from the focused block, j moves to the NEXT one
+    expect(document.activeElement).toHaveAttribute("data-stable-id", "b");
+    await user.keyboard("j");
+    expect(document.activeElement).toHaveAttribute("data-stable-id", "c");
+    await user.keyboard("j"); // clamps at the last block
+    expect(document.activeElement).toHaveAttribute("data-stable-id", "c");
+    expect(document.activeElement).toHaveAttribute("data-stable-id", "c");
+    await user.keyboard("k");
+    expect(document.activeElement).toHaveAttribute("data-stable-id", "b");
+  });
+
+  it("restores the reading position from the initial anchor", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(page({}, ["a", "b", "c"])), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<TraditionalReader baseUrl={BASE} documentId="doc-1" initialAnchor="b" />);
+    await screen.findByText("párrafo b");
+    // jsdom cannot compute geometry, but the restore must have queried the anchor and focused it.
+    expect(document.activeElement).toHaveAttribute("data-stable-id", "b");
+  });
+
+  it("reports a version-pin escape as an error, not silent content swap", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(page({ next_cursor: "cur2", has_more: true }, ["a"])), { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(page({ version_id: "version-2" }, ["b"])), { status: 200 }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    render(<TraditionalReader baseUrl={BASE} documentId="doc-1" />);
+    await user.click(await screen.findByRole("button", { name: "Cargar más" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("versión del documento cambió");
+    expect(screen.queryByText("párrafo b")).not.toBeInTheDocument();
+  });
+});

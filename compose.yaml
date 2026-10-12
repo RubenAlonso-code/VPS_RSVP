@@ -99,6 +99,7 @@ services:
       APP_ENV: ${APP_ENV:-development}
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8080}
       API_BASE_URL: ${API_BASE_URL:-http://localhost:8080/api}
+      API_UPSTREAM: ${API_UPSTREAM:-http://api:8000}
       API_CONTRACT_VERSION: ${API_CONTRACT_VERSION:-0.0.0}
       APP_SECRET: ${APP_SECRET:?APP_SECRET is missing — run make bootstrap}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?ENCRYPTION_KEY is missing — run make bootstrap}
@@ -198,6 +199,7 @@ services:
       APP_ENV: ${APP_ENV:-development}
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8080}
       API_BASE_URL: ${API_BASE_URL:-http://localhost:8080/api}
+      API_UPSTREAM: ${API_UPSTREAM:-http://api:8000}
     networks:
       - edge
     healthcheck:

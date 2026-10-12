@@ -455,6 +455,25 @@
         "title": "DocumentCreated",
         "type": "object"
       },
+      "DocumentListModel": {
+        "additionalProperties": false,
+        "description": "The signed-in user's library, newest first.",
+        "properties": {
+          "documents": {
+            "description": "The user's documents, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/DocumentSummaryModel"
+            },
+            "title": "Documents",
+            "type": "array"
+          }
+        },
+        "required": [
+          "documents"
+        ],
+        "title": "DocumentListModel",
+        "type": "object"
+      },
       "DocumentProcessingResponse": {
         "additionalProperties": false,
         "description": "The authoritative ingestion state of one document, read from PostgreSQL.",
@@ -530,6 +549,51 @@
           "updated_at"
         ],
         "title": "DocumentProcessingResponse",
+        "type": "object"
+      },
+      "DocumentSummaryModel": {
+        "additionalProperties": false,
+        "description": "One library row.",
+        "properties": {
+          "created_at": {
+            "description": "RFC 3339 UTC timestamp of creation.",
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "document_id": {
+            "description": "Opaque identifier of the document.",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "processing_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ingestion state: pending, processing, ready, or failed; null when never requested.",
+            "examples": [
+              "ready"
+            ],
+            "title": "Processing Status"
+          },
+          "title": {
+            "description": "The document's title as the user wrote it.",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "title",
+          "created_at",
+          "processing_status"
+        ],
+        "title": "DocumentSummaryModel",
         "type": "object"
       },
       "EnqueueJobRequest": {
@@ -1520,6 +1584,36 @@
       }
     },
     "/api/v1/documents": {
+      "get": {
+        "description": "The library: every document the actor owns in the tenant, newest first.\n\nAnother user's documents in the same tenant are invisible, indistinguishably from an empty\nlibrary — the fixed-denial rule applied to a list.",
+        "operationId": "list_documents_api_v1_documents_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentListModel"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "List the signed-in user's documents",
+        "tags": [
+          "documents"
+        ]
+      },
       "post": {
         "description": "Creates a document owned by the calling user, in their tenant. The document is metadata only; its original bytes arrive by the upload endpoints. Requires an authenticated actor.",
         "operationId": "create_document_api_v1_documents_post",

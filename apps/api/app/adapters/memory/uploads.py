@@ -36,6 +36,11 @@ class InMemoryDocumentRepository:
         """Remove the document row; already-gone documents are a no-op (the sweep's idempotence)."""
         self._by_id.pop((tenant_id, document_id), None)
 
+    def list_for_owner(self, tenant_id: str, owner_user_id: str) -> list[Document]:
+        """Every document the owner has in the tenant, newest first (F3-01 library)."""
+        mine = [d for (tid, _), d in self._by_id.items() if tid == tenant_id and d.owner_user_id == owner_user_id]
+        return sorted(mine, key=lambda d: (d.created_at, d.id), reverse=True)
+
 
 class InMemoryUploadRepository:
     """Uploads by tenant-scoped identifier, plus the expiry scan the cleanup job uses."""

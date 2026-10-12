@@ -1,56 +1,25 @@
 /**
- * Phase 0 placeholder shell.
+ * The library page (package F3-01): the product's home is the user's document list.
  *
- * Its job is to prove that the web image builds, starts, and is reachable through the entrypoint, and
- * that the generated API contract compiles against this application. The reading interface arrives in
- * Phase 1C. Styling is intentionally absent: Tailwind and the design system belong to
- * packages/design-system.
+ * The API base is empty on purpose: the browser calls the API same-origin through the Next.js
+ * rewrite proxy (`next.config.mjs`), which keeps the session cookie first-party.
  */
 
-import type { HealthStatus } from "@/lib/api-client";
+"use client";
 
-export const dynamic = "force-dynamic";
+import { DocumentLibrary } from "@/features/library/DocumentLibrary";
+import { API_BASE_URL } from "@/lib/config";
 
-// Typed from the generated contract on purpose. If the contract renames or removes one of these, the
-// compile test (`npm run typecheck`) fails here rather than at runtime.
-const CONTRACT_FIELDS: ReadonlyArray<keyof HealthStatus> = [
-  "status",
-  "service",
-  "version",
-  "app_env",
-  "model_mode",
-];
-
-export default function HomePage() {
-  const rows: Array<[string, string]> = [
-    ["Application environment", process.env.APP_ENV ?? "unknown"],
-    ["Application base URL", process.env.APP_BASE_URL ?? "unknown"],
-    ["API base URL", process.env.API_BASE_URL ?? "unknown"],
-    ["Web runtime", `Node ${process.version}`],
-  ];
-
+export default function LibraryPage() {
   return (
-    <main>
-      <h1>RSVP</h1>
-      <p>
-        Phase 0 placeholder. The stack is running; the reading interface arrives with Phase 1C of the
-        delivery plan.
-      </p>
-      <dl>
-        {rows.map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <p>
-        API health: <a href="/api/healthz">/api/healthz</a>
-      </p>
-      <p>
-        Contract fields exposed by <code>/api/healthz</code>:{" "}
-        <code>{CONTRACT_FIELDS.join(", ")}</code>
-      </p>
+    <main className="rsvp-page">
+      <header className="rsvp-page-header">
+        <h1>Biblioteca</h1>
+        <nav aria-label="Cuenta">
+          <a href="/login">Entrar</a>
+        </nav>
+      </header>
+      <DocumentLibrary baseUrl={API_BASE_URL} />
     </main>
   );
 }

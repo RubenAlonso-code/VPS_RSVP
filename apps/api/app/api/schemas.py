@@ -8,6 +8,7 @@ See docs/architecture/api-contract.md for the conventions these models implement
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -404,3 +405,25 @@ class CanonicalNodePayload(BaseModel):
     normalized_text: str = Field(description="The node's normalized text.")
     language: str | None = Field(default=None, description="The node's BCP-47 language override, when set.")
     children: list[dict[str, Any]] = Field(default_factory=list, description="Nested nodes, when the type allows them.")
+
+
+class DocumentSummaryResponse(BaseModel):
+    """One library row: identity, title, and the document's current pipeline state (F3-01)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    document_id: str = Field(description="Opaque identifier of the document.")
+    title: str = Field(description="The document's title as the user wrote it.")
+    created_at: datetime = Field(description="RFC 3339 UTC timestamp of creation.")
+    processing_status: str | None = Field(
+        description="Ingestion state: pending, processing, ready, or failed; null when never requested.",
+        examples=["ready"],
+    )
+
+
+class DocumentListResponse(BaseModel):
+    """The signed-in user's library, newest first."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    documents: list[DocumentSummaryResponse] = Field(description="The user's documents, newest first.")
