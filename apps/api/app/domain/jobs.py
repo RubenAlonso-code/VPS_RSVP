@@ -43,6 +43,7 @@ class JobType(StrEnum):
     """
 
     DIAGNOSTIC = "diagnostic"
+    INGEST_DOCUMENT = "ingest_document"
 
 
 class JobStatus(StrEnum):

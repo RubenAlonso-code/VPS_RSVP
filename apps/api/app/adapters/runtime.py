@@ -13,6 +13,7 @@ from uuid import uuid4
 
 from sqlalchemy import create_engine
 
+from app.adapters.canonical_repos import SqlAlchemyCanonicalRepository
 from app.adapters.memory.audit import RecordingAuditLog
 from app.adapters.memory.identity import (
     FixedClock,
@@ -25,6 +26,7 @@ from app.adapters.memory.jobs import InMemoryJobPublisher, InMemoryJobRepository
 from app.adapters.memory.progress import InMemoryJobProgressBus
 from app.adapters.memory.storage import InMemoryObjectStorage
 from app.adapters.memory.uploads import (
+    InMemoryDocumentProcessingRepository,
     InMemoryDocumentRepository,
     InMemoryObjectReferenceRepository,
     InMemoryUploadRepository,
@@ -33,6 +35,7 @@ from app.adapters.observability.audit import DatabaseAuditLog, LoggingAuditLog
 from app.adapters.security.passwords import Pbkdf2PasswordHasher
 from app.adapters.sqlalchemy_repos import (
     SqlAlchemyCredentialRepository,
+    SqlAlchemyDocumentProcessingRepository,
     SqlAlchemyDocumentRepository,
     SqlAlchemyJobRepository,
     SqlAlchemyObjectReferenceRepository,
@@ -41,9 +44,11 @@ from app.adapters.sqlalchemy_repos import (
     SqlAlchemyUploadRepository,
     SqlAlchemyUserRepository,
 )
+from app.adapters.txt_extractor import TxtExtractor
 from app.application.identity import IdentityService
+from app.application.ingestion import IngestionService
 from app.application.jobs import DEFAULT_MAX_ATTEMPTS, JobService
-from app.application.ports import JobProgressBus, JobPublisher
+from app.application.ports import CanonicalRepository, JobProgressBus, JobPublisher
 from app.application.uploads import (
     DEFAULT_PRESIGN_TTL,
     DEFAULT_STREAM_CHUNK_SIZE,
@@ -250,4 +255,85 @@ def build_job_service(
         ),
         default_max_attempts=default_max_attempts,
         progress=resolved_progress,
+    )
+
+
+def build_ingestion_service(
+    *,
+    database_url: str = "",
+    canonical: CanonicalRepository | None = None,
+    storage_endpoint: str = "",
+    storage_region: str = "local",
+    storage_bucket: str = "rsvp-private",
+    storage_access_key: str = "",
+    storage_secret_key: str = "",
+    storage_force_path_style: bool = True,
+    max_ingest_bytes: int = 52428800,
+    audit: LoggingAuditLog | DatabaseAuditLog | RecordingAuditLog | None = None,
+    clock: FixedClock | SystemClock | None = None,
+    jobs: JobService | None = None,
+) -> IngestionService:
+    """Compose an ingestion service, durable when `database_url` is set, in-memory otherwise.
+
+    The composition mirrors `build_upload_service` on purpose: the same storage switch (the S3
+    adapter behind the `ObjectStorage` port when an endpoint is configured, in-memory otherwise),
+    the same durability switch for the metadata rows, and the same deferred boto3 import. Canonical
+    persistence (F2-01) deliberately has no in-memory half, so a composition without `database_url`
+    must inject its own canonical repository — a unit-test configuration, never production.
+
+    The job service is injected, not built here: the worker composition already owns one (with its
+    progress bus and publisher), and sharing it keeps job state authority in exactly one object per
+    process. A missing injection composes a default, so the builder stays usable standalone.
+    """
+    identifiers = Uuid4IdGenerator()
+    resolved_clock = clock or SystemClock()
+
+    engine = create_engine(database_url) if database_url else None
+
+    if engine is not None:
+        canonical_repo: CanonicalRepository = SqlAlchemyCanonicalRepository(engine)
+    elif canonical is not None:
+        canonical_repo = canonical
+    else:
+        raise ValueError(
+            "ingestion requires database_url or an injected canonical repository; "
+            "canonical persistence has no in-memory half (package F2-01)"
+        )
+
+    if storage_endpoint:
+        from app.adapters.s3_storage import S3ObjectStorage
+
+        storage: InMemoryObjectStorage | S3ObjectStorage = S3ObjectStorage(
+            endpoint_url=storage_endpoint,
+            region=storage_region,
+            access_key=storage_access_key,
+            secret_key=storage_secret_key,
+            force_path_style=storage_force_path_style,
+        )
+    else:
+        storage = InMemoryObjectStorage()
+
+    resolved_jobs = (
+        jobs if jobs is not None else build_job_service(database_url=database_url, audit=audit, clock=resolved_clock)
+    )
+
+    return IngestionService(
+        documents=SqlAlchemyDocumentRepository(engine) if engine else InMemoryDocumentRepository(),
+        object_references=(
+            SqlAlchemyObjectReferenceRepository(engine) if engine else InMemoryObjectReferenceRepository()
+        ),
+        processing=SqlAlchemyDocumentProcessingRepository(engine) if engine else InMemoryDocumentProcessingRepository(),
+        canonical=canonical_repo,
+        storage=storage,
+        jobs=resolved_jobs,
+        extractor=TxtExtractor(),
+        identifiers=identifiers,
+        clock=resolved_clock,
+        audit=(
+            audit
+            if audit is not None
+            else (DatabaseAuditLog(engine, identifiers, resolved_clock) if engine else LoggingAuditLog())
+        ),
+        bucket=storage_bucket,
+        max_ingest_bytes=max_ingest_bytes,
     )

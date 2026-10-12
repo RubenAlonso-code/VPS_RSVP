@@ -349,3 +349,37 @@ class JobStatusResponse(BaseModel):
     last_error: str | None = Field(
         description="Bounded, single-line message from the most recent failed attempt, or null."
     )
+
+
+class IngestionRequested(BaseModel):
+    """Result of requesting ingestion: the queued job and the document state it is bound to."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: str = Field(description="Opaque identifier of the ingest_document job. Use it to read its status.")
+    document_id: str = Field(description="Opaque identifier of the document being ingested.")
+    status: str = Field(description="Document processing status after the request.", examples=["pending"])
+
+
+class DocumentProcessingResponse(BaseModel):
+    """The authoritative ingestion state of one document, read from PostgreSQL."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    document_id: str = Field(description="Opaque identifier of the document.")
+    status: str = Field(
+        description="One of pending, processing, ready, failed.",
+        examples=["ready"],
+    )
+    declared_charset: str | None = Field(
+        description="The user-declared charset for the decode ladder, when one was requested, or null.",
+    )
+    last_error: str | None = Field(
+        description="Bounded, actionable message from the last failed attempt, or null.",
+    )
+    last_job_id: str | None = Field(
+        description="Opaque identifier of the job that last touched this state, or null.",
+    )
+    updated_at: str | None = Field(
+        description="When the state last moved, as an RFC 3339 UTC timestamp, or null before the first save.",
+    )

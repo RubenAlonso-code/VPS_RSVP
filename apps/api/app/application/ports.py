@@ -16,7 +16,9 @@ from typing import Protocol
 
 from app.domain.canonical import CanonicalDocument, CanonicalToken, CanonicalVersionRecord
 from app.domain.identity import PasswordCredential, Session, Tenant, User
+from app.domain.ingestion import DocumentProcessing
 from app.domain.jobs import Job, JobType
+from app.domain.pipeline import PipelineResult
 from app.domain.progress import JobProgressEvent
 from app.domain.uploads import CommittedPart, Document, ObjectReference, StoredObjectInfo, Upload
 
@@ -236,6 +238,43 @@ class ObjectReferenceRepository(Protocol):
     def get(self, tenant_id: str, reference_id: str) -> ObjectReference | None: ...
 
     def find_by_key(self, tenant_id: str, bucket: str, key: str) -> ObjectReference | None: ...
+
+    def find_latest_for_document(self, tenant_id: str, document_id: str) -> ObjectReference | None:
+        """Return the newest reference a document owns, or None.
+
+        "Newest" is `created_at` order with the row id as the deterministic tie-breaker: the reference
+        the ingestion pipeline reads is the one the last completed upload produced.
+        """
+        ...
+
+
+class DocumentProcessingRepository(Protocol):
+    """Storage for the per-document ingestion state machine (package F2-03).
+
+    One row per document, created on the first ingestion request. Reads are tenant-scoped like every
+    other document-adjacent repository; the state row carries no content, only the pipeline's state.
+    """
+
+    def add(self, processing: DocumentProcessing) -> None: ...
+
+    def get(self, tenant_id: str, document_id: str) -> DocumentProcessing | None: ...
+
+    def save(self, processing: DocumentProcessing) -> None:
+        """Persist a guarded transition's new state, declared charset, error, or job link."""
+        ...
+
+
+class TextExtractor(Protocol):
+    """One format's path from decoded text to a validated canonical document (package F2-03).
+
+    Every format adapter implements this one port; the normalization/tokenization stage behind it is
+    shared and never format-specific. `build_document_from_text` validates what it returns, so an
+    extractor cannot hand the service a document that fails the F2-01 model's own validators.
+    """
+
+    def extract(self, text: str) -> PipelineResult:
+        """Turn decoded plain text into a validated canonical document plus its pipeline report."""
+        ...
 
 
 class JobRepository(Protocol):

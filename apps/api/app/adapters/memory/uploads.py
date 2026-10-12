@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from app.domain.ingestion import DocumentProcessing
 from app.domain.uploads import Document, ObjectReference, Upload, UploadStatus
 
 # The only statuses `list_expired` may return: a completed, aborted, or expired upload needs no cleanup.
@@ -85,3 +86,35 @@ class InMemoryObjectReferenceRepository:
     def find_by_key(self, tenant_id: str, bucket: str, key: str) -> ObjectReference | None:
         reference_id = self._by_key.get((tenant_id, bucket, key))
         return self._by_id.get((tenant_id, reference_id)) if reference_id is not None else None
+
+    def find_latest_for_document(self, tenant_id: str, document_id: str) -> ObjectReference | None:
+        candidates = [
+            reference
+            for reference in self._by_id.values()
+            if reference.tenant_id == tenant_id and reference.document_id == document_id
+        ]
+        if not candidates:
+            return None
+        return max(candidates, key=lambda reference: (reference.created_at, reference.id))
+
+
+class InMemoryDocumentProcessingRepository:
+    """The document processing state machine in memory, one row per document."""
+
+    def __init__(self) -> None:
+        self._by_document: dict[tuple[str, str], DocumentProcessing] = {}
+
+    def add(self, processing: DocumentProcessing) -> None:
+        key = (processing.tenant_id, processing.document_id)
+        if key in self._by_document:
+            raise ValueError(f"document processing row for {processing.document_id} already exists")
+        self._by_document[key] = processing
+
+    def get(self, tenant_id: str, document_id: str) -> DocumentProcessing | None:
+        return self._by_document.get((tenant_id, document_id))
+
+    def save(self, processing: DocumentProcessing) -> None:
+        key = (processing.tenant_id, processing.document_id)
+        if key not in self._by_document:
+            raise ValueError(f"document processing row for {processing.document_id} does not exist")
+        self._by_document[key] = processing

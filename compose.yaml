@@ -156,6 +156,7 @@ services:
       # new task type is opt-in at the deployment boundary, not implicit.
       - -Q
       - jobs.diagnostic
+      - jobs.ingest
     environment:
       APP_ENV: ${APP_ENV:-development}
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is missing — run make bootstrap}

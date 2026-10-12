@@ -18,8 +18,14 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 
-from app.adapters.runtime import build_identity_service, build_job_service, build_upload_service
+from app.adapters.runtime import (
+    build_identity_service,
+    build_ingestion_service,
+    build_job_service,
+    build_upload_service,
+)
 from app.api.auth import router as auth_router
+from app.api.documents import router as documents_router
 from app.api.errors import register_error_handlers
 from app.api.health import router as health_router
 from app.api.jobs import router as jobs_router
@@ -29,6 +35,7 @@ from app.api.progress import router as progress_router
 from app.api.schemas import ErrorEnvelope
 from app.api.uploads import router as uploads_router
 from app.application.identity import IdentityService
+from app.application.ingestion import IngestionService
 from app.application.jobs import JobService
 from app.application.ports import JobProgressBus
 from app.application.uploads import UploadService
@@ -62,6 +69,7 @@ def create_app(
     upload_service: UploadService | None = None,
     job_service: JobService | None = None,
     progress_bus: JobProgressBus | None = None,
+    ingestion_service: IngestionService | None = None,
 ) -> FastAPI:
     """Build the API application.
 
@@ -86,6 +94,7 @@ def create_app(
     app.include_router(health_router)
     app.include_router(auth_router)
     app.include_router(uploads_router)
+    app.include_router(documents_router)
     app.include_router(jobs_router)
     app.include_router(progress_router)
     # Durable when DATABASE_URL is set (Compose always sets it); in-memory otherwise, so unit tests
@@ -129,6 +138,27 @@ def create_app(
             progress=resolved_progress,
         )
     app.state.job_service = job_service
+
+    # The ingestion service shares the job service (one authority per process for job state) and the
+    # durable/in-memory switches of the other compositions. Canonical persistence (F2-01) has no
+    # in-memory half, so a composition without DATABASE_URL installs nothing here and the ingestion
+    # endpoints fail loudly at request time — the same honest posture as an unconfigured storage
+    # endpoint. `create_app` runs at import with unit-test settings, so this must not raise.
+    app.state.ingestion_service = ingestion_service or (
+        build_ingestion_service(
+            database_url=settings.database_url,
+            storage_endpoint=settings.object_storage_endpoint,
+            storage_region=settings.object_storage_region,
+            storage_bucket=settings.object_storage_bucket,
+            storage_access_key=settings.object_storage_access_key,
+            storage_secret_key=settings.object_storage_secret_key,
+            storage_force_path_style=settings.object_storage_force_path_style,
+            max_ingest_bytes=settings.upload_max_bytes,
+            jobs=job_service,
+        )
+        if settings.database_url
+        else None
+    )
 
     app.openapi = lambda: build_openapi_schema(app)  # type: ignore[method-assign]
 

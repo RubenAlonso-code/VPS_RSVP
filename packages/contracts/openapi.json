@@ -140,6 +140,83 @@
         "title": "DocumentCreated",
         "type": "object"
       },
+      "DocumentProcessingResponse": {
+        "additionalProperties": false,
+        "description": "The authoritative ingestion state of one document, read from PostgreSQL.",
+        "properties": {
+          "declared_charset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The user-declared charset for the decode ladder, when one was requested, or null.",
+            "title": "Declared Charset"
+          },
+          "document_id": {
+            "description": "Opaque identifier of the document.",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bounded, actionable message from the last failed attempt, or null.",
+            "title": "Last Error"
+          },
+          "last_job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Opaque identifier of the job that last touched this state, or null.",
+            "title": "Last Job Id"
+          },
+          "status": {
+            "description": "One of pending, processing, ready, failed.",
+            "examples": [
+              "ready"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the state last moved, as an RFC 3339 UTC timestamp, or null before the first save.",
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "document_id",
+          "status",
+          "declared_charset",
+          "last_error",
+          "last_job_id",
+          "updated_at"
+        ],
+        "title": "DocumentProcessingResponse",
+        "type": "object"
+      },
       "EnqueueJobRequest": {
         "additionalProperties": false,
         "description": "Request to enqueue one asynchronous job.\n\nThe idempotency key is optional: supplied, it makes retries of the same logical enqueue collapse\nonto one job; omitted, the server derives a stable key from the request's correlation id, so a\nclient that retries with the same `X-Request-ID` still collapses onto the same job.",
@@ -298,6 +375,57 @@
           "model_mode"
         ],
         "title": "HealthStatus",
+        "type": "object"
+      },
+      "IngestionRequest": {
+        "additionalProperties": false,
+        "description": "Optional body for an ingestion request; an empty body requests ingestion with defaults.",
+        "properties": {
+          "charset_override": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Declare the original's charset for the decode ladder (utf-8, utf-16, latin-1, cp1252). Use it to correct a failed or fallback decode; omit it to use the ladder's defaults.",
+            "title": "Charset Override"
+          }
+        },
+        "title": "IngestionRequest",
+        "type": "object"
+      },
+      "IngestionRequested": {
+        "additionalProperties": false,
+        "description": "Result of requesting ingestion: the queued job and the document state it is bound to.",
+        "properties": {
+          "document_id": {
+            "description": "Opaque identifier of the document being ingested.",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "job_id": {
+            "description": "Opaque identifier of the ingest_document job. Use it to read its status.",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "status": {
+            "description": "Document processing status after the request.",
+            "examples": [
+              "pending"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "document_id",
+          "status"
+        ],
+        "title": "IngestionRequested",
         "type": "object"
       },
       "JobEnqueued": {
@@ -1067,6 +1195,109 @@
         "summary": "Create a document",
         "tags": [
           "uploads"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/ingestion": {
+      "post": {
+        "description": "Queue the `ingest_document` job for the document's latest completed upload.\n\nIdempotent for the same bytes: a repeat request collapses onto the queued or existing job rather\nthan duplicating work. Different bytes (a new upload) start the next canonical version.",
+        "operationId": "request_ingestion_api_v1_documents__document_id__ingestion_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/IngestionRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestionRequested"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Request ingestion of a document's completed upload",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/processing": {
+      "get": {
+        "description": "Return the authoritative processing state; 422 when ingestion has never been requested.",
+        "operationId": "get_processing_api_v1_documents__document_id__processing_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentProcessingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Read a document's ingestion state",
+        "tags": [
+          "documents"
         ]
       }
     },

@@ -47,6 +47,7 @@ from app.domain.identity import (
     User,
     UserStatus,
 )
+from app.domain.ingestion import DocumentProcessing, DocumentProcessingStatus
 from app.domain.jobs import Job, JobStatus, JobType
 from app.domain.uploads import (
     Document,
@@ -642,6 +643,98 @@ class SqlAlchemyObjectReferenceRepository:
             )
             return _to_domain_object_reference(row) if row is not None else None
 
+    def find_latest_for_document(self, tenant_id: str, document_id: str) -> ObjectReference | None:
+        with SqlSession(self._engine) as session:
+            row = session.scalar(
+                select(ObjectReferenceRow)
+                .where(
+                    ObjectReferenceRow.tenant_id == _as_uuid(tenant_id),
+                    ObjectReferenceRow.document_id == _as_uuid(document_id),
+                )
+                .order_by(ObjectReferenceRow.created_at.desc(), ObjectReferenceRow.id.desc())
+                .limit(1)
+            )
+            return _to_domain_object_reference(row) if row is not None else None
+
+
+# ---------------------------------------------------------------- document processing (F2-03)
+
+
+class DocumentProcessingRow(Base):
+    """The `document_processing` table: the ingestion pipeline's state machine, one row per document.
+
+    `status` is CHECK-constrained to the F2-03 vocabulary (migration 0006). `last_job_id` is a plain
+    column, deliberately not a foreign key: job rows are prunable operational history, while this
+    state survives as long as the document does. `declared_charset` is the user's correction path
+    for the decode ladder.
+    """
+
+    __tablename__ = "document_processing"
+
+    document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("documents.id"), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), index=True)
+    status: Mapped[str] = mapped_column(String(16))
+    declared_charset: Mapped[str | None] = mapped_column(String(32))
+    last_error: Mapped[str | None] = mapped_column(String(500))
+    last_job_id: Mapped[uuid.UUID | None] = mapped_column(Uuid())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+def _to_domain_document_processing(row: DocumentProcessingRow) -> DocumentProcessing:
+    return DocumentProcessing(
+        document_id=str(row.document_id),
+        tenant_id=str(row.tenant_id),
+        status=DocumentProcessingStatus(row.status),
+        declared_charset=row.declared_charset,
+        last_error=row.last_error,
+        last_job_id=str(row.last_job_id) if row.last_job_id is not None else None,
+        updated_at=row.updated_at,
+    )
+
+
+class SqlAlchemyDocumentProcessingRepository:
+    """The document processing state machine in PostgreSQL, tenant-scoped on read."""
+
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    def add(self, processing: DocumentProcessing) -> None:
+        with SqlSession(self._engine) as session:
+            session.add(
+                DocumentProcessingRow(
+                    document_id=_as_uuid(processing.document_id),
+                    tenant_id=_as_uuid(processing.tenant_id),
+                    status=processing.status.value,
+                    declared_charset=processing.declared_charset,
+                    last_error=processing.last_error,
+                    last_job_id=_as_uuid(processing.last_job_id) if processing.last_job_id is not None else None,
+                    updated_at=processing.updated_at if processing.updated_at is not None else datetime.now(),
+                )
+            )
+            try:
+                session.commit()
+            except IntegrityError as error:
+                raise ValueError(f"document processing row for {processing.document_id} already exists") from error
+
+    def get(self, tenant_id: str, document_id: str) -> DocumentProcessing | None:
+        with SqlSession(self._engine) as session:
+            row = session.get(DocumentProcessingRow, _as_uuid(document_id))
+            if row is None or str(row.tenant_id) != tenant_id:
+                return None
+            return _to_domain_document_processing(row)
+
+    def save(self, processing: DocumentProcessing) -> None:
+        with SqlSession(self._engine) as session:
+            row = session.get(DocumentProcessingRow, _as_uuid(processing.document_id))
+            if row is None or str(row.tenant_id) != processing.tenant_id:
+                raise ValueError(f"document processing row for {processing.document_id} does not exist")
+            row.status = processing.status.value
+            row.declared_charset = processing.declared_charset
+            row.last_error = processing.last_error
+            row.last_job_id = _as_uuid(processing.last_job_id) if processing.last_job_id is not None else None
+            row.updated_at = processing.updated_at if processing.updated_at is not None else datetime.now()
+            session.commit()
+
 
 # ------------------------------------------------------------------------------- jobs (F1-04)
 
@@ -658,7 +751,7 @@ class JobRow(Base):
 
     __tablename__ = "jobs"
     __table_args__ = (
-        CheckConstraint("job_type IN ('diagnostic')", name="ck_jobs_job_type"),
+        CheckConstraint("job_type IN ('diagnostic', 'ingest_document')", name="ck_jobs_job_type"),
         CheckConstraint(
             "status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled', 'dead')",
             name="ck_jobs_status",
