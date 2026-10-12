@@ -337,7 +337,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Contract tests; range pagination; ETag; source span presence; sanitization.
 - **Risks/notes:** Never expose internal object keys. Treat derived Markdown as untrusted at render time.
 
-## [ ] F2-05 — Implement deletion and deduplication foundations
+## [x] F2-05 — Implement deletion and deduplication foundations
 
 - **Objective:** Delete user data across database, objects, cache, and derived artifacts while safely reusing policy-compatible extraction artifacts.
 - **Prerequisites:** F1-03, F1-04, F2-03.

@@ -46,21 +46,21 @@ reusing policy-compatible stored bytes; report the deletion's state honestly.
 
 ## Tasks
 
-- [ ] F2-05-a — Domain `app/domain/deletion.py` (status machine, record, report), migration 0007
+- [x] F2-05-a — Domain `app/domain/deletion.py` (status machine, record, report), migration 0007
       (`delete_document` job type + `document_deletions`), ports + adapters
       (`DocumentDeletionRepository` SQL/memory, `find_by_hash` on references, delete methods on
       canonical/documents/uploads/reference repositories).
-- [ ] F2-05-b — Dedup at upload completion (`UploadService`, tenant-scoped hash lookup, assembly
+- [x] F2-05-b — Dedup at upload completion (`UploadService`, tenant-scoped hash lookup, assembly
       discarded on reuse) with tests proving bytes-only sharing.
-- [ ] F2-05-c — `DeletionService` (request path + idempotent worker sweep with refcounted storage
+- [x] F2-05-c — `DeletionService` (request path + idempotent worker sweep with refcounted storage
       deletion) + canonical purge method.
-- [ ] F2-05-d — Worker task `app/workers/delete.py`, compose wiring, endpoints, OpenAPI
+- [x] F2-05-d — Worker task `app/workers/delete.py`, compose wiring, endpoints, OpenAPI
       regeneration.
-- [ ] F2-05-e — Tests hermetic (status machine, dedup, sweep idempotence, refcount safety) and
+- [x] F2-05-e — Tests hermetic (status machine, dedup, sweep idempotence, refcount safety) and
       container (real Postgres: shared-artifact reference test, partial-deletion retry,
       object/database consistency); ADR 0019 + evidence.
-- [ ] V-1 — `make ci` green + deliberate failure verified + container suites.
-- [ ] C-1 — Commits sized under the review budget + native review + merge + push.
+- [x] V-1 — `make ci` green + deliberate failure verified + container suites.
+- [x] C-1 — Commits sized under the review budget + native review + merge + push.
 
 ## Evidence
 
