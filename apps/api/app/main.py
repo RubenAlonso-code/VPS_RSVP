@@ -25,6 +25,7 @@ from app.adapters.runtime import (
     build_identity_service,
     build_ingestion_service,
     build_job_service,
+    build_reading_service,
     build_upload_service,
 )
 from app.api.auth import router as auth_router
@@ -36,6 +37,7 @@ from app.api.jobs import router as jobs_router
 from app.api.middleware import RequestIdMiddleware
 from app.api.openapi import build_openapi_schema
 from app.api.progress import router as progress_router
+from app.api.reading import router as reading_router
 from app.api.schemas import ErrorEnvelope
 from app.api.uploads import router as uploads_router
 from app.application.content import ContentService
@@ -45,6 +47,7 @@ from app.application.identity import IdentityService
 from app.application.ingestion import IngestionService
 from app.application.jobs import JobService
 from app.application.ports import JobProgressBus
+from app.application.reading import ReadingService
 from app.application.uploads import UploadService
 from app.settings.config import get_settings
 
@@ -80,6 +83,7 @@ def create_app(
     content_service: ContentService | None = None,
     document_service: DocumentService | None = None,
     deletion_service: DeletionService | None = None,
+    reading_service: ReadingService | None = None,
 ) -> FastAPI:
     """Build the API application.
 
@@ -108,6 +112,7 @@ def create_app(
     app.include_router(content_router)
     app.include_router(jobs_router)
     app.include_router(progress_router)
+    app.include_router(reading_router)
     # Durable when DATABASE_URL is set (Compose always sets it); in-memory otherwise, so unit tests
     # and offline development need no database. See app/adapters/runtime.py and ADR 0011.
     app.state.identity_service = identity_service or build_identity_service(database_url=settings.database_url)
@@ -183,6 +188,11 @@ def create_app(
     # service wins, exactly like the other injectable services.
     app.state.document_service = document_service or (
         build_document_service(database_url=settings.database_url) if settings.database_url else None
+    )
+
+    # The reading service shares the durability switch (F3-04); an injected service wins.
+    app.state.reading_service = reading_service or (
+        build_reading_service(database_url=settings.database_url) if settings.database_url else None
     )
 
     # The deletion service shares the durability switch and the job service. Like ingestion and

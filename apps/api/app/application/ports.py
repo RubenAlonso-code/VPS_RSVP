@@ -27,6 +27,12 @@ from app.domain.ingestion import DocumentProcessing
 from app.domain.jobs import Job, JobType
 from app.domain.pipeline import PipelineResult
 from app.domain.progress import JobProgressEvent
+from app.domain.reading import (
+    ReadingEvent,
+    ReadingPosition,
+    ReadingSession,
+    ReadingSummary,
+)
 from app.domain.uploads import CommittedPart, Document, ObjectReference, StoredObjectInfo, Upload
 
 
@@ -540,4 +546,41 @@ class JobProgressBus(Protocol):
         max_events: int = 100,
     ) -> Iterator[tuple[str, JobProgressEvent]]:
         """Yield `(stream_id, event)` pairs per the class-level contract."""
+        ...
+
+
+class ReadingRepository(Protocol):
+    """The reading store (F3-04): sessions, per-device positions, and the append-only event log.
+
+    Implementations must honor the idempotence contract: re-ingesting an event already stored
+    reports it as a duplicate instead of failing or re-writing it, and events never update.
+    """
+
+    def register_session(self, session: ReadingSession) -> None:
+        """Insert the session; an existing session id is left untouched (idempotent)."""
+        ...
+
+    def ingest_events(
+        self,
+        events: Sequence[ReadingEvent],
+        *,
+        recorded_at: datetime,
+    ) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
+        """Append events, returning `(accepted_ids, duplicate_ids, late_ids)`.
+
+        Dedup is per event id (PK) and per `(device_id, seq)`; `late` marks accepted events whose
+        seq did not advance the device's high-water mark at arrival time.
+        """
+        ...
+
+    def upsert_position(self, position: ReadingPosition) -> None:
+        """Set one device's current position on one document (last write wins)."""
+        ...
+
+    def get_position(self, document_id: str, device_id: str) -> ReadingPosition | None:
+        """Return the device's current position, or None when it has none."""
+        ...
+
+    def document_summary(self, document_id: str) -> ReadingSummary:
+        """Recompute the derived summary for one document from the event store."""
         ...

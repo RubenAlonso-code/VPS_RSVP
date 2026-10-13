@@ -24,6 +24,7 @@ from app.adapters.memory.identity import (
 )
 from app.adapters.memory.jobs import InMemoryJobPublisher, InMemoryJobRepository
 from app.adapters.memory.progress import InMemoryJobProgressBus
+from app.adapters.memory.reading import InMemoryReadingRepository
 from app.adapters.memory.storage import InMemoryObjectStorage
 from app.adapters.memory.uploads import (
     InMemoryDocumentDeletionRepository,
@@ -41,6 +42,7 @@ from app.adapters.sqlalchemy_repos import (
     SqlAlchemyDocumentRepository,
     SqlAlchemyJobRepository,
     SqlAlchemyObjectReferenceRepository,
+    SqlAlchemyReadingRepository,
     SqlAlchemySessionRepository,
     SqlAlchemyTenantRepository,
     SqlAlchemyUploadRepository,
@@ -58,7 +60,9 @@ from app.application.ports import (
     DocumentDeletionRepository,
     JobProgressBus,
     JobPublisher,
+    ReadingRepository,
 )
+from app.application.reading import ReadingService
 from app.application.uploads import (
     DEFAULT_PRESIGN_TTL,
     DEFAULT_STREAM_CHUNK_SIZE,
@@ -483,4 +487,29 @@ def build_ingestion_service(
         ),
         bucket=storage_bucket,
         max_ingest_bytes=max_ingest_bytes,
+    )
+
+
+def build_reading_service(
+    *,
+    database_url: str = "",
+    audit: LoggingAuditLog | DatabaseAuditLog | RecordingAuditLog | None = None,
+    reading: ReadingRepository | None = None,
+) -> ReadingService:
+    """Compose the reading service (F3-04): durable when `database_url` is set, in-memory otherwise.
+
+    The reading store is the one F3-04 store with a real in-memory half: the hermetic tests run the
+    exact same semantics the SQL implementation guarantees.
+    """
+    engine = create_engine(database_url) if database_url else None
+    return ReadingService(
+        documents=SqlAlchemyDocumentRepository(engine) if engine else InMemoryDocumentRepository(),
+        audit=(
+            audit
+            if audit is not None
+            else (DatabaseAuditLog(engine, Uuid4IdGenerator(), SystemClock()) if engine else LoggingAuditLog())
+        ),
+        reading=reading
+        if reading is not None
+        else (SqlAlchemyReadingRepository(engine) if engine else InMemoryReadingRepository()),
     )

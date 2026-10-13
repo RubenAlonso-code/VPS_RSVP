@@ -704,6 +704,75 @@
         "title": "ErrorEnvelope",
         "type": "object"
       },
+      "EventBatchRequest": {
+        "additionalProperties": false,
+        "description": "One batch of client-generated events, numbered per device.",
+        "properties": {
+          "device_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Device Id",
+            "type": "string"
+          },
+          "events": {
+            "description": "Events with {id, seq, type, occurred_at, payload?, version?}.",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Events",
+            "type": "array"
+          },
+          "session_id": {
+            "description": "The session the events belong to (client UUID).",
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "device_id",
+          "events"
+        ],
+        "title": "EventBatchRequest",
+        "type": "object"
+      },
+      "EventBatchResult": {
+        "additionalProperties": false,
+        "description": "Per-event outcomes; `late` events were accepted but did not advance their device.",
+        "properties": {
+          "accepted": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Accepted",
+            "type": "array"
+          },
+          "duplicates": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Duplicates",
+            "type": "array"
+          },
+          "late": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Late",
+            "type": "array"
+          }
+        },
+        "required": [
+          "accepted",
+          "duplicates",
+          "late"
+        ],
+        "title": "EventBatchResult",
+        "type": "object"
+      },
       "HealthStatus": {
         "additionalProperties": false,
         "description": "Liveness probe result.\n\nReports only that the process is serving requests. Dependency readiness is expressed through\nCompose health checks, not here, so that a degraded dependency cannot make the API container look\ndead and be restarted.",
@@ -1028,6 +1097,119 @@
         "title": "PlaybackTokensResponse",
         "type": "object"
       },
+      "PositionPutRequest": {
+        "additionalProperties": false,
+        "description": "A resumable position anchored to canonical token identity.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Opaque mode-specific anchor detail.",
+            "title": "Detail"
+          },
+          "device_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Device Id",
+            "type": "string"
+          },
+          "mode": {
+            "description": "'traditional' or 'rsvp'.",
+            "title": "Mode",
+            "type": "string"
+          },
+          "node_stable_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Node Stable Id",
+            "type": "string"
+          },
+          "token_ordinal": {
+            "minimum": 0.0,
+            "title": "Token Ordinal",
+            "type": "integer"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "device_id",
+          "version",
+          "node_stable_id",
+          "token_ordinal",
+          "mode"
+        ],
+        "title": "PositionPutRequest",
+        "type": "object"
+      },
+      "PositionResponse": {
+        "additionalProperties": false,
+        "description": "One device's current position, or 404 when it has none.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "device_id": {
+            "title": "Device Id",
+            "type": "string"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "node_stable_id": {
+            "title": "Node Stable Id",
+            "type": "string"
+          },
+          "token_ordinal": {
+            "title": "Token Ordinal",
+            "type": "integer"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "document_id",
+          "device_id",
+          "version",
+          "node_stable_id",
+          "token_ordinal",
+          "mode",
+          "detail",
+          "updated_at"
+        ],
+        "title": "PositionResponse",
+        "type": "object"
+      },
       "PresignedPart": {
         "additionalProperties": false,
         "description": "One presigned PUT URL for one part of a multipart upload.\n\nThe URL is a short-lived bearer capability: anyone holding it can PUT that one part until it\nexpires. It is returned in this response body and nowhere else — never in a log line, an error,\nor a status response.",
@@ -1101,6 +1283,49 @@
         "title": "RegisterRequest",
         "type": "object"
       },
+      "RegisterSessionRequest": {
+        "additionalProperties": false,
+        "description": "A client-generated session; re-posting the same session id is a no-op.",
+        "properties": {
+          "device_id": {
+            "description": "Stable client device identifier.",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Device Id",
+            "type": "string"
+          },
+          "mode": {
+            "description": "The mode the session started in: 'traditional' or 'rsvp'.",
+            "title": "Mode",
+            "type": "string"
+          },
+          "session_id": {
+            "description": "Client-generated UUID session identity.",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The canonical version being read, when known.",
+            "title": "Version"
+          }
+        },
+        "required": [
+          "session_id",
+          "device_id",
+          "mode"
+        ],
+        "title": "RegisterSessionRequest",
+        "type": "object"
+      },
       "ReissuePartUrlsRequest": {
         "additionalProperties": false,
         "description": "Request to re-issue presigned PUT URLs for parts of an active upload.",
@@ -1144,6 +1369,48 @@
           "parts"
         ],
         "title": "ReissuedPartUrls",
+        "type": "object"
+      },
+      "SessionCreated": {
+        "additionalProperties": false,
+        "description": "The registered session, echoed with the server view.",
+        "properties": {
+          "device_id": {
+            "title": "Device Id",
+            "type": "string"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "document_id",
+          "session_id",
+          "device_id",
+          "mode",
+          "version"
+        ],
+        "title": "SessionCreated",
         "type": "object"
       },
       "SessionStarted": {
@@ -1205,6 +1472,67 @@
           "expected_size_bytes"
         ],
         "title": "StartUploadRequest",
+        "type": "object"
+      },
+      "SummaryResponse": {
+        "additionalProperties": false,
+        "description": "The derived, versioned reading summary.",
+        "properties": {
+          "computation_version": {
+            "title": "Computation Version",
+            "type": "string"
+          },
+          "devices": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Devices",
+            "type": "array"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          },
+          "event_count": {
+            "title": "Event Count",
+            "type": "integer"
+          },
+          "last_event_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Event At"
+          },
+          "latest_position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PositionResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "session_count": {
+            "title": "Session Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "document_id",
+          "computation_version",
+          "session_count",
+          "event_count",
+          "devices",
+          "latest_position",
+          "last_event_at"
+        ],
+        "title": "SummaryResponse",
         "type": "object"
       },
       "TokenRangeResponse": {
@@ -2075,6 +2403,243 @@
         "tags": [
           "documents"
         ]
+      }
+    },
+    "/api/v1/documents/{document_id}/reading/events": {
+      "post": {
+        "description": "Batch ingest; retried batches are idempotent (duplicates reported, late accepted).",
+        "operationId": "ingest_events_api_v1_documents__document_id__reading_events_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventBatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventBatchResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Ingest a batch of reading events"
+      }
+    },
+    "/api/v1/documents/{document_id}/reading/position": {
+      "get": {
+        "description": "404 when the device has no position yet: an honest empty, not a fabricated start.",
+        "operationId": "get_position_api_v1_documents__document_id__reading_position_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "title": "Device Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Read a device's resumable position"
+      },
+      "put": {
+        "description": "Last write wins; the position references canonical token identity.",
+        "operationId": "put_position_api_v1_documents__document_id__reading_position_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PositionPutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Set a device's resumable position"
+      }
+    },
+    "/api/v1/documents/{document_id}/reading/sessions": {
+      "post": {
+        "description": "Register a client-generated session idempotently; re-posting is a no-op.",
+        "operationId": "register_session_api_v1_documents__document_id__reading_sessions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Register a reading session"
+      }
+    },
+    "/api/v1/documents/{document_id}/reading/summary": {
+      "get": {
+        "description": "The versioned, rebuildable summary of one document's reading activity.",
+        "operationId": "get_summary_api_v1_documents__document_id__reading_summary_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SummaryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Read the derived reading summary"
       }
     },
     "/api/v1/documents/{document_id}/tokens": {

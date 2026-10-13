@@ -17,6 +17,7 @@ import {
   type TimingToken,
 } from "@rsvp/rsvp-engine";
 import { playbackTokens } from "@/lib/api";
+import { ReadingEventRecorder } from "@/lib/reading";
 import { SchedulerCore } from "@/workers/scheduler-core";
 
 export interface RsvpReaderProps {
@@ -104,6 +105,7 @@ export function RsvpReader({ documentId, initialWpm = 300 }: RsvpReaderProps) {
   const [driftWarning, setDriftWarning] = useState<string | null>(null);
   const transportRef = useRef<SchedulerTransport | null>(null);
   const planRef = useRef<TimingPlan | null>(null);
+  const recorderRef = useRef<ReadingEventRecorder | null>(null);
   const reducedMotion = useMemo(
     () =>
       typeof window !== "undefined" &&
@@ -192,6 +194,31 @@ export function RsvpReader({ documentId, initialWpm = 300 }: RsvpReaderProps) {
 
   useEffect(() => () => disposeTransport(), [disposeTransport]);
 
+  // The recorder exists only while a plan is being played; page hide flushes first (F3-04).
+  useEffect(() => {
+    if (playback.kind !== "ready") {
+      return;
+    }
+    const recorder = new ReadingEventRecorder({
+      documentId,
+      sessionId: crypto.randomUUID(),
+      deviceId: ensureDeviceId(),
+    });
+    recorderRef.current = recorder;
+    const onHide = () => void recorder.flush();
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      recorder.dispose();
+      void recorder.flush();
+      recorderRef.current = null;
+    };
+  }, [playback.kind, documentId]);
+
+  const trackEvent = useCallback((type: "playback_started" | "playback_paused" | "playback_ended" | "seek", version?: number) => {
+    recorderRef.current?.record(type, undefined, version);
+  }, []);
+
   const start = useCallback(
     (frameIndex = 0) => {
       const plan = planRef.current;
@@ -200,14 +227,16 @@ export function RsvpReader({ documentId, initialWpm = 300 }: RsvpReaderProps) {
       }
       send({ type: "start", plan, frameIndex });
       setPlaying(true);
+      trackEvent("playback_started");
     },
-    [send],
+    [send, trackEvent],
   );
 
   const pause = useCallback(() => {
     send({ type: "pause" });
     setPlaying(false);
-  }, [send]);
+    trackEvent("playback_paused");
+  }, [send, trackEvent]);
 
   const seek = useCallback(
     (frameIndex: number) => {
@@ -221,8 +250,9 @@ export function RsvpReader({ documentId, initialWpm = 300 }: RsvpReaderProps) {
       } else {
         setFrameIndex(clamped);
       }
+      trackEvent("seek");
     },
-    [playing, send],
+    [playing, send, trackEvent],
   );
 
   const changeWpm = useCallback(
@@ -368,4 +398,16 @@ export function RsvpReader({ documentId, initialWpm = 300 }: RsvpReaderProps) {
       />
     </div>
   );
+}
+
+/** A stable per-device identifier in localStorage; opaque to the server (F3-04). */
+export function ensureDeviceId(): string {
+  const key = "rsvp.device_id";
+  const existing = localStorage.getItem(key);
+  if (existing !== null) {
+    return existing;
+  }
+  const created = crypto.randomUUID();
+  localStorage.setItem(key, created);
+  return created;
 }

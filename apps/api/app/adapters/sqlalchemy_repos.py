@@ -19,9 +19,11 @@ interchangeable in tests and callers do not depend on which one is wired in.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from datetime import datetime
 
 from sqlalchemy import (
+    JSON,
     BigInteger,
     Boolean,
     CheckConstraint,
@@ -33,6 +35,7 @@ from sqlalchemy import (
     String,
     Text,
     Uuid,
+    func,
     select,
     text,
     update,
@@ -52,6 +55,15 @@ from app.domain.identity import (
 )
 from app.domain.ingestion import DocumentProcessing, DocumentProcessingStatus
 from app.domain.jobs import Job, JobStatus, JobType
+from app.domain.reading import (
+    SUMMARY_COMPUTATION_VERSION,
+    ReadingEvent,
+    ReadingMode,
+    ReadingPosition,
+    ReadingSession,
+    ReadingSummary,
+    TokenPosition,
+)
 from app.domain.uploads import (
     Document,
     ObjectReference,
@@ -1074,3 +1086,220 @@ class SqlAlchemyJobRepository:
             row.finished_at = job.finished_at
             row.last_error = job.last_error
             session.commit()
+
+
+class ReadingSessionRow(Base):
+    """The `reading_sessions` table: one client-generated session, registered idempotently."""
+
+    __tablename__ = "reading_sessions"
+
+    session_id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True)
+    document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("documents.id"), index=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), index=True)
+    device_id: Mapped[str] = mapped_column(String(128))
+    mode: Mapped[str] = mapped_column(String(16))
+    version: Mapped[int | None] = mapped_column(Integer())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ReadingPositionRow(Base):
+    """The `reading_positions` table: one device's current position per document (last write wins)."""
+
+    __tablename__ = "reading_positions"
+
+    document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("documents.id"), primary_key=True)
+    device_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), index=True)
+    version: Mapped[int] = mapped_column(Integer())
+    node_stable_id: Mapped[str] = mapped_column(String(64))
+    token_ordinal: Mapped[int] = mapped_column(Integer())
+    mode: Mapped[str] = mapped_column(String(16))
+    detail: Mapped[dict | None] = mapped_column(JSON())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ReadingEventRow(Base):
+    """The `reading_events` table: append-only. PK is the client event id; `(device, seq)` is the
+    per-device dedup key; there is no UPDATE path — history is never rewritten."""
+
+    __tablename__ = "reading_events"
+
+    event_id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True)
+    document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("documents.id"), index=True)
+    session_id: Mapped[uuid.UUID] = mapped_column(Uuid(), index=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"))
+    device_id: Mapped[str] = mapped_column(String(128))
+    seq: Mapped[int] = mapped_column(Integer())
+    type: Mapped[str] = mapped_column(String(32))
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    payload: Mapped[dict] = mapped_column(JSON(), server_default=text("'{}'"))
+    version: Mapped[int | None] = mapped_column(Integer())
+    is_late: Mapped[bool] = mapped_column(Boolean(), server_default=text("false"))
+
+    __table_args__ = (Index("uq_reading_events_device_seq", "device_id", "seq", unique=True),)
+
+
+# --- Reading sessions, positions, and the append-only event store (F3-04) ----------------------
+
+
+def _to_domain_position(row: ReadingPositionRow) -> ReadingPosition:
+    return ReadingPosition(
+        document_id=str(row.document_id),
+        tenant_id=str(row.tenant_id),
+        device_id=row.device_id,
+        position=TokenPosition(
+            version=row.version,
+            node_stable_id=row.node_stable_id,
+            token_ordinal=row.token_ordinal,
+            mode=ReadingMode(row.mode),
+            detail=row.detail,
+        ),
+        updated_at=row.updated_at,
+    )
+
+
+class SqlAlchemyReadingRepository:
+    """The durable reading store: idempotent batch ingest, per-device dedup, last-write positions."""
+
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    def register_session(self, session: ReadingSession) -> None:
+        with SqlSession(self._engine) as sql:
+            existing = sql.get(ReadingSessionRow, _as_uuid(session.session_id))
+            if existing is not None:
+                return
+            sql.add(
+                ReadingSessionRow(
+                    session_id=_as_uuid(session.session_id),
+                    document_id=_as_uuid(session.document_id),
+                    tenant_id=_as_uuid(session.tenant_id),
+                    device_id=session.device_id,
+                    mode=session.mode.value,
+                    version=session.version,
+                    created_at=session.created_at,
+                )
+            )
+            sql.commit()
+
+    def ingest_events(
+        self,
+        events: Sequence[ReadingEvent],
+        *,
+        recorded_at: datetime,
+    ) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
+        accepted: list[str] = []
+        duplicates: list[str] = []
+        late: list[str] = []
+        with SqlSession(self._engine) as sql:
+            # One watermark query per device in the batch: late is decided against the pre-batch
+            # high-water mark, exactly like the in-memory mirror.
+            watermarks: dict[str, int] = {}
+            device_ids = {event.device_id for event in events}
+            for device_id in device_ids:
+                watermark = sql.scalar(
+                    select(func.max(ReadingEventRow.seq)).where(ReadingEventRow.device_id == device_id)
+                )
+                watermarks[device_id] = int(watermark or 0)
+            for event in events:
+                # Idempotence is a database guarantee (PK + unique (device, seq)); an IntegrityError
+                # on either key means a retry of an already-stored event, reported as a duplicate.
+                try:
+                    is_late = event.seq <= watermarks.get(event.device_id, 0)
+                    sql.add(
+                        ReadingEventRow(
+                            event_id=_as_uuid(event.event_id),
+                            document_id=_as_uuid(event.document_id),
+                            session_id=_as_uuid(event.session_id),
+                            tenant_id=_as_uuid(event.tenant_id),
+                            device_id=event.device_id,
+                            seq=event.seq,
+                            type=event.type.value,
+                            occurred_at=event.occurred_at,
+                            recorded_at=recorded_at,
+                            payload=event.payload,
+                            version=event.version,
+                            is_late=is_late,
+                        )
+                    )
+                    sql.commit()
+                except IntegrityError:
+                    sql.rollback()
+                    duplicates.append(event.event_id)
+                    continue
+                accepted.append(event.event_id)
+                if is_late:
+                    late.append(event.event_id)
+                else:
+                    watermarks[event.device_id] = event.seq
+        return tuple(accepted), tuple(duplicates), tuple(late)
+
+    def upsert_position(self, position: ReadingPosition) -> None:
+        with SqlSession(self._engine) as sql:
+            row = sql.get(
+                ReadingPositionRow,
+                (_as_uuid(position.document_id), position.device_id),
+            )
+            if row is None:
+                sql.add(
+                    ReadingPositionRow(
+                        document_id=_as_uuid(position.document_id),
+                        device_id=position.device_id,
+                        tenant_id=_as_uuid(position.tenant_id),
+                        version=position.position.version,
+                        node_stable_id=position.position.node_stable_id,
+                        token_ordinal=position.position.token_ordinal,
+                        mode=position.position.mode.value,
+                        detail=position.position.detail,
+                        updated_at=position.updated_at,
+                    )
+                )
+            else:
+                row.version = position.position.version
+                row.node_stable_id = position.position.node_stable_id
+                row.token_ordinal = position.position.token_ordinal
+                row.mode = position.position.mode.value
+                row.detail = position.position.detail
+                row.updated_at = position.updated_at
+            sql.commit()
+
+    def get_position(self, document_id: str, device_id: str) -> ReadingPosition | None:
+        with SqlSession(self._engine) as sql:
+            row = sql.get(ReadingPositionRow, (_as_uuid(document_id), device_id))
+            return None if row is None else _to_domain_position(row)
+
+    def document_summary(self, document_id: str) -> ReadingSummary:
+        document_key = _as_uuid(document_id)
+        with SqlSession(self._engine) as sql:
+            session_count = (
+                sql.scalar(
+                    select(func.count())
+                    .select_from(ReadingSessionRow)
+                    .where(ReadingSessionRow.document_id == document_key)
+                )
+                or 0
+            )
+            event_rows = sql.scalars(
+                select(ReadingEventRow)
+                .where(ReadingEventRow.document_id == document_key)
+                .order_by(ReadingEventRow.occurred_at)
+            ).all()
+            position_rows = sql.scalars(
+                select(ReadingPositionRow).where(ReadingPositionRow.document_id == document_key)
+            ).all()
+        last_event_at = max((row.occurred_at for row in event_rows), default=None)
+        latest_position = (
+            max((_to_domain_position(row) for row in position_rows), key=lambda p: p.updated_at)
+            if position_rows
+            else None
+        )
+        return ReadingSummary(
+            document_id=document_id,
+            computation_version=SUMMARY_COMPUTATION_VERSION,
+            session_count=int(session_count),
+            event_count=len(event_rows),
+            devices=tuple(sorted({row.device_id for row in event_rows})),
+            latest_position=latest_position,
+            last_event_at=last_event_at,
+        )

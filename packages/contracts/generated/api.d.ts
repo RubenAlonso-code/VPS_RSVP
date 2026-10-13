@@ -285,6 +285,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/reading/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ingest a batch of reading events
+         * @description Batch ingest; retried batches are idempotent (duplicates reported, late accepted).
+         */
+        post: operations["ingest_events_api_v1_documents__document_id__reading_events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/reading/position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a device's resumable position
+         * @description 404 when the device has no position yet: an honest empty, not a fabricated start.
+         */
+        get: operations["get_position_api_v1_documents__document_id__reading_position_get"];
+        /**
+         * Set a device's resumable position
+         * @description Last write wins; the position references canonical token identity.
+         */
+        put: operations["put_position_api_v1_documents__document_id__reading_position_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/reading/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register a reading session
+         * @description Register a client-generated session idempotently; re-posting is a no-op.
+         */
+        post: operations["register_session_api_v1_documents__document_id__reading_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/reading/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the derived reading summary
+         * @description The versioned, rebuildable summary of one document's reading activity.
+         */
+        get: operations["get_summary_api_v1_documents__document_id__reading_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{document_id}/tokens": {
         parameters: {
             query?: never;
@@ -900,6 +984,38 @@ export interface components {
             request_id: string;
         };
         /**
+         * EventBatchRequest
+         * @description One batch of client-generated events, numbered per device.
+         */
+        EventBatchRequest: {
+            /** Device Id */
+            device_id: string;
+            /**
+             * Events
+             * @description Events with {id, seq, type, occurred_at, payload?, version?}.
+             */
+            events: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Session Id
+             * @description The session the events belong to (client UUID).
+             */
+            session_id: string;
+        };
+        /**
+         * EventBatchResult
+         * @description Per-event outcomes; `late` events were accepted but did not advance their device.
+         */
+        EventBatchResult: {
+            /** Accepted */
+            accepted: string[];
+            /** Duplicates */
+            duplicates: string[];
+            /** Late */
+            late: string[];
+        };
+        /**
          * HealthStatus
          * @description Liveness probe result.
          *
@@ -1105,6 +1221,56 @@ export interface components {
             version_id: string;
         };
         /**
+         * PositionPutRequest
+         * @description A resumable position anchored to canonical token identity.
+         */
+        PositionPutRequest: {
+            /**
+             * Detail
+             * @description Opaque mode-specific anchor detail.
+             */
+            detail?: {
+                [key: string]: unknown;
+            } | null;
+            /** Device Id */
+            device_id: string;
+            /**
+             * Mode
+             * @description 'traditional' or 'rsvp'.
+             */
+            mode: string;
+            /** Node Stable Id */
+            node_stable_id: string;
+            /** Token Ordinal */
+            token_ordinal: number;
+            /** Version */
+            version: number;
+        };
+        /**
+         * PositionResponse
+         * @description One device's current position, or 404 when it has none.
+         */
+        PositionResponse: {
+            /** Detail */
+            detail: {
+                [key: string]: unknown;
+            } | null;
+            /** Device Id */
+            device_id: string;
+            /** Document Id */
+            document_id: string;
+            /** Mode */
+            mode: string;
+            /** Node Stable Id */
+            node_stable_id: string;
+            /** Token Ordinal */
+            token_ordinal: number;
+            /** Updated At */
+            updated_at: string;
+            /** Version */
+            version: number;
+        };
+        /**
          * PresignedPart
          * @description One presigned PUT URL for one part of a multipart upload.
          *
@@ -1155,6 +1321,32 @@ export interface components {
             tenant_slug: string;
         };
         /**
+         * RegisterSessionRequest
+         * @description A client-generated session; re-posting the same session id is a no-op.
+         */
+        RegisterSessionRequest: {
+            /**
+             * Device Id
+             * @description Stable client device identifier.
+             */
+            device_id: string;
+            /**
+             * Mode
+             * @description The mode the session started in: 'traditional' or 'rsvp'.
+             */
+            mode: string;
+            /**
+             * Session Id
+             * @description Client-generated UUID session identity.
+             */
+            session_id: string;
+            /**
+             * Version
+             * @description The canonical version being read, when known.
+             */
+            version?: number | null;
+        };
+        /**
          * ReissuePartUrlsRequest
          * @description Request to re-issue presigned PUT URLs for parts of an active upload.
          */
@@ -1180,6 +1372,22 @@ export interface components {
              * @description Opaque identifier of the upload the URLs belong to.
              */
             upload_id: string;
+        };
+        /**
+         * SessionCreated
+         * @description The registered session, echoed with the server view.
+         */
+        SessionCreated: {
+            /** Device Id */
+            device_id: string;
+            /** Document Id */
+            document_id: string;
+            /** Mode */
+            mode: string;
+            /** Session Id */
+            session_id: string;
+            /** Version */
+            version: number | null;
         };
         /**
          * SessionStarted
@@ -1231,6 +1439,25 @@ export interface components {
              * @description Declared size of the original, in bytes. Over-quota declarations are refused.
              */
             expected_size_bytes: number;
+        };
+        /**
+         * SummaryResponse
+         * @description The derived, versioned reading summary.
+         */
+        SummaryResponse: {
+            /** Computation Version */
+            computation_version: string;
+            /** Devices */
+            devices: string[];
+            /** Document Id */
+            document_id: string;
+            /** Event Count */
+            event_count: number;
+            /** Last Event At */
+            last_event_at: string | null;
+            latest_position: components["schemas"]["PositionResponse"] | null;
+            /** Session Count */
+            session_count: number;
         };
         /**
          * TokenRangeResponse
@@ -1822,6 +2049,175 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentProcessingResponse"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    ingest_events_api_v1_documents__document_id__reading_events_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventBatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventBatchResult"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_position_api_v1_documents__document_id__reading_position_get: {
+        parameters: {
+            query: {
+                device_id: string;
+            };
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PositionResponse"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    put_position_api_v1_documents__document_id__reading_position_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PositionPutRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PositionResponse"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    register_session_api_v1_documents__document_id__reading_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionCreated"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_summary_api_v1_documents__document_id__reading_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SummaryResponse"];
                 };
             };
             /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
