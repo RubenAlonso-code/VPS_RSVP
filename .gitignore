@@ -43,3 +43,4 @@ tmp/
 .idea/
 .vscode/
 *.swp
+test-results/
