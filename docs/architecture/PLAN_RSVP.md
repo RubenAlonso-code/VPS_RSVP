@@ -370,7 +370,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Component tests; E2E library-to-reader flow; keyboard and sanitizer tests.
 - **Risks/notes:** Virtualization must not break focus, source navigation, or position restoration.
 
-## [ ] F3-02 — Implement deterministic RSVP timing and ORP engine
+## [x] F3-02 — Implement deterministic RSVP timing and ORP engine
 
 - **Objective:** Build a framework-independent engine for fixed WPM, chunking, ORP, and bounded punctuation/word adjustments.
 - **Prerequisites:** F2-02.
@@ -380,7 +380,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Unit/property tests; golden plans; boundary cases for zero/invalid WPM, abbreviations, decimals, dates, URLs, and multilingual text.
 - **Risks/notes:** Presented WPM and effective WPM differ when pauses apply; expose both rather than hiding the policy.
 
-## [ ] F3-03 — Build local Web Worker RSVP playback
+## [x] F3-03 — Build local Web Worker RSVP playback
 
 - **Objective:** Present timing plans locally without network-per-word jitter.
 - **Prerequisites:** F3-02, F0-03.

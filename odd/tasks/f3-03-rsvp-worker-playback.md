@@ -71,4 +71,4 @@ Plan source: `PLAN_RSVP.md` Fase 3, package F3-03. Prerequisite: F3-02 (engine) 
 
 - API suite: 488 passed / 37 skipped. Web suite: 29 passed (engine 27 + web 29 across packages).
 - `make ci`: all gates green (lint, typecheck, tests, contracts, secrets, audit).
-- Native review: lineage `review-<set-at-review-time>`; outcome recorded in the commit/PR trail.
+- Native review: lineage `review-d3bb160e0c85ff1e` (medium, review-reliability, budget 200) — APPROVED, authority burned; 5 informational findings (R3-empty-token-list-untested, R3-resume-full-duration, R3-token-cast-no-validation, R3-worker-drift-never-cleared, R3-worker-no-onerror) parked as future cleanup.
