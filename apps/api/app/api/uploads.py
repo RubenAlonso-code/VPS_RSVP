@@ -33,6 +33,7 @@ from app.api.schemas import (
     CompleteUploadRequest,
     CreateDocumentRequest,
     DocumentCreated,
+    PartStored,
     PresignedPart,
     ReissuedPartUrls,
     ReissuePartUrlsRequest,
@@ -141,6 +142,36 @@ def create_document(
         title=document.title,
         created_at=document.created_at.isoformat(),
     )
+
+
+@router.put(
+    "/api/v1/documents/{document_id}/uploads/{upload_id}/parts/{part_number}",
+    response_model=PartStored,
+    summary="Relay one part's bytes through the API (server-proxied path)",
+)
+async def put_part(
+    document_id: str,
+    upload_id: str,
+    part_number: int,
+    request: Request,
+    context: WriterDep,
+    uploads: UploadServiceDep,
+) -> PartStored:
+    """Store one part server-side; the browser cannot reach the private storage network.
+
+    The body is the raw part bytes (application/octet-stream). The returned ETag is exactly what
+    the completion call reports — the server never invents one.
+    """
+    data = await request.body()
+    with _domain_errors():
+        etag = uploads.put_part(
+            actor=context.actor,
+            upload_id=upload_id,
+            part_number=part_number,
+            data=data,
+            request_id=request_id_of(request),
+        )
+    return PartStored(part_number=part_number, etag=etag, size_bytes=len(data))
 
 
 @router.post(

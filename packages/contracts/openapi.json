@@ -1059,6 +1059,34 @@
         "title": "MeResponse",
         "type": "object"
       },
+      "PartStored": {
+        "additionalProperties": false,
+        "description": "Result of the server-proxied part PUT: the ETag the completion call must report (F3-06).",
+        "properties": {
+          "etag": {
+            "description": "The ETag storage assigned to the stored part.",
+            "title": "Etag",
+            "type": "string"
+          },
+          "part_number": {
+            "description": "The part number that was stored.",
+            "title": "Part Number",
+            "type": "integer"
+          },
+          "size_bytes": {
+            "description": "The part's byte length as received.",
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "part_number",
+          "etag",
+          "size_bytes"
+        ],
+        "title": "PartStored",
+        "type": "object"
+      },
       "PlaybackTokensResponse": {
         "description": "Every token of one version in presentation order, for the fixed-RSVP plan (F3-03).",
         "properties": {
@@ -2733,6 +2761,67 @@
           }
         },
         "summary": "Start a resumable upload for a document",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/uploads/{upload_id}/parts/{part_number}": {
+      "put": {
+        "description": "Store one part server-side; the browser cannot reach the private storage network.\n\nThe body is the raw part bytes (application/octet-stream). The returned ETag is exactly what\nthe completion call reports — the server never invents one.",
+        "operationId": "put_part_api_v1_documents__document_id__uploads__upload_id__parts__part_number__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "part_number",
+            "required": true,
+            "schema": {
+              "title": "Part Number",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "title": "Upload Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartStored"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Relay one part's bytes through the API (server-proxied path)",
         "tags": [
           "uploads"
         ]

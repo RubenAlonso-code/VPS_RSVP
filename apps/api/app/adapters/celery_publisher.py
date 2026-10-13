@@ -9,24 +9,38 @@ message is a pointer, not a payload; when a worker picks it up it loads the auth
 PostgreSQL through the job service. A stale, duplicated, or replayed message therefore cannot resurrect
 a decision the job row has already made: the guards refuse it.
 
-Routing: one queue per job type (`jobs.{job_type}`), so a slow or poisoned type cannot starve the
+Routing: one queue per job type (`jobs.{task_module}`), so a slow or poisoned type cannot starve the
 others and per-type attempt ceilings have a place to live. The task name follows the
-`app.workers.{job_type}.process` convention the worker modules register under (package scope decision
-5); the Celery app itself is injected, never imported here, so this module can be composed with any
-app — including a test app.
+`app.workers.{task_module}.process` convention the worker modules register under (package scope
+decision 5); the Celery app itself is injected, never imported here, so this module can be composed
+with any app — including a test app.
+
+The mapping from a `JobType` value to its worker module is explicit, not a template: the job-type
+vocabulary is open (`ingest_document`), while the worker modules are short and closed (`ingest`,
+`deleter`). A template over the raw value silently routes to a task nobody registers — exactly the
+gap the VS1 end-to-end journey exists to catch (package F3-06).
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from app.domain.jobs import Job
+from app.domain.jobs import Job, JobType
 
 if TYPE_CHECKING:
     from celery import Celery
 
-DEFAULT_TASK_NAME_TEMPLATE = "app.workers.{job_type}.process"
+DEFAULT_TASK_NAME_TEMPLATE = "app.workers.{task_module}.process"
 DEFAULT_QUEUE_PREFIX = "jobs"
+
+# Job type -> (worker module that registered the task, broker queue it consumes). The compose -Q
+# wiring consumes the queue names; the queue keeps its short F2-03 name (`jobs.delete`) even though
+# the module is `deleter`, so routing and consumption are pinned here, next to each other.
+_TASK_ROUTES: dict[JobType, tuple[str, str]] = {
+    JobType.DIAGNOSTIC: ("diagnostic", "diagnostic"),
+    JobType.INGEST_DOCUMENT: ("ingest", "ingest"),
+    JobType.DELETE_DOCUMENT: ("deleter", "delete"),
+}
 
 
 class CeleryJobPublisher:
@@ -44,10 +58,11 @@ class CeleryJobPublisher:
         self._queue_prefix = queue_prefix
 
     def publish(self, job: Job) -> None:
+        task_module, queue_name = _TASK_ROUTES[job.job_type]
         self._celery_app.send_task(
-            self._task_name_template.format(job_type=job.job_type.value),
+            self._task_name_template.format(task_module=task_module),
             args=[job.id],
-            queue=f"{self._queue_prefix}.{job.job_type.value}",
+            queue=f"{self._queue_prefix}.{queue_name}",
             headers=self._headers(job),
         )
 

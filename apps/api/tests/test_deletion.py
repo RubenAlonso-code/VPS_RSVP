@@ -29,6 +29,7 @@ import pytest
 from app.adapters.memory.audit import RecordingAuditLog
 from app.adapters.memory.identity import CountingIdGenerator, FixedClock
 from app.adapters.memory.jobs import InMemoryJobPublisher, InMemoryJobRepository
+from app.adapters.memory.reading import InMemoryReadingRepository
 from app.adapters.memory.storage import InMemoryObjectStorage
 from app.adapters.memory.uploads import (
     InMemoryDocumentDeletionRepository,
@@ -57,6 +58,14 @@ from app.domain.errors import AuthorizationDenied, InvalidValue
 from app.domain.identity import Role
 from app.domain.ingestion import DocumentProcessing, DocumentProcessingStatus
 from app.domain.jobs import is_retry_eligible
+from app.domain.reading import (
+    ReadingEvent,
+    ReadingEventType,
+    ReadingMode,
+    ReadingPosition,
+    ReadingSession,
+    TokenPosition,
+)
 from app.domain.uploads import (
     CommittedPart,
     ObjectReference,
@@ -294,6 +303,7 @@ class DeletionWorld:
     object_references: InMemoryObjectReferenceRepository
     processing: InMemoryDocumentProcessingRepository
     canonical: FakeCanonicalRepository
+    reading: InMemoryReadingRepository
     deletions: InMemoryDocumentDeletionRepository
     storage: ObjectStorage
     jobs: JobService
@@ -306,6 +316,7 @@ def build_deletion_world(*, storage: ObjectStorage | None = None) -> DeletionWor
     object_references = InMemoryObjectReferenceRepository()
     processing = InMemoryDocumentProcessingRepository()
     canonical = FakeCanonicalRepository()
+    reading = InMemoryReadingRepository()
     deletions = InMemoryDocumentDeletionRepository()
     resolved_storage = storage if storage is not None else InMemoryObjectStorage()
     audit = RecordingAuditLog()
@@ -324,6 +335,7 @@ def build_deletion_world(*, storage: ObjectStorage | None = None) -> DeletionWor
         object_references=object_references,
         processing=processing,
         canonical=canonical,
+        reading=reading,
         deletions=deletions,
         storage=resolved_storage,
         jobs=jobs,
@@ -343,6 +355,7 @@ def build_deletion_world(*, storage: ObjectStorage | None = None) -> DeletionWor
         object_references=object_references,
         processing=processing,
         canonical=canonical,
+        reading=reading,
         deletions=deletions,
         storage=resolved_storage,
         jobs=jobs,
@@ -420,6 +433,45 @@ def test_request_records_a_pending_tombstone_and_enqueues_the_sweep() -> None:
     assert again.job_id == requested.job_id
 
 
+def _seed_reading(world: DeletionWorld) -> None:
+    """Seed one session, one event, and one position on the world's document (F3-04 rows)."""
+    now = BASE_TIME
+    world.reading.register_session(
+        ReadingSession(
+            document_id=world.document_id,
+            tenant_id=TENANT,
+            session_id="sesion-1",
+            device_id="dev-1",
+            mode=ReadingMode.RSVP,
+            created_at=now,
+        )
+    )
+    world.reading.ingest_events(
+        [
+            ReadingEvent(
+                document_id=world.document_id,
+                tenant_id=TENANT,
+                session_id="sesion-1",
+                device_id="dev-1",
+                event_id="evento-1",
+                seq=1,
+                type=ReadingEventType.PLAYBACK_STARTED,
+                occurred_at=now,
+            )
+        ],
+        recorded_at=now,
+    )
+    world.reading.upsert_position(
+        ReadingPosition(
+            document_id=world.document_id,
+            tenant_id=TENANT,
+            device_id="dev-1",
+            position=TokenPosition(version=1, node_stable_id="n1", token_ordinal=0, mode=ReadingMode.RSVP),
+            updated_at=now,
+        )
+    )
+
+
 def test_request_denial_is_fixed_and_deterministic() -> None:
     world = build_deletion_world()
     stranger = _actor(user_id=STRANGER)
@@ -432,6 +484,9 @@ def test_request_denial_is_fixed_and_deterministic() -> None:
 def test_sweep_purges_everything_and_finalizes_the_report() -> None:
     world = build_deletion_world()
     reference = _seed_content(world)
+    # Reading data (F3-04) is part of the document: sessions, events, and positions must go with it,
+    # or the FK from reading_positions to documents refuses the delete (caught by the F3-06 E2E).
+    _seed_reading(world)
     world.storage.put_object(bucket=BUCKET, key=reference.key, data=b"contenido", content_type="text/plain")
     requested = world.service.request_deletion(actor=_actor(), document_id=world.document_id)
     assert requested.job_id is not None
@@ -443,6 +498,7 @@ def test_sweep_purges_everything_and_finalizes_the_report() -> None:
     assert report.objects_deleted == 1
     assert report.objects_deferred == 0
     assert report.uploads_deleted == 1
+    assert report.reading_rows_deleted == 3
     assert report.backups_pending is True
     # The document and its rows are really gone; the tombstone survives and is completed.
     assert world.documents.get(TENANT, world.document_id) is None

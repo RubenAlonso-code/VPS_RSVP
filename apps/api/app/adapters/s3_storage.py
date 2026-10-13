@@ -83,6 +83,16 @@ class S3ObjectStorage:
             )
         )
 
+    def upload_part(self, *, bucket: str, key: str, part_number: int, storage_upload_id: str, data: bytes) -> str:
+        response = self._client.upload_part(
+            Bucket=bucket,
+            Key=key,
+            UploadId=storage_upload_id,
+            PartNumber=part_number,
+            Body=data,
+        )
+        return str(response["ETag"])
+
     def complete_multipart_upload(
         self,
         *,

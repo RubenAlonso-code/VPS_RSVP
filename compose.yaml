@@ -155,10 +155,10 @@ services:
       - --concurrency=2
       # Per-type queues (ADR 0013): the worker consumes exactly the job types it implements, so a
       # new task type is opt-in at the deployment boundary, not implicit.
+      # Celery's -Q takes ONE comma-separated list; separate arguments are parsed as config
+      # key-value pairs and crash the worker at startup (found by the F3-06 E2E run).
       - -Q
-      - jobs.diagnostic
-      - jobs.ingest
-      - jobs.delete
+      - jobs.diagnostic,jobs.ingest,jobs.delete
     environment:
       APP_ENV: ${APP_ENV:-development}
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is missing — run make bootstrap}

@@ -227,6 +227,34 @@ class UploadService:
             assert_valid_part_number(part_number)
         return self._presign_parts(upload, part_numbers)
 
+    def put_part(
+        self,
+        *,
+        actor: Actor,
+        upload_id: str,
+        part_number: int,
+        data: bytes,
+        request_id: str | None = None,
+    ) -> str:
+        """Relay one part's bytes into storage server-side and return its ETag (F3-06).
+
+        The browser path behind the single-entrypoint proxy: the storage network is private, so the
+        API is the relay. Semantics match the presigned path — active, owned, unexpired, part number
+        in vocabulary — and the ETag is whatever storage assigned, never invented.
+        """
+        upload = self._owned_upload(actor, upload_id, action="put_part", request_id=request_id)
+        self._assert_active_and_unexpired(upload, action="put_part", request_id=request_id)
+        assert_valid_part_number(part_number)
+        key = upload_object_key(upload.tenant_id, upload.id)
+        assert upload.storage_upload_id is not None
+        return self._storage.upload_part(
+            bucket=self._bucket,
+            key=key,
+            part_number=part_number,
+            storage_upload_id=upload.storage_upload_id,
+            data=data,
+        )
+
     # ------------------------------------------------------------------ completing
 
     def complete_upload(

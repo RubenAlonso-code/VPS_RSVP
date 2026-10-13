@@ -49,6 +49,13 @@ class InMemoryObjectStorage:
             f"inmemory://{bucket}/{key}?uploadId={storage_upload_id}&partNumber={part_number}&expiresIn={ttl_seconds}"
         )
 
+    def upload_part(self, *, bucket: str, key: str, part_number: int, storage_upload_id: str, data: bytes) -> str:
+        multipart = self._multiparts.get((bucket, key, storage_upload_id))
+        if multipart is None:
+            raise ValueError("no such multipart upload")
+        multipart[part_number] = data
+        return f"etag-{part_number}-{len(data)}"
+
     def complete_multipart_upload(
         self, *, bucket: str, key: str, storage_upload_id: str, parts: Sequence[CommittedPart]
     ) -> None:

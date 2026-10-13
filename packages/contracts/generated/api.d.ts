@@ -412,6 +412,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/uploads/{upload_id}/parts/{part_number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Relay one part's bytes through the API (server-proxied path)
+         * @description Store one part server-side; the browser cannot reach the private storage network.
+         *
+         *     The body is the raw part bytes (application/octet-stream). The returned ETag is exactly what
+         *     the completion call reports — the server never invents one.
+         */
+        put: operations["put_part_api_v1_documents__document_id__uploads__upload_id__parts__part_number__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs": {
         parameters: {
             query?: never;
@@ -1201,6 +1224,27 @@ export interface components {
              * @description Opaque identifier of the authenticated user.
              */
             user_id: string;
+        };
+        /**
+         * PartStored
+         * @description Result of the server-proxied part PUT: the ETag the completion call must report (F3-06).
+         */
+        PartStored: {
+            /**
+             * Etag
+             * @description The ETag storage assigned to the stored part.
+             */
+            etag: string;
+            /**
+             * Part Number
+             * @description The part number that was stored.
+             */
+            part_number: number;
+            /**
+             * Size Bytes
+             * @description The part's byte length as received.
+             */
+            size_bytes: number;
         };
         /**
          * PlaybackTokensResponse
@@ -2284,6 +2328,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UploadStarted"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    put_part_api_v1_documents__document_id__uploads__upload_id__parts__part_number__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+                part_number: number;
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartStored"];
                 };
             };
             /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */

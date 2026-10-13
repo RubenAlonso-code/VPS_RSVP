@@ -72,6 +72,7 @@ class DeletionReport:
     tokens_deleted: int = 0
     references_deleted: int = 0
     uploads_deleted: int = 0
+    reading_rows_deleted: int = 0
     objects_deleted: int = 0
     objects_deferred: int = 0
     backups_pending: bool = True

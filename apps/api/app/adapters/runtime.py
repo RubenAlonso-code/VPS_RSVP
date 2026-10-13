@@ -393,6 +393,7 @@ def build_deletion_service(
         ),
         processing=SqlAlchemyDocumentProcessingRepository(engine) if engine else InMemoryDocumentProcessingRepository(),
         canonical=canonical_repo,
+        reading=SqlAlchemyReadingRepository(engine) if engine else InMemoryReadingRepository(),
         deletions=deletions
         if deletions is not None
         else (SqlAlchemyDocumentDeletionRepository(engine) if engine else InMemoryDocumentDeletionRepository()),

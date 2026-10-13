@@ -36,6 +36,7 @@ from app.application.ports import (
     IdGenerator,
     ObjectReferenceRepository,
     ObjectStorage,
+    ReadingRepository,
     UploadRepository,
 )
 from app.domain.authorization import Actor
@@ -67,6 +68,7 @@ class DeletionService:
         object_references: ObjectReferenceRepository,
         processing: DocumentProcessingRepository,
         canonical: CanonicalRepository,
+        reading: ReadingRepository,
         deletions: DocumentDeletionRepository,
         storage: ObjectStorage,
         jobs: JobService,
@@ -80,6 +82,7 @@ class DeletionService:
         self._object_references = object_references
         self._processing = processing
         self._canonical = canonical
+        self._reading = reading
         self._deletions = deletions
         self._storage = storage
         self._jobs = jobs
@@ -249,6 +252,9 @@ class DeletionService:
                     objects_deleted += 1
 
             uploads_deleted = self._uploads.delete_for_document(tenant_id, document_id)
+            # Reading rows (sessions, events, positions) reference the document; they go before the
+            # document row or the FK refuses the delete (caught by the F3-06 E2E journey).
+            reading_rows_deleted = self._reading.delete_for_document(tenant_id, document_id)
             self._documents.delete(tenant_id, document_id)
 
             report = DeletionReport(
@@ -256,6 +262,7 @@ class DeletionService:
                 tokens_deleted=tokens_deleted,
                 references_deleted=len(removed),
                 uploads_deleted=uploads_deleted,
+                reading_rows_deleted=reading_rows_deleted,
                 objects_deleted=objects_deleted,
                 objects_deferred=objects_deferred,
                 backups_pending=True,

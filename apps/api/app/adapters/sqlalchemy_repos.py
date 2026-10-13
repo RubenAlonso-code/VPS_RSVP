@@ -35,6 +35,7 @@ from sqlalchemy import (
     String,
     Text,
     Uuid,
+    delete,
     func,
     select,
     text,
@@ -1303,3 +1304,24 @@ class SqlAlchemyReadingRepository:
             latest_position=latest_position,
             last_event_at=last_event_at,
         )
+
+    def delete_for_document(self, tenant_id: str, document_id: str) -> int:
+        """Remove every reading row of one document (events, positions, sessions); idempotent."""
+        document_uuid = _as_uuid(document_id)
+        with SqlSession(self._engine) as sql:
+            events_removed = sql.execute(delete(ReadingEventRow).where(ReadingEventRow.document_id == document_uuid))
+            positions_removed = sql.execute(
+                delete(ReadingPositionRow).where(ReadingPositionRow.document_id == document_uuid)
+            )
+            sessions_removed = sql.execute(
+                delete(ReadingSessionRow).where(ReadingSessionRow.document_id == document_uuid)
+            )
+            sql.commit()
+            # `rowcount` is typed loosely on Result but is always an int for a DELETE (same pattern
+            # as the processing sweep above).
+            removed = (
+                int(getattr(events_removed, "rowcount", 0))
+                + int(getattr(positions_removed, "rowcount", 0))
+                + int(getattr(sessions_removed, "rowcount", 0))
+            )
+            return int(removed)

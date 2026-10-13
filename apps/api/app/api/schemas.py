@@ -221,6 +221,16 @@ class UploadStarted(BaseModel):
     parts: list[PresignedPart] = Field(description="One presigned PUT URL per expected part.")
 
 
+class PartStored(BaseModel):
+    """Result of the server-proxied part PUT: the ETag the completion call must report (F3-06)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    part_number: int = Field(description="The part number that was stored.")
+    etag: str = Field(description="The ETag storage assigned to the stored part.")
+    size_bytes: int = Field(description="The part's byte length as received.")
+
+
 class ReissuePartUrlsRequest(BaseModel):
     """Request to re-issue presigned PUT URLs for parts of an active upload."""
 

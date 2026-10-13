@@ -180,6 +180,23 @@ class ObjectStorage(Protocol):
         """Return a short-lived presigned PUT URL for one part of a multipart upload."""
         ...
 
+    def upload_part(
+        self,
+        *,
+        bucket: str,
+        key: str,
+        part_number: int,
+        storage_upload_id: str,
+        data: bytes,
+    ) -> str:
+        """Upload one part's bytes server-side and return the storage-assigned ETag.
+
+        The server-proxied path (F3-06): a browser behind the single-entrypoint proxy cannot reach
+        the private storage network, so the API relays the bytes and hands back the ETag the
+        completion call must report. Signature-equivalent to the presigned path, one hop more.
+        """
+        ...
+
     def complete_multipart_upload(
         self,
         *,
@@ -583,4 +600,13 @@ class ReadingRepository(Protocol):
 
     def document_summary(self, document_id: str) -> ReadingSummary:
         """Recompute the derived summary for one document from the event store."""
+        ...
+
+    def delete_for_document(self, tenant_id: str, document_id: str) -> int:
+        """Remove every reading row (sessions, events, positions) of one document; return the count.
+
+        The deletion sweep (F2-05) calls this before the document row goes away: the FK from
+        `reading_positions` to `documents` would otherwise make the sweep fail (found by the VS1
+        end-to-end journey, package F3-06). Idempotent, like every sweep step.
+        """
         ...

@@ -48,6 +48,7 @@ from app.adapters.sqlalchemy_repos import (
     SqlAlchemyDocumentRepository,
     SqlAlchemyJobRepository,
     SqlAlchemyObjectReferenceRepository,
+    SqlAlchemyReadingRepository,
     SqlAlchemyTenantRepository,
     SqlAlchemyUploadRepository,
     SqlAlchemyUserRepository,
@@ -216,6 +217,7 @@ class DeletionContainerTest(unittest.TestCase):
         references = SqlAlchemyObjectReferenceRepository(self.engine)
         processing = SqlAlchemyDocumentProcessingRepository(self.engine)
         canonical = SqlAlchemyCanonicalRepository(self.engine)
+        reading = SqlAlchemyReadingRepository(self.engine)
         deletions = SqlAlchemyDocumentDeletionRepository(self.engine)
         resolved_storage = storage if storage is not None else InMemoryObjectStorage()
         audit = RecordingAuditLog()
@@ -234,6 +236,7 @@ class DeletionContainerTest(unittest.TestCase):
             object_references=references,
             processing=processing,
             canonical=canonical,
+            reading=reading,
             deletions=deletions,
             storage=resolved_storage,
             jobs=jobs,

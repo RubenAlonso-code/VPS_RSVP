@@ -433,3 +433,36 @@ def test_upload_keys_stay_inside_the_tenant_prefix(harness, tenants) -> None:
     assert upload_prefix(tenants.second_actor.tenant_id, started.upload.id) != upload_prefix(
         tenants.first_actor.tenant_id, started.upload.id
     )
+
+
+# --------------------------------------------------------------------- server-proxied parts (F3-06)
+
+
+def test_put_part_stores_the_bytes_and_returns_a_usable_etag(harness, tenants) -> None:
+    document = make_document(harness, tenants.first_actor)
+    started = start_upload(harness, tenants.first_actor, document.id)
+
+    etag = harness.service.put_part(
+        actor=tenants.first_actor, upload_id=started.upload.id, part_number=1, data=bytes([9]) * 512
+    )
+
+    assert etag
+    committed = [CommittedPart(part_number=1, etag=etag)]
+    completed = harness.service.complete_upload(actor=tenants.first_actor, upload_id=started.upload.id, parts=committed)
+    assert completed.upload.bytes_received == 512
+    import hashlib
+
+    assert completed.object_reference.sha256_hex == hashlib.sha256(bytes([9]) * 512).hexdigest()
+
+
+def test_put_part_refuses_strangers_expired_uploads_and_bad_part_numbers(harness, tenants) -> None:
+    document = make_document(harness, tenants.first_actor)
+    started = start_upload(harness, tenants.first_actor, document.id)
+    with pytest.raises(AuthorizationDenied):
+        harness.service.put_part(actor=tenants.second_actor, upload_id=started.upload.id, part_number=1, data=b"x")
+    harness.clock.advance(TTL_PLUS_ONE)
+    with pytest.raises(UploadExpired):
+        harness.service.put_part(actor=tenants.first_actor, upload_id=started.upload.id, part_number=1, data=b"x")
+    fresh = start_upload(harness, tenants.first_actor, make_document(harness, tenants.first_actor).id)
+    with pytest.raises(InvalidValue):
+        harness.service.put_part(actor=tenants.first_actor, upload_id=fresh.upload.id, part_number=0, data=b"x")

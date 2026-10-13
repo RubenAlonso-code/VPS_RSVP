@@ -64,6 +64,20 @@ class InMemoryReadingRepository:
     def get_position(self, document_id: str, device_id: str) -> ReadingPosition | None:
         return self._positions.get((document_id, device_id))
 
+    def delete_for_document(self, tenant_id: str, document_id: str) -> int:
+        removed = 0
+        for event_id in [e.event_id for e in self._events.values() if e.document_id == document_id]:
+            event = self._events.pop(event_id)
+            self._device_seqs.pop((event.device_id, event.seq), None)
+            removed += 1
+        for session_id in [s.session_id for s in self._sessions.values() if s.document_id == document_id]:
+            self._sessions.pop(session_id, None)
+            removed += 1
+        for key in [k for k, p in self._positions.items() if p.document_id == document_id]:
+            self._positions.pop(key, None)
+            removed += 1
+        return removed
+
     def document_summary(self, document_id: str) -> ReadingSummary:
         events = [e for e in self._events.values() if e.document_id == document_id]
         sessions = [s for s in self._sessions.values() if s.document_id == document_id]
