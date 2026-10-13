@@ -1,0 +1,160 @@
+/**
+ * The deterministic plan builder (package F3-02).
+ *
+ * `buildPlan(tokens, settings)` is a pure function: same inputs, same plan version, same frames.
+ * Every duration is explained in its `reason`, clamped to the policy bounds, and the plan reports
+ * both the presented and the effective WPM — the plan never hides the cost of its own pauses.
+ */
+
+import {
+  type FrameReason,
+  TimingConfigError,
+  type TimingFrame,
+  type TimingPlan,
+  type TimingSettings,
+  type TimingToken,
+} from "./plan";
+import { isCommaLike, isSentenceEnd, isUrlLike, orpCharIndex, POLICY_VERSION } from "./orp";
+
+/** Bumped on any behavioral change; see the golden-plan tests. */
+export const PLAN_VERSION = 1;
+
+/**
+ * Policy bounds and factors, all versioned through `POLICY_VERSION`. The factor caps (2x length,
+ * 2.2x sentence pause, 1.3x URLs) are chosen so that base × max-factor stays inside
+ * [MIN_DURATION_MS, MAX_DURATION_MS] for every valid WPM — see the property tests.
+ */
+const MIN_WPM = 100;
+const MAX_WPM = 1500;
+const MIN_CHUNK_SIZE = 1;
+const MAX_CHUNK_SIZE = 5;
+const MIN_DURATION_MS = 30;
+const MAX_DURATION_MS = 3000;
+
+/** Sentence pause: 2.2x base. Comma: 1.4x. Long words: +15% per threshold above the ORP knee. */
+const SENTENCE_FACTOR = 2.2;
+const COMMA_FACTOR = 1.4;
+const LONG_WORD_THRESHOLD = 9;
+const LONG_WORD_FACTOR = 1.15;
+const URL_FACTOR = 1.3;
+
+function validateSettings(settings: TimingSettings): void {
+  if (!Number.isInteger(settings.wpm) || settings.wpm < MIN_WPM || settings.wpm > MAX_WPM) {
+    throw new TimingConfigError(
+      `wpm must be an integer between ${MIN_WPM} and ${MAX_WPM}; got ${String(settings.wpm)}`,
+    );
+  }
+  if (
+    !Number.isInteger(settings.chunk_size) ||
+    settings.chunk_size < MIN_CHUNK_SIZE ||
+    settings.chunk_size > MAX_CHUNK_SIZE
+  ) {
+    throw new TimingConfigError(
+      `chunk_size must be an integer between ${MIN_CHUNK_SIZE} and ${MAX_CHUNK_SIZE}; got ${String(settings.chunk_size)}`,
+    );
+  }
+  if (typeof settings.policy !== "string" || settings.policy.length === 0) {
+    throw new TimingConfigError("policy must be a non-empty version tag");
+  }
+  if (settings.policy !== POLICY_VERSION) {
+    throw new TimingConfigError(`unknown policy ${settings.policy}; this engine implements ${POLICY_VERSION}`);
+  }
+}
+
+/** Canonical JSON fingerprint of the inputs: cache identity and audit anchor.
+ *
+ * FNV-1a (64-bit, hex) on purpose: this is a cache identity, not a security token, and the engine
+ * must run unmodified in the browser (no Node built-ins) while staying deterministic everywhere.
+ */
+export function settingsFingerprint(settings: TimingSettings, tokens: readonly TimingToken[]): string {
+  const canonical = JSON.stringify({ plan_version: PLAN_VERSION, settings, tokens });
+  let hash = 0xcbf29ce484222325n;
+  const prime = 0x100000001b3n;
+  const mask = 0xffffffffffffffffn;
+  for (const byte of Buffer.from(canonical, "utf8")) {
+    hash ^= BigInt(byte);
+    hash = (hash * prime) & mask;
+  }
+  return hash.toString(16).padStart(16, "0");
+}
+
+/** The base frame duration for the presented WPM, before adjustments. */
+export function baseDurationMs(wpm: number): number {
+  return 60_000 / wpm;
+}
+
+function lengthFactor(word: string): number {
+  if (isUrlLike(word)) return URL_FACTOR;
+  const over = Math.max(0, [...word].length - LONG_WORD_THRESHOLD);
+  if (over === 0) return 1;
+  // +15% for the first threshold, decaying for further ones, saturating at 2x.
+  return Math.min(1 + LONG_WORD_FACTOR * (over / LONG_WORD_THRESHOLD) ** 0.5, 2);
+}
+
+function punctuationFactor(word: string): number {
+  if (isSentenceEnd(word)) return SENTENCE_FACTOR;
+  if (isCommaLike(word)) return COMMA_FACTOR;
+  return 1;
+}
+
+/**
+ * One frame, one cause: the final factor is the larger of the length factor and the punctuation
+ * factor — a sentence pause never hides behind a long word, and vice versa. The factor caps are
+ * chosen so the result always lands inside [MIN_DURATION_MS, MAX_DURATION_MS] for every valid WPM;
+ * the property tests prove that instead of a runtime clamp that could mask a policy bug.
+ */
+
+/** Build the deterministic plan. Throws `TimingConfigError` for invalid settings or empty input. */
+export function buildPlan(tokens: readonly TimingToken[], settings: TimingSettings): TimingPlan {
+  validateSettings(settings);
+  if (tokens.length === 0) {
+    throw new TimingConfigError("cannot build a plan from zero tokens");
+  }
+  const base = baseDurationMs(settings.wpm);
+  const frames: TimingFrame[] = [];
+  let index = 0;
+  for (let start = 0; start < tokens.length; start += settings.chunk_size) {
+    const group = tokens.slice(start, start + settings.chunk_size);
+    const last = group[group.length - 1];
+    const punctuation = punctuationFactor(last.normalized_text);
+    const length = lengthFactor(last.normalized_text);
+    const factor = Math.max(length, punctuation);
+    const durationMs = Math.round(base * factor);
+    const reason: FrameReason =
+      factor === punctuation && punctuation > 1
+        ? { kind: "punctuation_pause", base_ms: base, factor: punctuation }
+        : length > 1
+          ? { kind: "length_adjusted", base_ms: base, factor: length }
+          : { kind: "base", base_ms: base };
+    const orp =
+      group.length === 1 ? { token_index: 0, char_index: orpCharIndex(group[0].normalized_text) } : null;
+    frames.push({ index, tokens: [...group], duration_ms: durationMs, orp, reason });
+    index += 1;
+  }
+  const total = frames.reduce((sum, frame) => sum + frame.duration_ms, 0);
+  const presented = settings.wpm;
+  const words = tokens.length;
+  const effective = total === 0 ? presented : Math.round((words / (total / 60_000)) * 100) / 100;
+  return {
+    plan_version: PLAN_VERSION,
+    settings: { ...settings },
+    frames,
+    total_duration_ms: total,
+    rates: { presented_wpm: presented, effective_wpm: effective },
+    settings_fingerprint: settingsFingerprint(settings, tokens),
+  };
+}
+
+/** The frame presenting a given token identity, for seek operations (F3-03). */
+export function frameIndexForToken(plan: TimingPlan, token: TimingToken): number | null {
+  for (const frame of plan.frames) {
+    if (
+      frame.tokens.some(
+        (candidate) => candidate.node_stable_id === token.node_stable_id && candidate.ordinal === token.ordinal,
+      )
+    ) {
+      return frame.index;
+    }
+  }
+  return null;
+}

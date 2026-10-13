@@ -31,6 +31,9 @@
       ],
       "@rsvp/contracts/generated/canonical": [
         "../../packages/contracts/generated/canonical.d.ts"
+      ],
+      "@rsvp/rsvp-engine": [
+        "../../packages/rsvp-engine/src/index.ts"
       ]
     }
   },

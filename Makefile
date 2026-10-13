@@ -136,6 +136,8 @@ test: $(VENV)/.installed ## Run every test suite
 	@python3 packages/contracts/tests/test_compatibility.py
 	@echo "-- fixture tests"
 	@python3 packages/test-fixtures/tests/test_fixtures.py
+	@echo "-- RSVP engine tests"
+	@(cd packages/rsvp-engine && npx vitest run)
 	@echo "-- API tests"
 	@PYTHONPATH=apps/api $(PY)/python -m pytest apps/api/tests -q
 

@@ -16,6 +16,7 @@ export default defineConfig({
     alias: {
       "@": path.resolve(__dirname),
       "@rsvp/contracts/generated/canonical": path.resolve(__dirname, "../../packages/contracts/generated/canonical.d.ts"),
+      "@rsvp/rsvp-engine": path.resolve(__dirname, "../../packages/rsvp-engine/src/index.ts"),
       "@rsvp/contracts": path.resolve(__dirname, "../../packages/contracts/generated/api.d.ts"),
     },
   },
