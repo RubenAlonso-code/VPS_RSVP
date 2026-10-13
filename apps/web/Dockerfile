@@ -21,6 +21,8 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /repo/apps/web/node_modules ./node_modules
 COPY apps/web/ ./
 COPY packages/contracts/ /repo/packages/contracts/
+# The RSVP timing engine is a source-only workspace package (F3-02): copy it like the contracts.
+COPY packages/rsvp-engine/ /repo/packages/rsvp-engine/
 RUN npm run build
 
 FROM node:22-alpine AS runner

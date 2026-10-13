@@ -218,3 +218,28 @@
   justify-content: center;
   margin-bottom: 1rem;
 }
+
+.rsvp-upload-section {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid #ddd;
+}
+
+.rsvp-delete-button {
+  color: #8b1a1a;
+  border: 1px solid #c99;
+  border-radius: 4px;
+  background: none;
+  padding: 0.25rem 0.75rem;
+  cursor: pointer;
+}
+
+.rsvp-delete-confirm {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.rsvp-delete-error {
+  color: #8b1a1a;
+}

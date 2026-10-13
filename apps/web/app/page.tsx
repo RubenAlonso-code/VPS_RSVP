@@ -8,6 +8,7 @@
 "use client";
 
 import { DocumentLibrary } from "@/features/library/DocumentLibrary";
+import { UploadForm } from "@/features/library/UploadForm";
 import { API_BASE_URL } from "@/lib/config";
 
 export default function LibraryPage() {
@@ -20,6 +21,10 @@ export default function LibraryPage() {
         </nav>
       </header>
       <DocumentLibrary baseUrl={API_BASE_URL} />
+      <section aria-label="Subir documento" className="rsvp-upload-section">
+        <h2>Subir un documento</h2>
+        <UploadForm />
+      </section>
     </main>
   );
 }

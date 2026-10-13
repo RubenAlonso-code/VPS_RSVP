@@ -75,7 +75,7 @@ export function DocumentLibrary({ baseUrl }: DocumentLibraryProps) {
   return (
     <ul className="rsvp-library" aria-label="Documentos">
       {state.documents.map((document) => (
-        <li key={document.document_id} className="rsvp-library-row">
+        <li key={document.document_id} className="rsvp-library-row" data-testid={`document-row-${document.document_id}`}>
           <Link href={`/documents/${document.document_id}`} className="rsvp-library-link">
             <span className="rsvp-library-title">{document.title}</span>
             <span className={`rsvp-library-status rsvp-status-${document.processing_status ?? "none"}`}>

@@ -12,6 +12,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 
+import { DeleteDocumentButton } from "@/features/library/DeleteDocumentButton";
+import { ProcessingGate, useProcessingGate } from "@/features/library/useProcessingGate";
 import { TraditionalReader } from "@/features/reader/TraditionalReader";
 import { API_BASE_URL } from "@/lib/config";
 
@@ -19,6 +21,7 @@ function ReaderPage() {
   const searchParams = useSearchParams();
   const documentId = useDocumentId();
   const at = searchParams.get("at");
+  const gate = useProcessingGate(API_BASE_URL, documentId ?? "");
   if (documentId === null) {
     return <p role="alert">Falta el identificador del documento.</p>;
   }
@@ -31,8 +34,12 @@ function ReaderPage() {
             Copiar posición
           </Link>
         ) : null}
+        <DeleteDocumentButton documentId={documentId} />
       </nav>
-      <TraditionalReader baseUrl={API_BASE_URL} documentId={documentId} initialAnchor={at} />
+      <ProcessingGate state={gate} />
+      {gate.kind === "ready" ? (
+        <TraditionalReader baseUrl={API_BASE_URL} documentId={documentId} initialAnchor={at} />
+      ) : null}
     </main>
   );
 }

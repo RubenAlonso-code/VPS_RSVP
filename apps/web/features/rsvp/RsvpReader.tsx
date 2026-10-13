@@ -20,6 +20,7 @@ import { playbackTokens } from "@/lib/api";
 import { ReadingEventRecorder } from "@/lib/reading";
 import { ModeSwitch } from "@/features/reading/ModeSwitch";
 import { frameToNodeAnchor, nodeToFrameIndex } from "@/features/reading/mode-sync";
+import { csrfWriteHeaders } from "@/lib/config";
 import { SchedulerCore } from "@/workers/scheduler-core";
 
 export interface RsvpReaderProps {
@@ -257,7 +258,7 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
       }
       void fetch(`/api/v1/documents/${encodeURIComponent(documentId)}/reading/position`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: csrfWriteHeaders({ "Content-Type": "application/json" }),
         credentials: "include",
         body: JSON.stringify({
           device_id: ensureDeviceId(),
