@@ -68,4 +68,4 @@ Plan source: `PLAN_RSVP.md` Fase 3, package F3-04. Prerequisites: F1-02, F3-01, 
 - Deliberate failure (RED): removing the `(device_id, seq)` dedup key from the in-memory repo made
   `test_same_sequence_with_a_new_event_id_is_a_duplicate` fail; reverted and GREEN. The same
   guarantee in SQL is the `uq_reading_events_device_seq` unique index (IntegrityError → duplicate).
-- Native review: lineage recorded at review time; outcome in the commit/PR trail.
+- Native review: lineage `review-066b1f018b6d513b` (medium, review-reliability, budget 200) — APPROVED, authority burned; 8 informational findings (WARNINGs: pagehide-flush-lossy, position-race, retry-timer-untracked, sql-dedup-catchall; SUGGESTIONs: container-audit-expr, dead-seq-base, localstorage-guard, playback-ended-unwired) parked as future cleanup.

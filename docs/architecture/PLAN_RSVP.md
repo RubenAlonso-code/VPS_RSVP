@@ -390,7 +390,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Browser timing tests under idle and stressed main thread; visibility change; reconnect; accessibility smoke tests.
 - **Risks/notes:** CI timing thresholds must detect systematic drift without assuming deterministic shared-runner scheduling.
 
-## [ ] F3-04 — Persist sessions, positions, and append-only events
+## [x] F3-04 — Persist sessions, positions, and append-only events
 
 - **Objective:** Capture resumable progress and behavior without making analytics a prerequisite for reading.
 - **Prerequisites:** F1-02, F3-01, F3-03.
