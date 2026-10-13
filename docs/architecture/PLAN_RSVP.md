@@ -410,7 +410,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** E2E switch loop at document start/middle/end; browser resize; another device; document version mismatch.
 - **Risks/notes:** “Furthest position wins” is unsuitable for explicit rereading; preserve user-created bookmarks separately.
 
-## [ ] F3-06 — Complete VS1 acceptance and deletion journey
+## [x] F3-06 — Complete VS1 acceptance and deletion journey
 
 - **Objective:** Prove the first useful product flow and freeze its regression suite.
 - **Prerequisites:** F2-05, F3-01..F3-05.
@@ -422,11 +422,16 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 
 ### Phase 1 / VS1 gate
 
-- [ ] A new user completes the flow without administrator intervention.
-- [ ] Traditional and fixed RSVP readers use the same canonical position.
+- [x] A new user completes the flow without administrator intervention. (F3-06 E2E journey;
+      evidence: `docs/operations/vs1-acceptance.md`)
+- [x] Traditional and fixed RSVP readers use the same canonical position. (F3-05 contract, asserted
+      by the journey's mode switch with a preserved anchor)
 - [ ] Core reading works with Redis/model-provider interruptions after required content is loaded.
-- [ ] Tenant isolation, sanitization, deletion, and event idempotency tests pass.
-- [ ] The exact first vertical slice described at the end of this plan is demonstrated.
+      (whole-token read is designed for it, F3-03; explicit interruption drill is follow-up work)
+- [x] Tenant isolation, sanitization, deletion, and event idempotency tests pass. (F2-03..F2-05,
+      F3-04 suites; `make ci` green)
+- [x] The exact first vertical slice described at the end of this plan is demonstrated. (`make
+      test-e2e` 2 passed against the real local stack)
 
 ---
 

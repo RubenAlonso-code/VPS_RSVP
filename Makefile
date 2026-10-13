@@ -232,15 +232,18 @@ test-reading: ## Run the reading-store container tests against the compose Postg
 	$(COMPOSE) build api
 	$(COMPOSE) run --rm --no-deps -T -v "$(PWD)/apps/api:/src:ro" api sh -c "cd /src && python tests/test_reading_container.py"
 
-# Targets whose dependencies arrive in a later package. They fail loudly instead of doing nothing,
-# so that a documented command never silently succeeds without effect.
+# The VS1 browser acceptance journey (package F3-06): it drives the real compose stack, so it
+# requires the stack to be up (`make up`) and rebuilds nothing itself.
+BASE_URL ?= http://127.0.0.1:8080
 
-test-e2e:
-	@echo "ERROR: 'make $@' is not implemented yet."; \
-	echo "       Browser acceptance tests need the reading interface, which arrives with Phase 1C."; \
-	exit 1
+test-e2e: ## Run the Playwright VS1 acceptance journey against the running compose stack
+	npx playwright install --with-deps chromium > /dev/null 2>&1 || true
+	E2E_BASE_URL=$(BASE_URL) npx playwright test e2e/vs1.spec.ts
 
-test-smoke:
-	@echo "ERROR: 'make test-smoke' is not implemented yet."; \
-	echo "       Use 'make health' for now; end-to-end smoke tests arrive with the reading interface."; \
-	exit 1
+test-smoke: ## Check that the composed stack is alive (proxy health)
+	@echo "Checking $(BASE_URL)/api/healthz ..."
+	@code=$$(curl -s -o /dev/null -w "%{http_code}" $(BASE_URL)/api/healthz); \
+	if [ "$$code" != "200" ]; then \
+		echo "FAIL: /api/healthz answered $$code (is the stack up? 'make up')"; exit 1; \
+	fi; \
+	echo "OK: stack healthy"

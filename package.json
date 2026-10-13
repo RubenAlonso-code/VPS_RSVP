@@ -1,0 +1,25 @@
+{
+  "name": "rsvp",
+  "version": "1.0.0",
+  "description": "Adaptive RSVP Learning Platform: an AI-assisted platform for learning, practising, and measuring reading with Rapid Serial Visual Presentation and traditional page reading. Its goal is a sustainable personal reading range that balances speed, comprehension, retention, and fatigue — not maximum words per minute.",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RubenAlonso-code/VPS_RSVP.git"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/RubenAlonso-code/VPS_RSVP/issues"
+  },
+  "homepage": "https://github.com/RubenAlonso-code/VPS_RSVP#readme",
+  "devDependencies": {
+    "@playwright/test": "^1.64.0"
+  }
+}
