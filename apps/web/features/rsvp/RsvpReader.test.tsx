@@ -16,9 +16,9 @@ vi.mock("@/lib/api", () => ({
       { node_stable_id: "n1", ordinal: 0, span: { start: 0, end: 4 }, normalized_text: "hola" },
       { node_stable_id: "n1", ordinal: 1, span: { start: 5, end: 10 }, normalized_text: "mundo," },
       { node_stable_id: "n1", ordinal: 2, span: { start: 11, end: 13 }, normalized_text: "qué" },
-      { node_stable_id: "n1", ordinal: 3, span: { start: 14, end: 19 }, normalized_text: "tal." },
-      { node_stable_id: "n1", ordinal: 4, span: { start: 20, end: 23 }, normalized_text: "todo" },
-      { node_stable_id: "n1", ordinal: 5, span: { start: 24, end: 29 }, normalized_text: "bien?" },
+      { node_stable_id: "n2", ordinal: 0, span: { start: 14, end: 19 }, normalized_text: "tal." },
+      { node_stable_id: "n2", ordinal: 1, span: { start: 20, end: 23 }, normalized_text: "todo" },
+      { node_stable_id: "n2", ordinal: 2, span: { start: 24, end: 29 }, normalized_text: "bien?" },
     ],
   })),
 }));
@@ -140,6 +140,25 @@ describe("RsvpReader", () => {
     // Position after the rate change stays on the frame presenting the same first token.
     expect(frameNumber()).toBe(before);
     expect(screen.getByText(/600 ppm presentadas/)).toBeDefined();
+  });
+
+  it("seeks to the mode-switch anchor when the version matches (F3-05)", async () => {
+    // The anchor names node n2: playback lands on n2's first token's frame (frame 4 of 6).
+    render(<RsvpReader documentId="doc-1" initialNodeAnchor="n2" anchorVersion={1} />);
+    await act(async () => {});
+    await act(async () => {});
+    expect(screen.getByTestId("rsvp-frame").textContent).toContain("tal");
+    // The mode switch carries the current frame's node anchor back to the traditional reader.
+    const link = screen.getByTestId("mode-switch");
+    expect(link.getAttribute("href")).toBe("/documents/doc-1?at=n2&v=1");
+  });
+
+  it("a version mismatch ignores the anchor and starts at the top honestly (F3-05)", async () => {
+    render(<RsvpReader documentId="doc-1" initialNodeAnchor="n2" anchorVersion={9} />);
+    await act(async () => {});
+    await act(async () => {});
+    // The anchor is ignored: the first frame ("hola") is presented.
+    expect(screen.getByTestId("rsvp-frame").textContent).toContain("hola");
   });
 
   it("shows a load error when the token read fails", async () => {

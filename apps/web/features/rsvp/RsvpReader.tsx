@@ -18,12 +18,18 @@ import {
 } from "@rsvp/rsvp-engine";
 import { playbackTokens } from "@/lib/api";
 import { ReadingEventRecorder } from "@/lib/reading";
+import { ModeSwitch } from "@/features/reading/ModeSwitch";
+import { frameToNodeAnchor, nodeToFrameIndex } from "@/features/reading/mode-sync";
 import { SchedulerCore } from "@/workers/scheduler-core";
 
 export interface RsvpReaderProps {
   documentId: string;
   /** Initial words per minute; the reader owns the control. */
   initialWpm?: number;
+  /** A mode-switch anchor: the node to start presenting (from `?at=`, F3-05). */
+  initialNodeAnchor?: string | null;
+  /** The version the anchor was pinned to; a mismatch starts at the top honestly (F3-05). */
+  anchorVersion?: number | null;
 }
 
 type PlaybackState =
@@ -97,15 +103,17 @@ class LocalTransport implements SchedulerTransport {
   }
 }
 
-export function RsvpReader({ documentId, initialWpm = 300 }: RsvpReaderProps) {
+export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, anchorVersion }: RsvpReaderProps) {
   const [wpm, setWpm] = useState(initialWpm);
   const [playback, setPlayback] = useState<PlaybackState>({ kind: "loading" });
   const [frameIndex, setFrameIndex] = useState(0);
+  const [startFrame, setStartFrame] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [driftWarning, setDriftWarning] = useState<string | null>(null);
   const transportRef = useRef<SchedulerTransport | null>(null);
   const planRef = useRef<TimingPlan | null>(null);
   const recorderRef = useRef<ReadingEventRecorder | null>(null);
+  const versionRef = useRef<number | null>(null);
   const reducedMotion = useMemo(
     () =>
       typeof window !== "undefined" &&
@@ -124,6 +132,7 @@ export function RsvpReader({ documentId, initialWpm = 300 }: RsvpReaderProps) {
         break;
       case "ended":
         setPlaying(false);
+        persistPositionRef.current?.();
         break;
       case "drift":
         // Device scheduling failure is telemetry, never reading difficulty: say so once.
@@ -166,6 +175,17 @@ export function RsvpReader({ documentId, initialWpm = 300 }: RsvpReaderProps) {
         }));
         const plan = buildPlan(tokens, { wpm, chunk_size: 1, policy: "orp-v1" });
         planRef.current = plan;
+        versionRef.current = response.version;
+        let startFrame = 0;
+        if (initialNodeAnchor && (anchorVersion === undefined || anchorVersion === null || anchorVersion === response.version)) {
+          // Version match (or unpinned anchor): the switch lands on the same semantic location.
+          startFrame = nodeToFrameIndex(plan, initialNodeAnchor);
+        }
+        setStartFrame(startFrame);
+        // The anchor also sets what is on screen before the first play (F3-05 switch semantics).
+        if (startFrame > 0) {
+          setFrameIndex(startFrame);
+        }
         setPlayback({ kind: "ready", plan });
       } catch (error) {
         if (!cancelled) {
@@ -194,6 +214,11 @@ export function RsvpReader({ documentId, initialWpm = 300 }: RsvpReaderProps) {
 
   useEffect(() => () => disposeTransport(), [disposeTransport]);
 
+  const persistPositionRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    persistPositionRef.current = () => persistPosition(frameIndex);
+  });
+
   // The recorder exists only while a plan is being played; page hide flushes first (F3-04).
   useEffect(() => {
     if (playback.kind !== "ready") {
@@ -219,6 +244,33 @@ export function RsvpReader({ documentId, initialWpm = 300 }: RsvpReaderProps) {
     recorderRef.current?.record(type, undefined, version);
   }, []);
 
+  // Persist the resumable position (F3-04): best-effort, never blocks playback.
+  const persistPosition = useCallback(
+    (index: number) => {
+      const plan = planRef.current;
+      if (plan === null) {
+        return;
+      }
+      const anchor = frameToNodeAnchor(plan, index);
+      if (anchor === null) {
+        return;
+      }
+      void fetch(`/api/v1/documents/${encodeURIComponent(documentId)}/reading/position`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          device_id: ensureDeviceId(),
+          version: versionRef.current ?? 1,
+          node_stable_id: anchor,
+          token_ordinal: plan.frames[Math.min(index, plan.frames.length - 1)].tokens[0].ordinal,
+          mode: "rsvp",
+        }),
+      }).catch(() => undefined);
+    },
+    [documentId],
+  );
+
   const start = useCallback(
     (frameIndex = 0) => {
       const plan = planRef.current;
@@ -236,7 +288,8 @@ export function RsvpReader({ documentId, initialWpm = 300 }: RsvpReaderProps) {
     send({ type: "pause" });
     setPlaying(false);
     trackEvent("playback_paused");
-  }, [send, trackEvent]);
+    persistPosition(frameIndex);
+  }, [frameIndex, persistPosition, send, trackEvent]);
 
   const seek = useCallback(
     (frameIndex: number) => {
@@ -251,8 +304,9 @@ export function RsvpReader({ documentId, initialWpm = 300 }: RsvpReaderProps) {
         setFrameIndex(clamped);
       }
       trackEvent("seek");
+      persistPosition(clamped);
     },
-    [playing, send, trackEvent],
+    [persistPosition, playing, send, trackEvent],
   );
 
   const changeWpm = useCallback(
@@ -295,7 +349,7 @@ export function RsvpReader({ documentId, initialWpm = 300 }: RsvpReaderProps) {
         if (playing) {
           pause();
         } else {
-          start(frameIndex);
+          start(frameIndex || startFrame);
         }
       } else if (event.key === "ArrowRight") {
         event.preventDefault();
@@ -305,7 +359,7 @@ export function RsvpReader({ documentId, initialWpm = 300 }: RsvpReaderProps) {
         seek(frameIndex - 10);
       }
     },
-    [frameIndex, pause, playing, seek, start],
+    [frameIndex, pause, playing, seek, start, startFrame],
   );
 
   if (playback.kind === "loading") {
@@ -365,7 +419,7 @@ export function RsvpReader({ documentId, initialWpm = 300 }: RsvpReaderProps) {
         </button>
         <button
           type="button"
-          onClick={() => (playing ? pause() : start(frameIndex))}
+          onClick={() => (playing ? pause() : start(playing ? frameIndex : frameIndex || startFrame))}
           aria-label={playing ? "Pausar" : "Reproducir"}
           data-testid="rsvp-play-pause"
         >
@@ -395,6 +449,12 @@ export function RsvpReader({ documentId, initialWpm = 300 }: RsvpReaderProps) {
         onChange={(event) => seek(Number(event.target.value))}
         aria-label="Posición en el documento"
         className="rsvp-scrubber"
+      />
+      <ModeSwitch
+        documentId={documentId}
+        currentMode="rsvp"
+        anchor={frameToNodeAnchor(plan, frameIndex)}
+        version={versionRef.current}
       />
     </div>
   );

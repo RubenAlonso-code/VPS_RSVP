@@ -17,6 +17,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { asCanonicalNodes, contentPage, type CanonicalNode, type ContentPageResponse } from "@/lib/api";
 import { CanonicalBlock } from "@/features/reader/CanonicalBlocks";
+import { ModeSwitch } from "@/features/reading/ModeSwitch";
 
 export interface TraditionalReaderProps {
   /** The public API base (`API_BASE_URL`). */
@@ -242,6 +243,9 @@ export function TraditionalReader({ baseUrl, documentId, initialAnchor }: Tradit
 
   return (
     <article ref={containerRef} className="rsvp-reader" onKeyDown={onKeyDown} tabIndex={-1}>
+      <div className="rsvp-reader-switch">
+        <ModeSwitch documentId={documentId} currentMode="traditional" anchor={anchor} />
+      </div>
       {state.nodes.map((node) => (
         <CanonicalBlock key={node.stable_id} node={node} />
       ))}
