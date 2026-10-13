@@ -54,4 +54,4 @@ Plan source: `PLAN_RSVP.md` Fase 3, package F3-05. Prerequisites: F3-01, F3-02, 
 ## Evidence
 
 - Web suite: 46 passed (10 new mode-sync, 2 new reader). `make ci`: all gates green.
-- Native review: lineage recorded at review time; outcome in the commit/PR trail.
+- Native review: lineage `review-63f43fcb65127c0a` (medium, review-reliability, budget 188) — APPROVED, authority burned; 5 informational findings (WARNING: malformed-version-param; SUGGESTIONs: fallback-doc-mismatch, frameindex-not-reset, persist-untested, redundant-play-ternary) parked as future cleanup.

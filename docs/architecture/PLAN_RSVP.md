@@ -400,7 +400,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Duplicate/out-of-order batch tests; resume after crash; multi-device position tests.
 - **Risks/notes:** Keep events append-only. Derived summaries may be rebuilt and must carry computation version.
 
-## [ ] F3-05 — Synchronize traditional and RSVP modes
+## [x] F3-05 — Synchronize traditional and RSVP modes
 
 - **Objective:** Switch modes instantly without losing semantic position.
 - **Prerequisites:** F3-01, F3-02, F3-04.
