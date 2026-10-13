@@ -116,3 +116,84 @@
 .rsvp-load-more {
   margin: 1rem 0;
 }
+
+/* --- RSVP playback (package F3-03) ----------------------------------------------------------- */
+
+.rsvp-main {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem;
+}
+
+.rsvp-playback {
+  outline: none;
+}
+
+.rsvp-frame {
+  font-size: 3rem;
+  line-height: 1.4;
+  text-align: center;
+  min-height: 4.5rem;
+  margin: 3rem 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.rsvp-orp {
+  color: #c0392b;
+  font-weight: 700;
+  animation: rsvp-pulse 1s ease-in-out infinite;
+}
+
+.rsvp-orp-still {
+  animation: none;
+}
+
+@keyframes rsvp-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.rsvp-frame-meta {
+  color: #555;
+  text-align: center;
+  font-size: 0.875rem;
+}
+
+.rsvp-drift {
+  color: #7a5c00;
+  background: #fff7dd;
+  border-radius: 4px;
+  padding: 0.25rem 0.75rem;
+  text-align: center;
+  font-size: 0.875rem;
+}
+
+.rsvp-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin: 1rem 0;
+  flex-wrap: wrap;
+}
+
+.rsvp-controls button {
+  font-size: 1.125rem;
+  padding: 0.375rem 0.75rem;
+  cursor: pointer;
+}
+
+.rsvp-scrubber {
+  width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rsvp-orp {
+    animation: none;
+  }
+}

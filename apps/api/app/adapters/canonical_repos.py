@@ -564,6 +564,39 @@ class SqlAlchemyCanonicalRepository:
             node_adapter: TypeAdapter[CanonicalNode] = TypeAdapter(CanonicalNode)
             return tuple(node_adapter.validate_python(build(row)) for row in page_rows)
 
+    def tokens_in_document_order(
+        self,
+        document_id: str,
+        version: int,
+    ) -> tuple[CanonicalToken, ...]:
+        with SqlSession(self._engine) as session:
+            version_row = session.scalar(
+                select(DocumentVersionRow).where(
+                    DocumentVersionRow.document_id == _as_uuid(document_id),
+                    DocumentVersionRow.version == version,
+                )
+            )
+            if version_row is None:
+                return ()
+            rows = session.scalars(
+                select(CanonicalTokenRow)
+                .where(CanonicalTokenRow.version_id == version_row.id)
+                .order_by(
+                    CanonicalTokenRow.span_start,
+                    CanonicalTokenRow.node_stable_id,
+                    CanonicalTokenRow.ordinal,
+                )
+            ).all()
+            return tuple(
+                CanonicalToken(
+                    node_stable_id=row.node_stable_id,
+                    ordinal=row.ordinal,
+                    span=SourceSpan(start=row.span_start, end=row.span_end),
+                    normalized_text=row.normalized_text,
+                )
+                for row in rows
+            )
+
     def purge_document(self, document_id: str) -> tuple[int, int]:
         """Delete every version, node, and token of a document; return (versions, tokens) removed.
 

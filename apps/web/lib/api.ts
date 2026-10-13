@@ -19,6 +19,9 @@ export type DocumentSummary = components["schemas"]["DocumentSummaryModel"];
 /** The library list response. */
 export type DocumentListResponse = components["schemas"]["DocumentListModel"];
 
+/** The fixed-RSVP plan's token input (F3-03). */
+export type PlaybackTokensResponse = components["schemas"]["PlaybackTokensResponse"];
+
 /** One content page, with its traversal cursor. */
 export type ContentPageResponse = components["schemas"]["ContentPageResponse"];
 
@@ -84,6 +87,14 @@ export function contentPage(
   return requestJson<ContentPageResponse>(
     baseUrl,
     `/api/v1/documents/${encodeURIComponent(documentId)}/content${query}`,
+  );
+}
+
+/** Every token of one version in presentation order, for the fixed-RSVP plan (F3-03). */
+export function playbackTokens(baseUrl: string, documentId: string): Promise<PlaybackTokensResponse> {
+  return requestJson<PlaybackTokensResponse>(
+    baseUrl,
+    `/api/v1/documents/${encodeURIComponent(documentId)}/tokens`,
   );
 }
 

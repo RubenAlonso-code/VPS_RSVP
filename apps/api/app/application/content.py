@@ -247,6 +247,24 @@ class ContentService:
         )
         return manifest, tokens
 
+    def read_tokens_for_playback(
+        self,
+        *,
+        actor: Actor,
+        document_id: str,
+        requested_version: int | None,
+        request_id: str | None = None,
+    ) -> tuple[ContentManifest, tuple[CanonicalToken, ...]]:
+        """Every token of one version in presentation order (F3-03 fixed-RSVP plan input).
+
+        The player must build the whole timing plan before playing — playback continues offline — so
+        this is a whole-document read by design, bounded by the ingestion size cap. Version pinning
+        follows the same rule as the page reads.
+        """
+        self._owned_document(actor, document_id, request_id=request_id, action="read_content")
+        manifest, version = self._resolve_version(document_id, requested_version)
+        return manifest, self._canonical.tokens_in_document_order(document_id, version)
+
     def export_markdown(
         self, *, actor: Actor, document_id: str, requested_version: int | None, request_id: str | None = None
     ) -> MarkdownExport:

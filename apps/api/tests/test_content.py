@@ -329,6 +329,18 @@ class FakeCanonicalRepository:
             if token.node_stable_id == node_stable_id and first_ordinal <= token.ordinal <= last_ordinal
         )
 
+    def tokens_in_document_order(self, document_id: str, version: int) -> tuple[CanonicalToken, ...]:
+        """Every token of the version in presentation order: (span_start, node, ordinal) (F3-03)."""
+        record = self._versions.get((document_id, version))
+        if record is None:
+            return ()
+        return tuple(
+            sorted(
+                record.document.tokens,
+                key=lambda token: (token.span.start, token.node_stable_id, token.ordinal),
+            )
+        )
+
     def version_summary(self, document_id: str, version: int) -> CanonicalVersionSummary | None:
         record = self._versions.get((document_id, version))
         if record is None:

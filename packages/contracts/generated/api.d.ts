@@ -285,6 +285,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read every token of one version in presentation order
+         * @description The fixed-RSVP plan's input: all tokens, in document order, pinned to one version.
+         *
+         *     A whole-list read by design: the player builds the timing plan before playing so playback
+         *     survives network loss (F3-03). Bounded by the ingestion size cap.
+         */
+        get: operations["read_playback_tokens_api_v1_documents__document_id__tokens_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{document_id}/uploads": {
         parameters: {
             query?: never;
@@ -1064,6 +1087,24 @@ export interface components {
             user_id: string;
         };
         /**
+         * PlaybackTokensResponse
+         * @description Every token of one version in presentation order, for the fixed-RSVP plan (F3-03).
+         */
+        PlaybackTokensResponse: {
+            /** Document Id */
+            document_id: string;
+            /** Token Count */
+            token_count: number;
+            /** Tokens */
+            tokens: {
+                [key: string]: unknown;
+            }[];
+            /** Version */
+            version: number;
+            /** Version Id */
+            version_id: string;
+        };
+        /**
          * PresignedPart
          * @description One presigned PUT URL for one part of a multipart upload.
          *
@@ -1781,6 +1822,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentProcessingResponse"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_playback_tokens_api_v1_documents__document_id__tokens_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaybackTokensResponse"];
                 };
             };
             /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */

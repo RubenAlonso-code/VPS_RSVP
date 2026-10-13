@@ -990,6 +990,44 @@
         "title": "MeResponse",
         "type": "object"
       },
+      "PlaybackTokensResponse": {
+        "description": "Every token of one version in presentation order, for the fixed-RSVP plan (F3-03).",
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          },
+          "token_count": {
+            "title": "Token Count",
+            "type": "integer"
+          },
+          "tokens": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Tokens",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "version_id": {
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "version_id",
+          "version",
+          "token_count",
+          "tokens"
+        ],
+        "title": "PlaybackTokensResponse",
+        "type": "object"
+      },
       "PresignedPart": {
         "additionalProperties": false,
         "description": "One presigned PUT URL for one part of a multipart upload.\n\nThe URL is a short-lived bearer capability: anyone holding it can PUT that one part until it\nexpires. It is returned in this response body and nowhere else — never in a log line, an error,\nor a status response.",
@@ -2036,6 +2074,49 @@
         "summary": "Read a document's ingestion state",
         "tags": [
           "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/tokens": {
+      "get": {
+        "description": "The fixed-RSVP plan's input: all tokens, in document order, pinned to one version.\n\nA whole-list read by design: the player builds the timing plan before playing so playback\nsurvives network loss (F3-03). Bounded by the ingestion size cap.",
+        "operationId": "read_playback_tokens_api_v1_documents__document_id__tokens_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaybackTokensResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Read every token of one version in presentation order",
+        "tags": [
+          "content"
         ]
       }
     },

@@ -393,6 +393,19 @@ class CanonicalRepository(Protocol):
         """
         ...
 
+    def tokens_in_document_order(
+        self,
+        document_id: str,
+        version: int,
+    ) -> tuple[CanonicalToken, ...]:
+        """Every token of one version in presentation order (F3-03 fixed-RSVP plan input).
+
+        Presentation order is document order: `(span_start, node_stable_id, ordinal)`. The RSVP plan
+        must be built from the whole document at once — the player presents it offline — so this is
+        a whole-list read by design, bounded by the ingestion size cap.
+        """
+        ...
+
     def purge_document(self, document_id: str) -> tuple[int, int]:
         """Delete every version, node, and token of a document; return (versions, tokens) removed.
 

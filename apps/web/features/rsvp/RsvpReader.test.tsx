@@ -1,0 +1,156 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { act } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { TimingToken } from "@rsvp/rsvp-engine";
+
+import { RsvpReader } from "./RsvpReader";
+
+vi.mock("@/lib/api", () => ({
+  playbackTokens: vi.fn(async (_baseUrl: string, documentId: string) => ({
+    document_id: documentId,
+    version_id: "version-1",
+    version: 1,
+    token_count: 6,
+    tokens: [
+      { node_stable_id: "n1", ordinal: 0, span: { start: 0, end: 4 }, normalized_text: "hola" },
+      { node_stable_id: "n1", ordinal: 1, span: { start: 5, end: 10 }, normalized_text: "mundo," },
+      { node_stable_id: "n1", ordinal: 2, span: { start: 11, end: 13 }, normalized_text: "qué" },
+      { node_stable_id: "n1", ordinal: 3, span: { start: 14, end: 19 }, normalized_text: "tal." },
+      { node_stable_id: "n1", ordinal: 4, span: { start: 20, end: 23 }, normalized_text: "todo" },
+      { node_stable_id: "n1", ordinal: 5, span: { start: 24, end: 29 }, normalized_text: "bien?" },
+    ],
+  })),
+}));
+
+beforeEach(() => {
+  fakeNow = 0;
+  vi.useFakeTimers();
+  vi.spyOn(performance, "now").mockImplementation(() => fakeNow);
+  // No real worker in jsdom: the degraded main-thread fallback is exactly what we want to test.
+  Object.defineProperty(globalThis, "Worker", { value: undefined, configurable: true });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+let fakeNow = 0;
+
+async function renderReadyReader() {
+  render(<RsvpReader documentId="doc-1" />);
+  // Flush the token fetch and the plan-build state commits (fake timers: no waitFor intervals).
+  await act(async () => {});
+  await act(async () => {});
+}
+
+async function clickPlayPause() {
+  await act(async () => {
+    fireEvent.click(screen.getByTestId("rsvp-play-pause"));
+  });
+}
+
+function frameNumber(): number {
+  const text = screen.getByText(/Fotograma/).textContent ?? "";
+  return Number(text.match(/Fotograma (\d+)/)?.[1]);
+}
+
+describe("RsvpReader", () => {
+  it("renders the first plan frame with its ORP character highlighted", async () => {
+    await renderReadyReader();
+    const frame = screen.getByTestId("rsvp-frame");
+    expect(frame.textContent).toContain("hola");
+    // The single-token frame shows the pivot char inside a dedicated span.
+    const pivot = frame.querySelector(".rsvp-orp");
+    expect(pivot).not.toBeNull();
+    expect(pivot?.textContent?.length).toBe(1);
+  });
+
+  it("plays through frames in order and stops at the end", async () => {
+    await renderReadyReader();
+    await clickPlayPause();
+    expect(frameNumber()).toBe(1);
+
+    // At wpm 300 a 4-char word is ~218ms; well past two frames' worth of time.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(600);
+    });
+    expect(frameNumber()).toBeGreaterThanOrEqual(2);
+
+    // Play through everything: after the plan's last frame the transport reports ended.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(frameNumber()).toBe(6);
+    expect(screen.getByTestId("rsvp-play-pause").getAttribute("aria-label")).toBe("Reproducir");
+  });
+
+  it("pauses immediately and resumes without a catch-up burst", async () => {
+    await renderReadyReader();
+    await clickPlayPause();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+    await clickPlayPause(); // pause now
+    const atPause = frameNumber();
+    // Wall time passing while paused must not advance frames.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    expect(frameNumber()).toBe(atPause);
+    // And resume continues from that frame.
+    await clickPlayPause();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
+    expect(frameNumber()).toBeGreaterThanOrEqual(atPause);
+  });
+
+  it("space toggles playback and arrows seek", async () => {
+    await renderReadyReader();
+    const container = screen.getByTestId("rsvp-playback");
+    container.focus();
+    await act(async () => {
+      fireEvent.keyDown(container, { key: " " });
+    });
+    expect(screen.getByTestId("rsvp-play-pause").getAttribute("aria-label")).toBe("Pausar");
+    await act(async () => {
+      fireEvent.keyDown(container, { key: " " });
+    });
+    expect(screen.getByTestId("rsvp-play-pause").getAttribute("aria-label")).toBe("Reproducir");
+    await act(async () => {
+      fireEvent.keyDown(container, { key: "ArrowRight" });
+    });
+    // Seek is clamped to the plan: 6 tokens make 6 frames, so +10 lands on the last one.
+    expect(frameNumber()).toBe(6);
+  });
+
+  it("rebuilding at a new WPM keeps the user's position", async () => {
+    await renderReadyReader();
+    await clickPlayPause();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_500);
+    });
+    const before = frameNumber();
+    const slider = screen.getByLabelText("Palabras por minuto");
+    await act(async () => {
+      fireEvent.change(slider, { target: { value: "600" } });
+    });
+    // Position after the rate change stays on the frame presenting the same first token.
+    expect(frameNumber()).toBe(before);
+    expect(screen.getByText(/600 ppm presentadas/)).toBeDefined();
+  });
+
+  it("shows a load error when the token read fails", async () => {
+    const api = await import("@/lib/api");
+    vi.mocked(api.playbackTokens).mockRejectedValueOnce(new Error("403"));
+    render(<RsvpReader documentId="doc-x" />);
+    await act(async () => {});
+    await act(async () => {});
+    expect(screen.getByRole("alert").textContent).toContain("No se pudo reproducir");
+  });
+});
+
+// TimingToken is used by the engine contract; keeping the import pinned catches renames.
+void (null as unknown as TimingToken | null);

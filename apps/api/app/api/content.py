@@ -99,6 +99,16 @@ class ContentPageResponse(BaseModel):
     has_more: bool
 
 
+class PlaybackTokensResponse(BaseModel):
+    """Every token of one version in presentation order, for the fixed-RSVP plan (F3-03)."""
+
+    document_id: str
+    version_id: str
+    version: int
+    token_count: int
+    tokens: list[dict[str, Any]]
+
+
 class TokenRangeResponse(BaseModel):
     """One node's tokens in the requested ordinal range."""
 
@@ -213,6 +223,42 @@ def read_token_range(
         node_stable_id=node_stable_id,
         first_ordinal=first_ordinal,
         last_ordinal=last_ordinal,
+        tokens=[_token_payload(token) for token in tokens],
+    )
+
+
+@router.get(
+    "/api/v1/documents/{document_id}/tokens",
+    response_model=PlaybackTokensResponse,
+    summary="Read every token of one version in presentation order",
+)
+def read_playback_tokens(
+    document_id: str,
+    request: Request,
+    context: ActorDep,
+    content: ContentServiceDep,
+) -> PlaybackTokensResponse:
+    """The fixed-RSVP plan's input: all tokens, in document order, pinned to one version.
+
+    A whole-list read by design: the player builds the timing plan before playing so playback
+    survives network loss (F3-03). Bounded by the ingestion size cap.
+    """
+    try:
+        manifest, tokens = content.read_tokens_for_playback(
+            actor=context.actor,
+            document_id=document_id,
+            requested_version=_version_param(request),
+            request_id=request_id_of(request),
+        )
+    except AuthorizationDenied:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=_FORBIDDEN_DETAIL) from None
+    except InvalidValue as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from None
+    return PlaybackTokensResponse(
+        document_id=document_id,
+        version_id=manifest.version_id,
+        version=manifest.version,
+        token_count=len(tokens),
         tokens=[_token_payload(token) for token in tokens],
     )
 
