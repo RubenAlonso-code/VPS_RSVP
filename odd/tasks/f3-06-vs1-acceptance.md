@@ -64,7 +64,8 @@ Plan source: `PLAN_RSVP.md` Fase 3, package F3-06 (gate "Phase 1 / VS1"). Prereq
 - RED (T-5): sweep skips reading rows → `test_sweep_purges_everything_and_finalizes_the_report`
   failed (`reading_rows_deleted == 3` assertion) → revert.
 - GREEN: API 502 passed / 41 skipped; web 46 passed; E2E 2 passed (7.7s).
-- Commits: `065458f` (api), `4355358` (web), this commit (e2e + tooling + docs).
+- Commits: `065458f` (api), `4355358` (web), this branch (e2e + tooling + docs), plus the
+  review correction `fix(web)` (R3-001: transient poll failures kept the gate polling).
 
 ## Status
 

@@ -10,7 +10,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { documentProcessing, type DocumentProcessingResponse } from "@/lib/api";
 
@@ -26,21 +26,11 @@ const MAX_POLLS = 150; // 5 minutes: the worker is bounded, so is the wait.
 export function useProcessingGate(baseUrl: string, documentId: string): GateState {
   const [state, setState] = useState<GateState>({ kind: "polling" });
 
-  const poll = useCallback(async () => {
-    try {
-      const response = await documentProcessing(baseUrl, documentId);
-      setState(gateFor(response));
-    } catch (error) {
-      // 404 (nothing processed yet) keeps polling; anything else is surfaced honestly.
-      setState({ kind: "error", message: error instanceof Error ? error.message : "Error desconocido." });
-    }
-  }, [baseUrl, documentId]);
-
   useEffect(() => {
     let polls = 0;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let cancelled = false;
-    const tick = () => {
+    const tick = async () => {
       if (cancelled) {
         return;
       }
@@ -49,14 +39,20 @@ export function useProcessingGate(baseUrl: string, documentId: string): GateStat
         setState({ kind: "error", message: "El procesamiento está tardando demasiado." });
         return;
       }
-      void poll().then((/* state updated inside */) => {
-        setState((current) => {
-          if (current.kind === "polling" && !cancelled) {
-            timer = setTimeout(tick, POLL_INTERVAL_MS);
-          }
-          return current;
-        });
-      });
+      let settled = false;
+      try {
+        const response = await documentProcessing(baseUrl, documentId);
+        const next = gateFor(response);
+        setState(next);
+        settled = next.kind === "ready" || next.kind === "failed";
+      } catch {
+        // Transient failures — including the 404 race before the processing row exists, exactly the
+        // window this gate covers — keep polling; only exhausting the horizon surfaces an error.
+        settled = false;
+      }
+      if (!settled && !cancelled) {
+        timer = setTimeout(tick, POLL_INTERVAL_MS);
+      }
     };
     void tick();
     return () => {
@@ -65,7 +61,7 @@ export function useProcessingGate(baseUrl: string, documentId: string): GateStat
         clearTimeout(timer);
       }
     };
-  }, [poll]);
+  }, [baseUrl, documentId]);
 
   return state;
 }
