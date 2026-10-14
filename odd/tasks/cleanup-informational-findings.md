@@ -102,8 +102,23 @@ behavior is deliberate; the documentation was wrong), or **accept** (recorded wi
   turned them GREEN (observed after each implementation step).
 - Gates: API 504 passed / 43 skipped; container `make test-reading` OK (6 tests); web 50 passed;
   mypy clean (74 files); `make ci` all green.
-- Commits: `<pending>`
+- Commits: `4639600` (api), `86d79cf` (web), merged FF to main and pushed.
+- Native review: lineage `review-f264e16bb629de55` (medium, review-reliability, 19 files / 479
+  lines) — APPROVED, authority burned; 4 new informational findings (R3-onerror-stuck-playing,
+  R3-position-race-toctou, R3-randomuuid-catch, R3-upload-tail-bytes) recorded below as the next
+  generation of follow-ups.
+
+## Next generation (recorded, not acted on)
+
+- `R3-onerror-stuck-playing` (`RsvpReader.tsx`): after a worker error swaps to the LocalTransport,
+  a playing session keeps its `playing` state while the replacement transport is idle.
+- `R3-position-race-toctou` (`sqlalchemy_repos.py`): the get-then-guard is a TOCTOU window;
+  a conditional `UPDATE ... WHERE updated_at <= ?` would make the ordering atomic.
+- `R3-randomuuid-catch` (`RsvpReader.tsx`): `crypto.randomUUID()` in the fallback path is outside
+  the try, so a degraded environment could still throw there.
+- `R3-upload-tail-bytes` (`UploadForm.tsx`): with the server-declared part size, the final
+  part-count arithmetic should assert full byte coverage (no dropped tail).
 
 ## Status
 
-In progress.
+Done.
