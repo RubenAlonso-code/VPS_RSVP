@@ -443,16 +443,29 @@ def test_put_part_stores_the_bytes_and_returns_a_usable_etag(harness, tenants) -
     started = start_upload(harness, tenants.first_actor, document.id)
 
     etag = harness.service.put_part(
-        actor=tenants.first_actor, upload_id=started.upload.id, part_number=1, data=bytes([9]) * 512
+        actor=tenants.first_actor, upload_id=started.upload.id, part_number=1, data=bytes([9]) * PART_SIZE
     )
 
     assert etag
     committed = [CommittedPart(part_number=1, etag=etag)]
     completed = harness.service.complete_upload(actor=tenants.first_actor, upload_id=started.upload.id, parts=committed)
-    assert completed.upload.bytes_received == 512
+    assert completed.upload.bytes_received == PART_SIZE
     import hashlib
 
-    assert completed.object_reference.sha256_hex == hashlib.sha256(bytes([9]) * 512).hexdigest()
+    assert completed.object_reference.sha256_hex == hashlib.sha256(bytes([9]) * PART_SIZE).hexdigest()
+
+
+def test_put_part_caps_the_relayed_body_at_the_configured_part_size(harness, tenants) -> None:
+    # The API relays the raw browser body; without a cap it is an unbounded read into storage
+    # (review advisory R3-003, package F3-06). The configured part size is the ceiling.
+    document = make_document(harness, tenants.first_actor)
+    started = start_upload(harness, tenants.first_actor, document.id)
+    with pytest.raises(InvalidValue):
+        harness.service.put_part(
+            actor=tenants.first_actor, upload_id=started.upload.id, part_number=1, data=bytes([7]) * (PART_SIZE + 1)
+        )
+    with pytest.raises(InvalidValue):
+        harness.service.put_part(actor=tenants.first_actor, upload_id=started.upload.id, part_number=1, data=b"")
 
 
 def test_put_part_refuses_strangers_expired_uploads_and_bad_part_numbers(harness, tenants) -> None:

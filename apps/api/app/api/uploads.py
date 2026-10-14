@@ -206,6 +206,7 @@ def start_upload(
         document_id=started.upload.document_id,
         status=_status_name(started.upload.status),
         expected_size_bytes=started.upload.expected_size_bytes,
+        part_size_bytes=uploads.part_size,
         expires_at=started.upload.expires_at.isoformat(),
         parts=_presigned(started.part_urls),
     )

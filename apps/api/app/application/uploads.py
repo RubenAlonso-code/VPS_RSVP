@@ -209,6 +209,11 @@ class UploadService:
         )
         return StartedUpload(upload=upload, part_urls=self._presign_parts(upload, self._expected_part_count(upload)))
 
+    @property
+    def part_size(self) -> int:
+        """The configured maximum size of one part; the response and the cap both speak it."""
+        return self._part_size
+
     def part_upload_urls(
         self, *, actor: Actor, upload_id: str, part_numbers: list[int], request_id: str | None = None
     ) -> dict[int, str]:
@@ -245,6 +250,13 @@ class UploadService:
         upload = self._owned_upload(actor, upload_id, action="put_part", request_id=request_id)
         self._assert_active_and_unexpired(upload, action="put_part", request_id=request_id)
         assert_valid_part_number(part_number)
+        # The relayed body is unbounded on the wire (the API reads the raw request); the configured
+        # part size is the ceiling, and an empty part has nothing to store (review advisory
+        # R3-003, package F3-06).
+        if len(data) == 0:
+            raise InvalidValue("part must not be empty")
+        if len(data) > self._part_size:
+            raise InvalidValue(f"part exceeds the configured part size of {self._part_size} bytes")
         key = upload_object_key(upload.tenant_id, upload.id)
         assert upload.storage_upload_id is not None
         return self._storage.upload_part(

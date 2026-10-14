@@ -59,6 +59,10 @@ class InMemoryReadingRepository:
         return tuple(accepted), tuple(duplicates), tuple(late)
 
     def upsert_position(self, position: ReadingPosition) -> None:
+        existing = self._positions.get((position.document_id, position.device_id))
+        if existing is not None and existing.updated_at > position.updated_at:
+            # A stale PUT that commits after a newer one must not win (position-race, F3-04).
+            return
         self._positions[(position.document_id, position.device_id)] = position
 
     def get_position(self, document_id: str, device_id: str) -> ReadingPosition | None:

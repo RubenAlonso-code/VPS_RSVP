@@ -18,7 +18,13 @@ from app.adapters.memory.uploads import InMemoryDocumentRepository
 from app.application.reading import ReadingService
 from app.domain.authorization import Actor, Role
 from app.domain.errors import AuthorizationDenied
-from app.domain.reading import SUMMARY_COMPUTATION_VERSION, InvalidReading
+from app.domain.reading import (
+    SUMMARY_COMPUTATION_VERSION,
+    InvalidReading,
+    ReadingMode,
+    ReadingPosition,
+    TokenPosition,
+)
 from app.domain.uploads import Document
 from tests.helpers import BASE_TIME, build_harness
 
@@ -252,6 +258,25 @@ def test_positions_are_per_device_and_last_write_wins() -> None:
     assert again is not None and again.position.token_ordinal == 150
     still = world.service.get_position(actor=world.owner, document_id=DOCUMENT, device_id="device-2")
     assert still is not None and still.position.token_ordinal == 10
+
+
+def test_stale_position_write_cannot_overwrite_a_newer_one() -> None:
+    # Two racing PUTs from the same device may arrive out of order; the row's updated_at is the
+    # ordering authority, so an older write must lose (review advisory position-race, F3-04).
+    world = build_world()
+    tenant_id = world.owner.tenant_id
+    repo = world.reading
+    position = lambda ordinal, at: ReadingPosition(  # noqa: E731
+        document_id=DOCUMENT,
+        tenant_id=tenant_id,
+        device_id="device-1",
+        position=TokenPosition(version=1, node_stable_id="node-9", token_ordinal=ordinal, mode=ReadingMode.RSVP),
+        updated_at=at,
+    )
+    repo.upsert_position(position(200, BASE_TIME + timedelta(seconds=10)))
+    repo.upsert_position(position(100, BASE_TIME))
+    stored = repo.get_position(DOCUMENT, "device-1")
+    assert stored is not None and stored.position.token_ordinal == 200
 
 
 def test_position_is_none_when_the_device_never_reported() -> None:

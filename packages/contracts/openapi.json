@@ -1676,6 +1676,14 @@
             "title": "Expires At",
             "type": "string"
           },
+          "part_size_bytes": {
+            "description": "The server-declared maximum size of one part; clients slice by it.",
+            "examples": [
+              8388608
+            ],
+            "title": "Part Size Bytes",
+            "type": "integer"
+          },
           "parts": {
             "description": "One presigned PUT URL per expected part.",
             "items": {
@@ -1703,6 +1711,7 @@
           "document_id",
           "status",
           "expected_size_bytes",
+          "part_size_bytes",
           "expires_at",
           "parts"
         ],

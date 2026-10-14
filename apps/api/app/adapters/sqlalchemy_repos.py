@@ -21,6 +21,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 from datetime import datetime
+from typing import cast
 
 from sqlalchemy import (
     JSON,
@@ -41,6 +42,7 @@ from sqlalchemy import (
     text,
     update,
 )
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.orm import Session as SqlSession
@@ -58,6 +60,7 @@ from app.domain.ingestion import DocumentProcessing, DocumentProcessingStatus
 from app.domain.jobs import Job, JobStatus, JobType
 from app.domain.reading import (
     SUMMARY_COMPUTATION_VERSION,
+    InvalidReading,
     ReadingEvent,
     ReadingMode,
     ReadingPosition,
@@ -1160,6 +1163,16 @@ def _to_domain_position(row: ReadingPositionRow) -> ReadingPosition:
     )
 
 
+def _is_unique_violation(orig: BaseException | None) -> bool:
+    """True when the DBAPI exception is SQLSTATE 23505, across psycopg2 (pgcode) and psycopg3 (diag)."""
+    if orig is None:
+        return False
+    if getattr(orig, "pgcode", None) == "23505":
+        return True
+    diag = getattr(orig, "diag", None)
+    return getattr(diag, "sqlstate", None) == "23505"
+
+
 class SqlAlchemyReadingRepository:
     """The durable reading store: idempotent batch ingest, per-device dedup, last-write positions."""
 
@@ -1225,8 +1238,13 @@ class SqlAlchemyReadingRepository:
                         )
                     )
                     sql.commit()
-                except IntegrityError:
+                except IntegrityError as error:
                     sql.rollback()
+                    # Only a unique violation is a dedup replay. Any other integrity failure (an
+                    # unknown session FK, a CHECK rejection) is a contract error and must surface,
+                    # not masquerade as a duplicate (review advisory sql-dedup-catchall, F3-04).
+                    if not _is_unique_violation(error.orig):
+                        raise InvalidReading("event references a session or value that does not exist") from error
                     duplicates.append(event.event_id)
                     continue
                 accepted.append(event.event_id)
@@ -1242,6 +1260,10 @@ class SqlAlchemyReadingRepository:
                 ReadingPositionRow,
                 (_as_uuid(position.document_id), position.device_id),
             )
+            if row is not None and row.updated_at > position.updated_at:
+                # A stale PUT that commits after a newer one must not win: the row's updated_at is
+                # the ordering authority (review advisory position-race, package F3-04).
+                return
             if row is None:
                 sql.add(
                     ReadingPositionRow(
@@ -1317,11 +1339,10 @@ class SqlAlchemyReadingRepository:
                 delete(ReadingSessionRow).where(ReadingSessionRow.document_id == document_uuid)
             )
             sql.commit()
-            # `rowcount` is typed loosely on Result but is always an int for a DELETE (same pattern
-            # as the processing sweep above).
+            # Core DELETE statements always return CursorResult, whose rowcount is typed.
             removed = (
-                int(getattr(events_removed, "rowcount", 0))
-                + int(getattr(positions_removed, "rowcount", 0))
-                + int(getattr(sessions_removed, "rowcount", 0))
+                cast(CursorResult, events_removed).rowcount
+                + cast(CursorResult, positions_removed).rowcount
+                + cast(CursorResult, sessions_removed).rowcount
             )
             return int(removed)

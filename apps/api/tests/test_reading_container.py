@@ -29,7 +29,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config
-from app.adapters.memory.identity import FixedClock
 from app.adapters.sqlalchemy_repos import SqlAlchemyDocumentRepository, SqlAlchemyReadingRepository
 from app.application.reading import ReadingService
 from app.domain.reading import SUMMARY_COMPUTATION_VERSION
@@ -163,7 +162,7 @@ class ReadingContainerTest(unittest.TestCase):
         return ReadingService(
             documents=SqlAlchemyDocumentRepository(self.engine),
             reading=SqlAlchemyReadingRepository(self.engine),
-            audit=FixedClock(start=BASE_TIME) and _NullAudit(),
+            audit=_NullAudit(),
         )
 
     # ------------------------------------------------------------------ helpers
@@ -288,6 +287,48 @@ class ReadingContainerTest(unittest.TestCase):
         assert a is not None and b is not None
         self.assertEqual(a.position.token_ordinal, 20)
         self.assertEqual(b.position.token_ordinal, 99)
+
+    def test_stale_position_write_cannot_overwrite_a_newer_one(self) -> None:
+        # The repository contract: a row's updated_at is the ordering authority, so a stale PUT
+        # that commits after a newer one must not win (review advisory position-race, F3-04).
+        from datetime import timedelta
+
+        from app.domain.reading import ReadingMode, ReadingPosition, TokenPosition
+
+        repo = SqlAlchemyReadingRepository(self.engine)
+        position = lambda ordinal, at: ReadingPosition(  # noqa: E731
+            document_id=self.document_id,
+            tenant_id=self.tenant_id,
+            device_id="device-race",
+            position=TokenPosition(version=1, node_stable_id="node-9", token_ordinal=ordinal, mode=ReadingMode.RSVP),
+            updated_at=at,
+        )
+        repo.upsert_position(position(200, BASE_TIME + timedelta(seconds=10)))
+        repo.upsert_position(position(100, BASE_TIME))
+        stored = repo.get_position(self.document_id, "device-race")
+        assert stored is not None and stored.position.token_ordinal == 200
+
+    def test_integrity_failure_is_a_contract_error_not_a_duplicate(self) -> None:
+        # Only a unique violation is a dedup replay. Any other integrity failure — here a tenant
+        # FK violation — is a contract error and must surface, not masquerade as a duplicate
+        # (review advisory sql-dedup-catchall, F3-04).
+        from datetime import timedelta
+
+        from app.domain.reading import InvalidReading, ReadingEvent, ReadingEventType
+
+        repo = SqlAlchemyReadingRepository(self.engine)
+        event = ReadingEvent(
+            document_id=self.document_id,
+            tenant_id=str(uuid.uuid4()),  # a tenant that was never registered: FK violation
+            session_id=str(uuid.uuid4()),
+            device_id="device-1",
+            event_id=str(uuid.uuid4()),
+            seq=1,
+            type=ReadingEventType.POSITION_REPORT,
+            occurred_at=BASE_TIME + timedelta(seconds=1),
+        )
+        with self.assertRaises(InvalidReading):
+            repo.ingest_events([event], recorded_at=BASE_TIME)
 
     def test_summary_carries_the_computation_version(self) -> None:
         service = self._service()

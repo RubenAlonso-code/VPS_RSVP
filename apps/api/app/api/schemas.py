@@ -217,6 +217,10 @@ class UploadStarted(BaseModel):
     document_id: str = Field(description="Opaque identifier of the document the original belongs to.")
     status: str = Field(description="Upload status after starting.", examples=["awaiting_parts"])
     expected_size_bytes: int = Field(description="The declared size the part count derives from.")
+    part_size_bytes: int = Field(
+        description="The server-declared maximum size of one part; clients slice by it.",
+        examples=[8388608],
+    )
     expires_at: str = Field(description="When the upload expires, as an RFC 3339 UTC timestamp.")
     parts: list[PresignedPart] = Field(description="One presigned PUT URL per expected part.")
 

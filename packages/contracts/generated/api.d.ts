@@ -1579,6 +1579,12 @@ export interface components {
              */
             expires_at: string;
             /**
+             * Part Size Bytes
+             * @description The server-declared maximum size of one part; clients slice by it.
+             * @example 8388608
+             */
+            part_size_bytes: number;
+            /**
              * Parts
              * @description One presigned PUT URL per expected part.
              */
