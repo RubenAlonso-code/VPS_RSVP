@@ -48,6 +48,11 @@ export function UploadForm() {
   const router = useRouter();
 
   const upload = async (file: File) => {
+    // One upload at a time: a second selection while working would overlap a live upload
+    // (re-derived F3-06 advisory, R3-006/R3-007).
+    if (phase.kind === "working") {
+      return;
+    }
     setPhase({ kind: "working", message: "Creando documento…" });
     try {
       const created = (await requestJson("/api/v1/documents", "POST", {
@@ -59,12 +64,17 @@ export function UploadForm() {
       const started = (await requestJson(`/api/v1/documents/${documentId}/uploads`, "POST", {
         content_type: TXT_MIME,
         expected_size_bytes: file.size,
-      })) as { upload_id: string; parts: Array<{ url: string; part_number: number }> };
+      })) as { upload_id: string; part_size_bytes: number; parts: Array<{ url: string; part_number: number }> };
+      if (typeof started.part_size_bytes !== "number" || started.part_size_bytes < 1) {
+        throw new Error("La respuesta del servidor no declara un tamaño de parte válido.");
+      }
 
-      // The part count comes from the server (declared size / configured part size); the slice
-      // size derives from it, so every part goes exactly once.
+      // The slice size is the server-declared part size, not a client-side recomputation: the
+      // server owns the part geometry (review advisory R3-004, package F3-06).
+      const partSize = started.part_size_bytes;
+      // The part count is the server's declared list length; with the declared part size, the
+      // loop covers every byte exactly once.
       const partCount = Math.max(1, started.parts.length);
-      const partSize = Math.ceil(file.size / partCount);
       const bytes = await file.arrayBuffer();
       setPhase({ kind: "working", message: "Subiendo partes…" });
       const etags: Array<{ part_number: number; etag: string }> = [];
@@ -82,7 +92,12 @@ export function UploadForm() {
         if (!response.ok) {
           throw new Error(`Error ${response.status} subiendo la parte ${partNumber}`);
         }
-        const stored = (await response.json()) as { etag: string };
+        const stored = (await response.json()) as { etag?: unknown };
+        // Completion reports only ETags the server actually returned; an empty or missing one is
+        // an error, never a forged value (review advisory R3-005, package F3-06).
+        if (typeof stored.etag !== "string" || stored.etag === "") {
+          throw new Error(`La respuesta de la parte ${partNumber} no trajo un ETag válido.`);
+        }
         etags.push({ part_number: partNumber, etag: stored.etag });
       }
 
@@ -106,6 +121,7 @@ export function UploadForm() {
         type="file"
         accept=".txt,text/plain"
         aria-label="Archivo TXT"
+        disabled={phase.kind === "working"}
         onChange={(event) => {
           const file = event.target.files?.[0];
           if (file !== undefined) {

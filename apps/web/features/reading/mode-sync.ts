@@ -13,7 +13,9 @@
 
 import type { TimingPlan } from "@rsvp/rsvp-engine";
 
-/** The frame presenting the first token of `nodeStableId`, or the nearest following one. */
+/** The frame presenting the first token of `nodeStableId`, its first frame presenting any of the
+ * node's tokens (glued chunks), or 0 for an unknown node — the recorded decision: an anchor the
+ * plan cannot resolve honestly falls back to the top (review advisory fallback-doc-mismatch). */
 export function nodeToFrameIndex(plan: TimingPlan, nodeStableId: string | null): number {
   if (plan.frames.length === 0) {
     return 0;
@@ -26,7 +28,7 @@ export function nodeToFrameIndex(plan: TimingPlan, nodeStableId: string | null):
     return exact;
   }
   // Nearest following: the first frame that presents any token of the node (e.g. the node's first
-  // token is glued to the previous chunk), then the first frame after the node's last token.
+  // token is glued to the previous chunk). A node with no frames at all is unknown: 0.
   const anyToken = plan.frames.findIndex((frame) => frame.tokens.some((token) => token.node_stable_id === nodeStableId));
   if (anyToken >= 0) {
     return anyToken;

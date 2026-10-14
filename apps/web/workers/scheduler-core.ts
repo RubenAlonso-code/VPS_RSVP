@@ -69,6 +69,9 @@ export class SchedulerCore {
     }
     this.cancelTimer();
     this.currentFrame = Math.min(Math.max(frameIndex, 0), this.plan.frames.length - 1);
+    // A fresh timeline is a fresh incident window: a drift reported before this start must not
+    // suppress telemetry for the same frame now (review advisory R3-worker-drift-never-cleared).
+    this.driftReportedForFrame = -1;
     this.anchor = this.clock();
     this._state = "playing";
     this.presentCurrentFrame();
@@ -85,7 +88,9 @@ export class SchedulerCore {
   }
 
   /** Resume from the paused frame; the timeline re-anchors at now, so no burst catch-up.
-   * The current frame is already on screen — resume only schedules its remaining time. */
+   * The on-screen frame has already consumed wall time while paused, and resume re-anchors — so
+   * it is presented for its full duration again (a deliberate small dwell extension, not the
+   * elapsed remainder; review advisory R3-resume-full-duration). */
   resume(): void {
     if (this._state !== "paused") {
       return;

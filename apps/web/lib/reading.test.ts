@@ -84,6 +84,22 @@ describe("ReadingEventRecorder", () => {
     expect(calls[1].body.events.map((e) => e.id)).toEqual(calls[0].body.events.map((e) => e.id));
   });
 
+  it("dispose cancels a scheduled retry: no flush fires afterwards", async () => {
+    const calls: Call[] = [];
+    const r = recorder(async (documentId, body) => {
+      const parsed = body as Call["body"];
+      calls.push({ documentId, body: parsed, json: async () => ({ accepted: parsed.events.map((e) => e.id), duplicates: [], late: [] }) });
+      return { ok: false, status: 503, json: async () => ({}) };
+    }, { batchSize: 2 });
+    r.record("playback_started");
+    r.record("playback_paused");
+    await vi.waitFor(() => expect(calls).toHaveLength(1));
+    // The failed batch scheduled exactly one backoff retry; disposing now must cancel it.
+    r.dispose();
+    await vi.advanceTimersByTimeAsync(FLUSH_BACKOFF_MS * 2);
+    expect(calls).toHaveLength(1);
+  });
+
   it("drops duplicates from the buffer when the server already stored them", async () => {
     const ids = ["id-1", "id-2"];
     const seen = new Set<string>();

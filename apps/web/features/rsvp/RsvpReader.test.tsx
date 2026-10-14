@@ -57,6 +57,51 @@ function frameNumber(): number {
 }
 
 describe("RsvpReader", () => {
+  it("reports an honest error for a document whose token list is empty", async () => {
+    const { playbackTokens } = await import("@/lib/api");
+    (playbackTokens as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      document_id: "doc-1",
+      version_id: "version-1",
+      version: 1,
+      token_count: 0,
+      tokens: [],
+    });
+    render(<RsvpReader documentId="doc-1" />);
+    await act(async () => {});
+    await act(async () => {});
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toContain("no tiene tokens");
+  });
+
+  it("seeks persist the resumable position as a PUT with the token anchor", async () => {
+    const fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({}) }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<RsvpReader documentId="doc-1" />);
+    await act(async () => {});
+    await act(async () => {});
+    const container = screen.getByTestId("rsvp-playback");
+    container.focus();
+    await act(async () => {
+      fireEvent.keyDown(container, { key: "ArrowRight" });
+    });
+    const calls = fetchMock.mock.calls as unknown as Array<[string, { body: string }]>;
+    const put = calls.find(([url]) => url.includes("/reading/position"));
+    expect(put).toBeDefined();
+    const body = JSON.parse(String(put?.[1].body));
+    expect(body.mode).toBe("rsvp");
+    // +10 clamps to the last frame: n2's third token.
+    expect(body.node_stable_id).toBe("n2");
+    expect(body.token_ordinal).toBe(2);
+    expect(body.version).toBe(1);
+    vi.unstubAllGlobals();
+  });
+
+  it("a malformed version anchor is an honest mismatch: the reader starts at the top", async () => {
+    render(<RsvpReader documentId="doc-1" initialNodeAnchor="n2" anchorVersion={Number.NaN} />);
+    await act(async () => {});
+    await act(async () => {});
+    expect(frameNumber()).toBe(1);
+  });
   it("renders the first plan frame with its ORP character highlighted", async () => {
     await renderReadyReader();
     const frame = screen.getByTestId("rsvp-frame");

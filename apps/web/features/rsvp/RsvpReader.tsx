@@ -133,6 +133,7 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
         break;
       case "ended":
         setPlaying(false);
+        trackEndedRef.current?.();
         persistPositionRef.current?.();
         break;
       case "drift":
@@ -148,6 +149,12 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
     try {
       const worker = new Worker(new URL("../../workers/rsvp-scheduler.worker.ts", import.meta.url));
       worker.onmessage = (event: MessageEvent) => handleEvent(event.data);
+      // A worker that dies at load or mid-session must not leave a dead UI: degrade to the
+      // main-thread transport, the same core without the worker (R3-worker-no-onerror).
+      worker.onerror = () => {
+        worker.terminate();
+        transportRef.current = new LocalTransport(handleEvent);
+      };
       return new WorkerTransport(worker);
     } catch {
       // Degraded fallback: same scheduler core, main thread, jitter-prone but usable.
@@ -168,12 +175,21 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
           setPlayback({ kind: "error", message: "El documento no tiene tokens para reproducir." });
           return;
         }
-        // Token payloads are open objects on the wire; the canonical model closes them.
-        const tokens: TimingToken[] = response.tokens.map((token) => ({
-          node_stable_id: token.node_stable_id as string,
-          ordinal: token.ordinal as number,
-          normalized_text: token.normalized_text as string,
-        }));
+        // Token payloads are open objects on the wire; the canonical model closes them. A field
+        // that is not what the engine requires is an honest error, not a corrupt plan
+        // (R3-token-cast-no-validation).
+        const tokens: TimingToken[] = response.tokens.map((token, index) => {
+          if (typeof token.node_stable_id !== "string" || token.node_stable_id === "") {
+            throw new Error(`El token ${index} no tiene un node_stable_id válido.`);
+          }
+          if (typeof token.ordinal !== "number" || !Number.isSafeInteger(token.ordinal) || token.ordinal < 0) {
+            throw new Error(`El token ${index} no tiene un ordinal válido.`);
+          }
+          if (typeof token.normalized_text !== "string") {
+            throw new Error(`El token ${index} no tiene texto normalizado.`);
+          }
+          return { node_stable_id: token.node_stable_id, ordinal: token.ordinal, normalized_text: token.normalized_text };
+        });
         const plan = buildPlan(tokens, { wpm, chunk_size: 1, policy: "orp-v1" });
         planRef.current = plan;
         versionRef.current = response.version;
@@ -233,8 +249,11 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
     recorderRef.current = recorder;
     const onHide = () => void recorder.flush();
     document.addEventListener("visibilitychange", onHide);
+    // pagehide is the last reliable flush point on unload; keepalive lets it complete off-page.
+    window.addEventListener("pagehide", onHide);
     return () => {
       document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", onHide);
       recorder.dispose();
       void recorder.flush();
       recorderRef.current = null;
@@ -244,6 +263,10 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
   const trackEvent = useCallback((type: "playback_started" | "playback_paused" | "playback_ended" | "seek", version?: number) => {
     recorderRef.current?.record(type, undefined, version);
   }, []);
+  const trackEndedRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    trackEndedRef.current = () => trackEvent("playback_ended");
+  });
 
   // Persist the resumable position (F3-04): best-effort, never blocks playback.
   const persistPosition = useCallback(
@@ -278,6 +301,8 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
       if (plan === null) {
         return;
       }
+      // A fresh timeline is a fresh incident window; the stale device note must not outlive it.
+      setDriftWarning(null);
       send({ type: "start", plan, frameIndex });
       setPlaying(true);
       trackEvent("playback_started");
@@ -420,7 +445,7 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
         </button>
         <button
           type="button"
-          onClick={() => (playing ? pause() : start(playing ? frameIndex : frameIndex || startFrame))}
+          onClick={() => (playing ? pause() : start(frameIndex || startFrame))}
           aria-label={playing ? "Pausar" : "Reproducir"}
           data-testid="rsvp-play-pause"
         >
@@ -461,14 +486,22 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
   );
 }
 
-/** A stable per-device identifier in localStorage; opaque to the server (F3-04). */
+/** A stable per-device identifier in localStorage; opaque to the server (F3-04). Storage can be
+ * unavailable (private mode, disabled): an in-memory fallback keeps the session working, with the
+ * honest cost that the identity does not survive a reload (review advisory localstorage-guard). */
+let memoryDeviceId: string | null = null;
 export function ensureDeviceId(): string {
   const key = "rsvp.device_id";
-  const existing = localStorage.getItem(key);
-  if (existing !== null) {
-    return existing;
+  try {
+    const existing = localStorage.getItem(key);
+    if (existing !== null) {
+      return existing;
+    }
+    const created = crypto.randomUUID();
+    localStorage.setItem(key, created);
+    return created;
+  } catch {
+    memoryDeviceId ??= crypto.randomUUID();
+    return memoryDeviceId;
   }
-  const created = crypto.randomUUID();
-  localStorage.setItem(key, created);
-  return created;
 }

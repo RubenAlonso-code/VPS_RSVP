@@ -1,10 +1,11 @@
 /**
  * The reading event recorder (package F3-04): client-side batching with idempotent retries.
  *
- * Events buffer in memory, flush in batches (size- or time-triggered, plus a flush on page hide),
- * and retries are safe by construction: the server dedups on event id and per-device sequence, so
- * a replayed batch reports duplicates instead of corrupting history. Failed batches keep their
- * events and retry with bounded backoff.
+ * Events buffer in memory, flush in batches (size- or time-triggered, plus a flush on page hide,
+ * sent keepalive so the unload race gets its best chance), and retries are safe by construction:
+ * the server dedups on event id and per-device sequence, so a replayed batch reports duplicates
+ * instead of corrupting history. Failed batches keep their events and retry with bounded backoff.
+ * Delivery is best-effort, not lossless — an unload can still eat the final in-memory batch.
  */
 
 import type { components } from "@rsvp/contracts";
@@ -50,8 +51,8 @@ export class ReadingEventRecorder {
     ReadingRecorderOptions;
   private buffer: QueuedEvent[] = [];
   private seq = 0;
-  private nextSeqBase = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private flushing = false;
   private retryDelay = FLUSH_BACKOFF_MS;
 
@@ -61,12 +62,6 @@ export class ReadingEventRecorder {
       flushIntervalMs: 10_000,
       ...options,
     };
-    this.nextSeqBase = 0;
-  }
-
-  /** The next per-device sequence number; gaps are allowed by the server contract. */
-  get currentSeq(): number {
-    return this.nextSeqBase + this.buffer.length;
   }
 
   record(type: ReadingEventType, payload?: Record<string, unknown>, version?: number): void {
@@ -144,8 +139,14 @@ export class ReadingEventRecorder {
   }
 
   private scheduleRetry(): void {
-    setTimeout(
+    // The retry timer is tracked so dispose() cancels it: a disposed recorder must not keep
+    // backgrounding flushes (review advisory retry-timer-untracked, package F3-04).
+    if (this.retryTimer !== null) {
+      clearTimeout(this.retryTimer);
+    }
+    this.retryTimer = setTimeout(
       () => {
+        this.retryTimer = null;
         void this.flush();
       },
       this.retryDelay,
@@ -158,6 +159,10 @@ export class ReadingEventRecorder {
       clearTimeout(this.timer);
       this.timer = null;
     }
+    if (this.retryTimer !== null) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+    }
   }
 }
 
@@ -169,6 +174,10 @@ function defaultPostBatch(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "include",
+    // The pagehide flush races unload; keepalive lets it complete off-page. Lossless delivery is
+    // still not promised — the server's dedup makes the next session's retries safe
+    // (review advisory pagehide-flush-lossy, package F3-04).
+    keepalive: true,
     body: JSON.stringify(body),
   });
 }

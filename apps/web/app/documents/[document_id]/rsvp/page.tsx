@@ -26,15 +26,23 @@ async function ReaderWithParams({ params }: { params: Promise<{ document_id: str
   return <ReaderBody documentId={document_id} />;
 }
 
+function parseVersionParam(raw: string | null): number | null {
+  // A malformed `?v=` is an honest mismatch (the anchor is ignored), never NaN arithmetic:
+  // only a safe positive integer pins a version (review advisory malformed-version-param).
+  if (raw === null) {
+    return null;
+  }
+  const parsed = Number(raw);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
 function ReaderBody({ documentId }: { documentId: string }) {
   const search = useSearchParams();
-  const anchor = search.get("at");
-  const version = search.get("v");
   return (
     <RsvpReader
       documentId={documentId}
-      initialNodeAnchor={anchor}
-      anchorVersion={version === null ? null : Number(version)}
+      initialNodeAnchor={search.get("at")}
+      anchorVersion={parseVersionParam(search.get("v"))}
     />
   );
 }
