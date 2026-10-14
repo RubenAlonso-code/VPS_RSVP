@@ -30,7 +30,7 @@ from app.adapters.memory.uploads import (
     InMemoryDocumentRepository,
     InMemoryObjectReferenceRepository,
 )
-from app.adapters.txt_extractor import TxtExtractor
+from app.adapters.routing_extractor import RoutingExtractor
 from app.application.ingestion import IngestionService
 from app.application.jobs import JobService
 from app.application.ports import Clock, IdGenerator
@@ -170,7 +170,7 @@ class IngestionWorld:
             canonical=self.canonical,  # type: ignore[arg-type] - the recording fake implements the port
             storage=self.storage,
             jobs=self.jobs,
-            extractor=TxtExtractor(),
+            extractor=RoutingExtractor(),
             identifiers=self.identifiers,
             clock=self.clock,
             audit=self.audit,  # type: ignore[arg-type] - the recording fake implements the port
@@ -184,15 +184,19 @@ class IngestionWorld:
 
     def reseed_object(self, data: bytes) -> None:
         """Replace the stored object with new bytes, as a second upload would: new key, newest reference."""
+        self.reseed_object_with_type(data, "text/plain")
+
+    def reseed_object_with_type(self, data: bytes, content_type: str) -> None:
+        """Replace the stored object with new bytes of a declared type: new key, newest reference."""
         key = f"{TENANT}/uploads/{uuid.uuid4()}"
-        self.storage.put_object(bucket=BUCKET, key=key, data=data, content_type="text/plain")
+        self.storage.put_object(bucket=BUCKET, key=key, data=data, content_type=content_type)
         reference = ObjectReference(
             id=str(uuid.uuid4()),
             tenant_id=TENANT,
             bucket=BUCKET,
             key=key,
             size_bytes=len(data),
-            content_type="text/plain",
+            content_type=content_type,
             sha256_hex=_sha256(data),
             upload_id=str(uuid.uuid4()),
             document_id=DOCUMENT,
@@ -207,6 +211,29 @@ def world() -> Iterator[IngestionWorld]:
 
 
 # ------------------------------------------------------------------------------- decode ladder
+
+
+def test_markdown_ingestion_routes_to_the_markdown_extractor(world: IngestionWorld) -> None:
+    """A text/markdown upload ingests with the markdown path (ADR 0021): heading nodes survive."""
+    markdown = b"# T\xc3\xadtulo\n\nP\xc3\xa1rrafo de prueba.\n"
+    world.reseed_object_with_type(markdown, "text/markdown")
+    requested = world.service.request_ingestion(actor=_actor(), document_id=DOCUMENT)
+    world.jobs.claim(job_id=requested.job_id)
+    outcome = world.service.run_ingestion(document_id=DOCUMENT, tenant_id=TENANT, job_id=requested.job_id)
+    assert outcome.version == 1
+    stored = world.canonical.latest_version(DOCUMENT)
+    assert stored is not None
+    node_types = [node.type.value for node in stored.document.nodes]
+    assert "heading" in node_types
+    assert any("Párrafo de prueba" in node.normalized_text for node in stored.document.nodes)
+
+
+def test_unsupported_content_type_is_refused_before_any_state_changes(world: IngestionWorld) -> None:
+    """A non-ingestible declared type is denied at request time, with no job and no persisted version."""
+    world.reseed_object_with_type(b"%PDF-1.4 fake", "application/pdf")
+    with pytest.raises(InvalidValue, match="not ingestible"):
+        world.service.request_ingestion(actor=_actor(), document_id=DOCUMENT)
+    assert world.canonical.latest_version(DOCUMENT) is None
 
 
 def test_decode_ladder_sniffs_boms_first() -> None:

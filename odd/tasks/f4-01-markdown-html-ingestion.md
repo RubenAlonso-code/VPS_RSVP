@@ -1,0 +1,62 @@
+# F4-01 — Markdown and Sanitized-HTML Ingestion
+
+Feature: the same VS1 experience works for Markdown and sanitized HTML — semantic blocks preserved,
+active content impossible, spans stable.
+
+Plan source: `PLAN_RSVP.md` Fase 2 (VS2), package F4-01. Prerequisites: F2-01..F2-04 (done); SG-4
+design: ADR 0021.
+
+## Allowed edit surfaces
+
+- `apps/api/app/adapters/{markdown_extractor,html_extractor,routing_extractor}.py` (new), `txt_extractor.py`, `runtime.py`
+- `apps/api/app/application/{ports,ingestion}.py`, `apps/api/app/domain/{ingestion,pipeline}.py` (content-type gate, shared block builder)
+- `apps/api/requirements.txt` (markdown-it-py, nh3 pins)
+- `apps/web/next.config.mjs` (CSP header), `apps/web/lib/csp.test.ts` (new)
+- `apps/api/tests/**` (fixtures, golden, security suite)
+- `docs/decisions/0021-markdown-html-ingestion.md`, task doc
+
+## Tasks
+
+- [x] T-1 ADR 0021 + pinned dependencies (`markdown-it-py==4.2.0`, `nh3==0.3.7`).
+- [x] T-2 Port evolution: `extract(text, content_type)` (default keeps implementors);
+      `assert_ingestible_content_type` over the closed set; `RoutingExtractor` refusing unknown
+      types; the ingestion service passes the upload's declared type through.
+- [x] T-3 `MarkdownExtractor`: markdown-it-py (`html: false`, GFM tables), line-map → byte spans;
+      headings, paragraphs, lists, quotes, code blocks, tables; inline markup degrades to text;
+      unsupported blocks counted, never dropped silently.
+- [x] T-4 `HtmlExtractor`: nh3 allowlist sanitizer + stdlib HTMLParser over the original for spans;
+      script/style subtrees never stored; per-character provenance to the original bytes; tables
+      and links (as text) preserved.
+- [x] T-5 Security suite: stored-XSS (script bodies, event handlers, `javascript:` URLs), malformed
+      fuzz (seeded random + malformed-tag cases) yield valid documents or honest errors.
+- [x] T-6 Web CSP header (SG-4 render half) + structural test pinning the policy.
+- [x] T-7 Gates: golden determinism (same bytes → same canonical JSON); API suite 525 passed/43
+      skipped; mypy clean (77 files); web suite 51 passed; `make ci` green; container
+      test-reading/test-ingestion OK; E2E 2 passed on the rebuilt stack.
+- [ ] T-8 Commit(s), native review, merge, push.
+
+## Decisions
+
+- ADR 0021 (this package): routing by declared media type; markdown-it-py with `html: false`;
+  nh3 allowlist; front matter stays content; no network during ingestion; CSP on the web half.
+- Tokens for every format come from the block's original slice (markdown) or the walker's
+  per-character provenance (HTML): format markers are punctuation the tokenizer strips, so spans
+  land exactly on the words — no alignment heuristics. `build_document_from_blocks` accepts
+  prebuilt `paragraph_sources` for the HTML case (tags/attributes are never content, so
+  original-slice tokenization would read them).
+- The HTML walker tracks its own byte cursor (exact source width per construct) instead of the
+  parser's character-based positions: exact for well-formed input, clamped-monotonic for malformed.
+- Content-type gate fires at request time (honest denial early); run-time routing refuses unknown
+  types with `InvalidValue` in one place.
+
+## Evidence
+
+- RED: `test_format_extraction.py` written against the contract first — 11 failed at first run
+  (extractors absent/partial), driven to 19 passed; plus 2 new ingestion-path tests (markdown
+  routes through the service; `application/pdf` denied at request time) that failed against the
+  TXT-only gate.
+- Commits: `<pending>`
+
+## Status
+
+In progress — T-8 (commit, review, merge, push) pending.

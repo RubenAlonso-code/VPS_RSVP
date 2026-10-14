@@ -338,8 +338,12 @@ class TextExtractor(Protocol):
     extractor cannot hand the service a document that fails the F2-01 model's own validators.
     """
 
-    def extract(self, text: str) -> PipelineResult:
-        """Turn decoded plain text into a validated canonical document plus its pipeline report."""
+    def extract(self, text: str, content_type: str = "text/plain") -> PipelineResult:
+        """Turn decoded text into a validated canonical document plus its pipeline report.
+
+        ``content_type`` is the upload's declared media type (ADR 0021); the default keeps the
+        plain-text path the zero-argument call it always was.
+        """
         ...
 
 

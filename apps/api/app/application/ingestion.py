@@ -49,9 +49,9 @@ from app.domain.ingestion import (
     ALLOWED_DECLARED_CHARSETS,
     DocumentProcessing,
     DocumentProcessingStatus,
+    assert_ingestible_content_type,
     assert_ingestible_size,
     assert_transition,
-    assert_txt_content_type,
     decode_original,
 )
 from app.domain.jobs import JobStatus, is_retry_eligible
@@ -132,7 +132,7 @@ class IngestionService:
             raise InvalidValue("document has no completed upload to ingest")
 
         try:
-            assert_txt_content_type(reference.content_type)
+            assert_ingestible_content_type(reference.content_type)
             assert_ingestible_size(reference.size_bytes, max_bytes=self._max_ingest_bytes)
         except InvalidValue as error:
             self._audit.record(
@@ -266,7 +266,7 @@ class IngestionService:
         reference = self._object_references.find_latest_for_document(tenant_id, document_id)
         if reference is None:
             raise InvalidValue("document has no completed upload to ingest")
-        assert_txt_content_type(reference.content_type)
+        assert_ingestible_content_type(reference.content_type)
         assert_ingestible_size(reference.size_bytes, max_bytes=self._max_ingest_bytes)
 
         # Integrity before decode: the bytes on storage must still be the bytes the upload hashed.
@@ -283,7 +283,7 @@ class IngestionService:
 
         decoded = decode_original(b"".join(parts), processing.declared_charset)
 
-        result = self._extractor.extract(decoded.text)
+        result = self._extractor.extract(decoded.text, content_type=reference.content_type)
         document = result.document
 
         latest = self._canonical.latest_version(document_id)

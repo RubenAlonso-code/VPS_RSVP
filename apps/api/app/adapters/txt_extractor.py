@@ -18,6 +18,9 @@ class TxtExtractor:
     def __init__(self, config: PipelineConfig | None = None) -> None:
         self._config = config if config is not None else PipelineConfig()
 
-    def extract(self, text: str) -> PipelineResult:
-        """Turn decoded plain text into a validated canonical document plus its pipeline report."""
+    def extract(self, text: str, content_type: str = "text/plain") -> PipelineResult:
+        """Turn decoded plain text into a validated canonical document plus its pipeline report.
+
+        The plain-text path ignores the declared type (the gate upstream already routed it here).
+        """
         return build_document_from_text(text, self._config)

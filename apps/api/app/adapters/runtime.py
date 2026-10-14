@@ -34,6 +34,7 @@ from app.adapters.memory.uploads import (
     InMemoryUploadRepository,
 )
 from app.adapters.observability.audit import DatabaseAuditLog, LoggingAuditLog
+from app.adapters.routing_extractor import RoutingExtractor
 from app.adapters.security.passwords import Pbkdf2PasswordHasher
 from app.adapters.sqlalchemy_repos import (
     SqlAlchemyCredentialRepository,
@@ -48,7 +49,6 @@ from app.adapters.sqlalchemy_repos import (
     SqlAlchemyUploadRepository,
     SqlAlchemyUserRepository,
 )
-from app.adapters.txt_extractor import TxtExtractor
 from app.application.content import ContentService
 from app.application.deletion import DeletionService
 from app.application.documents import DocumentService
@@ -478,7 +478,7 @@ def build_ingestion_service(
         canonical=canonical_repo,
         storage=storage,
         jobs=resolved_jobs,
-        extractor=TxtExtractor(),
+        extractor=RoutingExtractor(),
         identifiers=identifiers,
         clock=resolved_clock,
         audit=(

@@ -39,6 +39,12 @@ MAX_DECLARED_CHARSET_LENGTH = 32
 # Parameters ("text/plain; charset=...") are stripped before this check — the charset parameter is
 # advisory only, the decode ladder is authoritative.
 TXT_CONTENT_TYPE = "text/plain"
+MARKDOWN_CONTENT_TYPE = "text/markdown"
+HTML_CONTENT_TYPE = "text/html"
+
+# The VS2 ingestion set (ADR 0021): closed by decision 1. A new format is a domain change here
+# plus a routed adapter — never an arbitrary accepted string.
+INGESTIBLE_CONTENT_TYPES = (TXT_CONTENT_TYPE, MARKDOWN_CONTENT_TYPE, HTML_CONTENT_TYPE)
 
 # Charsets the user may declare for the decode ladder. Deliberately tiny: each entry must be a
 # stdlib codec that decodes *strictly* (raises on invalid bytes), so the ladder's failure modes are
@@ -162,11 +168,12 @@ def decode_original(data: bytes, declared_charset: str | None = None) -> Decoded
         return DecodedText(text=data.decode("latin-1"), encoding="latin-1", fallback_latin1=True)
 
 
-def assert_txt_content_type(content_type: str) -> str:
-    """Accept only declared-text content types for the TXT path; anything else is a validation error."""
+def assert_ingestible_content_type(content_type: str) -> str:
+    """Accept only the closed VS2 set of declared media types; anything else is a validation error."""
     normalized = content_type.split(";", 1)[0].strip().lower()
-    if normalized != TXT_CONTENT_TYPE:
-        raise InvalidValue(f"the TXT ingestion path accepts content type text/plain only (declared {content_type!r})")
+    if normalized not in INGESTIBLE_CONTENT_TYPES:
+        accepted = ", ".join(INGESTIBLE_CONTENT_TYPES)
+        raise InvalidValue(f"content type {content_type!r} is not ingestible; the accepted set is: {accepted}")
     return normalized
 
 

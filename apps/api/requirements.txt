@@ -31,6 +31,12 @@ psycopg[binary]==3.2.12
 # carries it, because a missing dependency must fail at build time, not when storage is first touched.
 boto3==1.43.111
 
+# Format ingestion (package F4-01, ADR 0021). markdown-it-py is the CommonMark parser (pure
+# Python, `html: false` configured); nh3 is the Rust `ammonia` sanitizer binding. Both ship
+# prebuilt wheels and neither performs any network access.
+markdown-it-py==4.2.0
+nh3==0.3.7
+
 # Realtime progress (package F1-05, scope decision 3). Sync redis-py speaks Redis Streams for the
 # JobProgressBus adapter. Pinned to the version the environment already resolves: celery[redis] pulls
 # it transitively, and a lower pin would conflict with that resolution. Like boto3, the client is
