@@ -11,6 +11,7 @@ from collections.abc import Callable
 
 from app.adapters.archive_safety import ArchiveLimits
 from app.adapters.docx_extractor import DocxExtractor
+from app.adapters.epub_extractor import EpubExtractor
 from app.adapters.html_extractor import HtmlExtractor
 from app.adapters.markdown_extractor import MarkdownExtractor
 from app.adapters.txt_extractor import TxtExtractor
@@ -18,6 +19,7 @@ from app.domain.errors import InvalidValue
 from app.domain.ingestion import (
     BINARY_INGESTIBLE_CONTENT_TYPES,
     DOCX_CONTENT_TYPE,
+    EPUB_CONTENT_TYPE,
     HTML_CONTENT_TYPE,
     MARKDOWN_CONTENT_TYPE,
     TXT_CONTENT_TYPE,
@@ -67,6 +69,7 @@ class BinaryRoutingExtractor:
         self._limits = limits
         self._routes: dict[str, Callable[[], object]] = {
             DOCX_CONTENT_TYPE: lambda: DocxExtractor(self._config, self._limits),
+            EPUB_CONTENT_TYPE: lambda: EpubExtractor(self._config, self._limits),
         }
         self._instances: dict[str, object] = {}
 
