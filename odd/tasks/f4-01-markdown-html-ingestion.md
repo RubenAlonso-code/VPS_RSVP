@@ -55,8 +55,14 @@ design: ADR 0021.
   (extractors absent/partial), driven to 19 passed; plus 2 new ingestion-path tests (markdown
   routes through the service; `application/pdf` denied at request time) that failed against the
   TXT-only gate.
-- Commits: `<pending>`
+- Commits: `dac9b9b` (feature/f4-01-markdown-html-ingestion).
+- Review: native lineage `review-3f4a5b203cf41fe7` created (tier medium, correction budget 200,
+  base 44db413 → HEAD, 16 paths) via the CLI negotiated consent path after the facade consent
+  envelope expired; the session's facade relay wedged during START and cannot drive STATUS/capture
+  — resume in a fresh session: `gentle_review {"operation":"status","lineageId":"review-3f4a5b203cf41fe7"}`
+  over workspaceRoot /home/ubuntu/proyectos/RSVP, then collect and acknowledge. Merge/push pending
+  on the review outcome.
 
 ## Status
 
-In progress — T-8 (commit, review, merge, push) pending.
+Implementation complete and gated; native review frozen mid-lifecycle (resume in fresh session).
