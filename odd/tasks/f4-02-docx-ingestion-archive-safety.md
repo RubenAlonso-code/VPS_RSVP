@@ -30,7 +30,7 @@ ADR 0022.
       member, deadline overrun — each an honest typed rejection; plus happy-path mapping tests
       (headings, lists, tables, hyperlinks, footnotes counted unsupported).
 - [x] T-6 Gates: RED observed for the suite; full API suite; mypy; `make ci`.
-- [ ] T-7 Commit(s), native review, merge, push.
+- [x] T-7 Commit(s), native review, merge, push.
 
 ## Decisions
 
@@ -55,3 +55,21 @@ ADR 0022.
   `test_text_path_still_decodes_through_the_ladder`); DOCX reruns dedup
   (`test_docx_rerun_of_persisted_bytes_never_duplicates`); a declared charset is accepted but
   unused on the binary path.
+- Commit: `457becd` (feature/f4-02-docx-ingestion-archive-safety).
+- Review: native lineage `review-a4a448fca7e01e95` (tier medium, 1136 lines, 13 paths,
+  base 858c918 → candidate `457becd`, committed-only; lenses risk + reliability, correction
+  budget 200). Group capture of both materialize reviewers (2 model runs, host relay); outcome
+  **APPROVED** with 5 informational findings, no blocking, no correction offered; authority
+  burned (`consumed 43e209d4`).
+- Informational findings (follow-up backlog, not re-review material):
+  - `R1-deadline-read-loop` (SUGGESTION) `apps/api/app/adapters/archive_safety.py:75-87`
+  - `R1-encrypted-open-runtime-error` (SUGGESTION) `apps/api/app/adapters/archive_safety.py:75-79`
+  - `R3-001` (WARNING) `apps/api/app/adapters/docx_extractor.py:139-146`
+  - `R3-002` (WARNING) `apps/api/app/adapters/archive_safety.py:67-84`
+  - `R3-003` (SUGGESTION) `apps/api/app/adapters/docx_extractor.py:80-84`
+- Merged fast-forward to main and pushed.
+
+## Status
+
+Complete: implemented, gated, reviewed (APPROVED, 5 informational findings recorded above),
+acknowledged, merged to main, and pushed.
