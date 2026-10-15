@@ -30,7 +30,7 @@ from app.adapters.memory.uploads import (
     InMemoryDocumentRepository,
     InMemoryObjectReferenceRepository,
 )
-from app.adapters.routing_extractor import RoutingExtractor
+from app.adapters.routing_extractor import BinaryRoutingExtractor, RoutingExtractor
 from app.application.ingestion import IngestionService
 from app.application.jobs import JobService
 from app.application.ports import Clock, IdGenerator
@@ -171,6 +171,7 @@ class IngestionWorld:
             storage=self.storage,
             jobs=self.jobs,
             extractor=RoutingExtractor(),
+            binary_extractor=BinaryRoutingExtractor(),
             identifiers=self.identifiers,
             clock=self.clock,
             audit=self.audit,  # type: ignore[arg-type] - the recording fake implements the port

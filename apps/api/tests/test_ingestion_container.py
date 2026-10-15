@@ -46,6 +46,7 @@ from app.adapters.memory.audit import RecordingAuditLog
 from app.adapters.memory.identity import FixedClock
 from app.adapters.memory.jobs import InMemoryJobPublisher
 from app.adapters.memory.storage import InMemoryObjectStorage
+from app.adapters.routing_extractor import BinaryRoutingExtractor
 from app.adapters.sqlalchemy_repos import (
     SqlAlchemyDocumentProcessingRepository,
     SqlAlchemyDocumentRepository,
@@ -224,6 +225,7 @@ class IngestionContainerTest(unittest.TestCase):
             storage=storage,
             jobs=jobs,
             extractor=TxtExtractor(),
+            binary_extractor=BinaryRoutingExtractor(),
             identifiers=identifiers,
             clock=clock,
             audit=audit,

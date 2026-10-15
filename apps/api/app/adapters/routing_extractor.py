@@ -9,10 +9,15 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from app.adapters.archive_safety import ArchiveLimits
+from app.adapters.docx_extractor import DocxExtractor
 from app.adapters.html_extractor import HtmlExtractor
 from app.adapters.markdown_extractor import MarkdownExtractor
 from app.adapters.txt_extractor import TxtExtractor
+from app.domain.errors import InvalidValue
 from app.domain.ingestion import (
+    BINARY_INGESTIBLE_CONTENT_TYPES,
+    DOCX_CONTENT_TYPE,
     HTML_CONTENT_TYPE,
     MARKDOWN_CONTENT_TYPE,
     TXT_CONTENT_TYPE,
@@ -49,4 +54,35 @@ class RoutingExtractor:
         return result
 
 
-__all__ = ["DetectedLanguage", "RoutingExtractor"]
+class BinaryRoutingExtractor:
+    """Dispatch extraction over container bytes by the declared media type (ADR 0022 D2).
+
+    The binary twin of `RoutingExtractor`: the service hands it integrity-verified bytes and the
+    declared media type, and it routes to the one adapter that format owns, refusing anything
+    outside the closed binary set in one place.
+    """
+
+    def __init__(self, config: PipelineConfig | None = None, limits: ArchiveLimits | None = None) -> None:
+        self._config = config
+        self._limits = limits
+        self._routes: dict[str, Callable[[], object]] = {
+            DOCX_CONTENT_TYPE: lambda: DocxExtractor(self._config, self._limits),
+        }
+        self._instances: dict[str, object] = {}
+
+    def extract(self, data: bytes, content_type: str) -> PipelineResult:
+        """Extract one container with the adapter the declared content type selects."""
+        normalized = content_type.split(";", 1)[0].strip().lower()
+        if normalized not in BINARY_INGESTIBLE_CONTENT_TYPES:
+            accepted = ", ".join(BINARY_INGESTIBLE_CONTENT_TYPES)
+            raise InvalidValue(f"content type {content_type!r} is not a binary-ingestible type; accepted: {accepted}")
+        extractor = self._instances.get(normalized)
+        if extractor is None:
+            extractor = self._routes[normalized]()
+            self._instances[normalized] = extractor
+        result = extractor.extract(data, content_type=normalized)  # type: ignore[attr-defined]
+        assert isinstance(result, PipelineResult)
+        return result
+
+
+__all__ = ["BinaryRoutingExtractor", "DetectedLanguage", "RoutingExtractor"]

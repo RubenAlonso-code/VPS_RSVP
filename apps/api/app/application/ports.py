@@ -347,6 +347,19 @@ class TextExtractor(Protocol):
         ...
 
 
+class BinaryExtractor(Protocol):
+    """One container format's path from integrity-verified bytes to a canonical document (ADR 0022 D2).
+
+    Binary formats never enter the decode ladder — their bytes are the format, not a text encoding.
+    The service hands the whole verified byte sequence over; the adapter owns container safety
+    (through the shared archive-safety library) and its own hardened parsing.
+    """
+
+    def extract(self, data: bytes, content_type: str) -> PipelineResult:
+        """Turn the verified container bytes into a validated canonical document plus its report."""
+        ...
+
+
 class JobRepository(Protocol):
     """Storage for jobs, the authoritative state (package F1-04 scope decision 1).
 

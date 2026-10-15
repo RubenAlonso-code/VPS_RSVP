@@ -34,7 +34,7 @@ from app.adapters.memory.uploads import (
     InMemoryUploadRepository,
 )
 from app.adapters.observability.audit import DatabaseAuditLog, LoggingAuditLog
-from app.adapters.routing_extractor import RoutingExtractor
+from app.adapters.routing_extractor import BinaryRoutingExtractor, RoutingExtractor
 from app.adapters.security.passwords import Pbkdf2PasswordHasher
 from app.adapters.sqlalchemy_repos import (
     SqlAlchemyCredentialRepository,
@@ -479,6 +479,7 @@ def build_ingestion_service(
         storage=storage,
         jobs=resolved_jobs,
         extractor=RoutingExtractor(),
+        binary_extractor=BinaryRoutingExtractor(),
         identifiers=identifiers,
         clock=resolved_clock,
         audit=(

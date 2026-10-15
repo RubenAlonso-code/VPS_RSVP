@@ -34,6 +34,7 @@ from dataclasses import dataclass, replace
 from app.application.jobs import JobService
 from app.application.ports import (
     AuditLog,
+    BinaryExtractor,
     CanonicalRepository,
     Clock,
     DocumentProcessingRepository,
@@ -53,6 +54,7 @@ from app.domain.ingestion import (
     assert_ingestible_size,
     assert_transition,
     decode_original,
+    is_binary_content_type,
 )
 from app.domain.jobs import JobStatus, is_retry_eligible
 from app.domain.uploads import Document
@@ -94,6 +96,7 @@ class IngestionService:
         storage: ObjectStorage,
         jobs: JobService,
         extractor: TextExtractor,
+        binary_extractor: BinaryExtractor,
         identifiers: IdGenerator,
         clock: Clock,
         audit: AuditLog,
@@ -109,6 +112,7 @@ class IngestionService:
         self._storage = storage
         self._jobs = jobs
         self._extractor = extractor
+        self._binary_extractor = binary_extractor
         self._identifiers = identifiers
         self._clock = clock
         self._audit = audit
@@ -281,9 +285,16 @@ class IngestionService:
         if streamed_sha256 != reference.sha256_hex:
             raise InvalidValue("stored object no longer matches its recorded digest; refusing to ingest")
 
-        decoded = decode_original(b"".join(parts), processing.declared_charset)
-
-        result = self._extractor.extract(decoded.text, content_type=reference.content_type)
+        if is_binary_content_type(reference.content_type):
+            # Binary containers (DOCX now; EPUB/PDF next) never enter the decode ladder: their bytes
+            # are the format, not a text encoding. The declared charset is accepted but unused
+            # (ADR 0022 D2) — integrity was verified above, the bytes go to the binary extractor.
+            result = self._binary_extractor.extract(b"".join(parts), content_type=reference.content_type)
+            fallback_latin1 = False
+        else:
+            decoded = decode_original(b"".join(parts), processing.declared_charset)
+            result = self._extractor.extract(decoded.text, content_type=reference.content_type)
+            fallback_latin1 = decoded.fallback_latin1
         document = result.document
 
         latest = self._canonical.latest_version(document_id)
@@ -303,7 +314,7 @@ class IngestionService:
                 skipped_persisting=True,
                 language=document.language,
                 token_count=len(document.tokens),
-                fallback_latin1=decoded.fallback_latin1,
+                fallback_latin1=fallback_latin1,
             )
 
         version = (latest.version if latest is not None else 0) + 1
@@ -332,7 +343,7 @@ class IngestionService:
             skipped_persisting=False,
             language=document.language,
             token_count=len(document.tokens),
-            fallback_latin1=decoded.fallback_latin1,
+            fallback_latin1=fallback_latin1,
         )
 
     def mark_failed(

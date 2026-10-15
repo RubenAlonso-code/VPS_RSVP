@@ -92,6 +92,9 @@ class PipelineReport:
     block_count: int
     paragraph_count: int
     page_break_count: int
+    # Content-bearing parts a container adapter found but did not ingest (ADR 0022 D5): counted,
+    # never silently dropped. Empty for every format without such parts (text, Markdown, HTML).
+    unsupported_parts: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -225,6 +228,7 @@ def _finalize_document(
     language: DetectedLanguage,
     normalization_report: NormalizationReport,
     block_count: int,
+    unsupported_parts: tuple[str, ...] = (),
 ) -> PipelineResult:
     """Assign stable ids, tokenize the paragraph buffers, chunk sentences, and validate.
 
@@ -282,6 +286,7 @@ def _finalize_document(
         block_count=block_count,
         paragraph_count=sum(1 for node in assigned if isinstance(node, ParagraphNode)),
         page_break_count=sum(1 for node in assigned if isinstance(node, PageBreakNode)),
+        unsupported_parts=unsupported_parts,
     )
     return PipelineResult(document=document, chunk_indexes=chunk_indexes, report=report)
 
@@ -292,6 +297,7 @@ def build_document_from_blocks(
     config: PipelineConfig | None = None,
     *,
     paragraph_sources: dict[int, NormalizedText] | None = None,
+    unsupported_parts: tuple[str, ...] = (),
 ) -> PipelineResult:
     """Build a validated canonical document from format-extracted blocks (package F4-01).
 
@@ -332,6 +338,7 @@ def build_document_from_blocks(
         language=language,
         normalization_report=normalization_report,
         block_count=len(blocks),
+        unsupported_parts=unsupported_parts,
     )
 
 
