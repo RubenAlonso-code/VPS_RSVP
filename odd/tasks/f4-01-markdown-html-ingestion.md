@@ -33,7 +33,7 @@ design: ADR 0021.
 - [x] T-7 Gates: golden determinism (same bytes → same canonical JSON); API suite 525 passed/43
       skipped; mypy clean (77 files); web suite 51 passed; `make ci` green; container
       test-reading/test-ingestion OK; E2E 2 passed on the rebuilt stack.
-- [ ] T-8 Commit(s), native review, merge, push.
+- [x] T-8 Commit(s), native review, merge, push.
 
 ## Decisions
 
@@ -55,14 +55,25 @@ design: ADR 0021.
   (extractors absent/partial), driven to 19 passed; plus 2 new ingestion-path tests (markdown
   routes through the service; `application/pdf` denied at request time) that failed against the
   TXT-only gate.
-- Commits: `dac9b9b` (feature/f4-01-markdown-html-ingestion).
-- Review: native lineage `review-3f4a5b203cf41fe7` created (tier medium, correction budget 200,
-  base 44db413 → HEAD, 16 paths) via the CLI negotiated consent path after the facade consent
-  envelope expired; the session's facade relay wedged during START and cannot drive STATUS/capture
-  — resume in a fresh session: `gentle_review {"operation":"status","lineageId":"review-3f4a5b203cf41fe7"}`
-  over workspaceRoot /home/ubuntu/proyectos/RSVP, then collect and acknowledge. Merge/push pending
-  on the review outcome.
+- Commits: `dac9b9b` (feature/f4-01-markdown-html-ingestion) + `9cf4e8d` (review lineage doc).
+- Review: native lineage `review-3f4a5b203cf41fe7` (tier medium, correction budget 200,
+  base 44db413 → candidate tree of `dac9b9b`, 16 paths). Frozen mid-lifecycle in the prior
+  session (facade relay wedge); resumed in this session after reinstalling the package-local
+  native binary (`node scripts/install-gentle-ai.mjs`) and `gentle-ai sync --agent pi`
+  (`managed_assets_outdated` stop). Single reliability-lens materialize reviewer run captured;
+  outcome **APPROVED** with 5 informational findings, no blocking, no correction offered.
+  Acknowledgement burned the authority (`consumed d0cff244`, `authority: burned`) via the exact
+  provider-issued CLI continuation (the facade re-derived a fresh target because the docs commit
+  `9cf4e8d` had moved the candidate tree after approval).
+- Informational findings (follow-up backlog, not re-review material):
+  - `R3-assert-in-production-router` (SUGGESTION) `apps/api/app/adapters/routing_extractor.py:48-49`
+  - `R3-endtag-width-drift` (WARNING) `apps/api/app/adapters/html_extractor.py:216-219`
+  - `R3-html-token-provenance-unproved` (WARNING) `apps/api/tests/test_format_extraction.py:99-113`
+  - `R3-walker-vs-sanitizer-divergence` (WARNING) `apps/api/app/adapters/html_extractor.py:42-45`
+  - `R3-weak-html-structure-assertion` (SUGGESTION) `apps/api/tests/test_format_extraction.py:103-106`
+- Merged fast-forward to main and pushed.
 
 ## Status
 
-Implementation complete and gated; native review frozen mid-lifecycle (resume in fresh session).
+Complete: implemented, gated, reviewed (APPROVED, 5 informational findings recorded above),
+acknowledged, merged to main, and pushed.
