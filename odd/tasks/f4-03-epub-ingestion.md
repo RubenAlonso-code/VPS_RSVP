@@ -26,7 +26,7 @@ ADR 0023.
       text layer per ADR 0023 D4, partial states per D5, DRM rejection per D6.
 - [x] T-5 Gates: full API suite green (576 passed / 43 skipped), mypy clean (80 files), ruff
       clean, `make ci` green.
-- [ ] T-6 Commit(s), native review, merge, push.
+- [x] T-6 Commit(s), native review, merge, push.
 
 ## Decisions
 
@@ -56,3 +56,22 @@ ADR 0023.
   spans tile the text layer with single-byte newline separators (verified by byte-slice equality);
   multibyte/RTL content preserved; binary service path dedup and declared-charset behavior match
   the DOCX path.
+- Gates independently re-verified by the orchestrating session before review: API suite 576
+  passed / 43 skipped; ruff clean; mypy clean (80 files); `make ci` green.
+- Commit: `50ba4b6` (feature/f4-03-epub-ingestion, inherited complete from a prior session that
+  had stopped before the review; orchestrating session verified gates and ran the review).
+- Review: native lineage `review-6eaae2ea47cfe50a` (tier medium, 1044 lines, 6 paths, base
+  6fd2287 → candidate `50ba4b6`, committed-only; lenses risk + reliability, correction budget
+  200). Group capture of both materialize reviewers (2 model runs, host relay); outcome
+  **APPROVED** with 3 informational findings, no blocking, no correction offered; authority
+  burned (`consumed a02d4a04`).
+- Informational findings (follow-up backlog, not re-review material):
+  - `R3-001` (WARNING) `apps/api/app/adapters/epub_extractor.py:326-332`
+  - `R3-002` (SUGGESTION) `apps/api/app/adapters/epub_extractor.py:236-242`
+  - `R3-003` (SUGGESTION) `apps/api/tests/test_epub_ingestion.py:44-52`
+- Merged fast-forward to main and pushed.
+
+## Status
+
+Complete: implemented, gated, reviewed (APPROVED, 3 informational findings recorded above),
+acknowledged, merged to main, and pushed.
