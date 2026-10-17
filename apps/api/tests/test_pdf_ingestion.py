@@ -24,6 +24,7 @@ from itertools import pairwise
 
 import pytest
 from app.adapters.pdf_extractor import PdfExtractor, PdfLimits
+from app.adapters.routing_extractor import BinaryRoutingExtractor
 from app.domain.canonical import CanonicalDocument, SourceBbox
 from app.domain.errors import InvalidValue
 from app.domain.ingestion import (
@@ -145,6 +146,14 @@ def test_page_cap_is_enforced() -> None:
     """A container above the page cap is refused before any node is built."""
     with pytest.raises(InvalidValue, match="pages"):
         PdfExtractor(limits=PdfLimits(max_pages=1)).extract(VALID_PDF)
+
+
+def test_binary_router_passes_configured_pdf_limits_to_the_pdf_route() -> None:
+    """The router configures the PDF adapter like its siblings: a caller's PdfLimits is honored,
+    not silently dropped in favor of adapter defaults (review finding R2/R3, F4-04)."""
+    router = BinaryRoutingExtractor(pdf_limits=PdfLimits(max_pages=1))
+    with pytest.raises(InvalidValue, match="pages"):
+        router.extract(VALID_PDF, content_type=PDF_CONTENT_TYPE)
 
 
 # ------------------------------------------------------------------------------ extraction map

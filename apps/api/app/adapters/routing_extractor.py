@@ -14,7 +14,7 @@ from app.adapters.docx_extractor import DocxExtractor
 from app.adapters.epub_extractor import EpubExtractor
 from app.adapters.html_extractor import HtmlExtractor
 from app.adapters.markdown_extractor import MarkdownExtractor
-from app.adapters.pdf_extractor import PdfExtractor
+from app.adapters.pdf_extractor import PdfExtractor, PdfLimits
 from app.adapters.txt_extractor import TxtExtractor
 from app.domain.errors import InvalidValue
 from app.domain.ingestion import (
@@ -66,13 +66,19 @@ class BinaryRoutingExtractor:
     outside the closed binary set in one place.
     """
 
-    def __init__(self, config: PipelineConfig | None = None, limits: ArchiveLimits | None = None) -> None:
+    def __init__(
+        self,
+        config: PipelineConfig | None = None,
+        limits: ArchiveLimits | None = None,
+        pdf_limits: PdfLimits | None = None,
+    ) -> None:
         self._config = config
         self._limits = limits
+        self._pdf_limits = pdf_limits
         self._routes: dict[str, Callable[[], object]] = {
             DOCX_CONTENT_TYPE: lambda: DocxExtractor(self._config, self._limits),
             EPUB_CONTENT_TYPE: lambda: EpubExtractor(self._config, self._limits),
-            PDF_CONTENT_TYPE: lambda: PdfExtractor(self._config),
+            PDF_CONTENT_TYPE: lambda: PdfExtractor(self._config, self._pdf_limits),
         }
         self._instances: dict[str, object] = {}
 
