@@ -30,7 +30,7 @@ HTML = "text/html"
 def test_content_type_gate_accepts_the_closed_set_and_refuses_the_rest() -> None:
     for accepted in ("text/plain", "text/markdown", "text/html", "text/markdown; charset=utf-8"):
         assert_ingestible_content_type(accepted)
-    for refused in ("application/pdf", "text/xml", ""):
+    for refused in ("application/zip", "text/xml", ""):
         with pytest.raises(InvalidValue, match="not ingestible"):
             assert_ingestible_content_type(refused)
 

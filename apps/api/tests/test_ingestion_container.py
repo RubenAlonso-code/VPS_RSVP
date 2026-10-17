@@ -373,9 +373,7 @@ class IngestionContainerTest(unittest.TestCase):
     def test_malformed_content_type_never_creates_processing_state(self) -> None:
         service, _jobs, storage, references = self._world()
         document_id = self._add_document()
-        self._seed_original(
-            storage, references, document_id, b"%PDF-1.7 not text at all", content_type="application/pdf"
-        )
+        self._seed_original(storage, references, document_id, b"PK archive bytes", content_type="application/zip")
         with self.assertRaises(InvalidValue):
             service.request_ingestion(actor=self._actor(), document_id=document_id)
         processing = SqlAlchemyDocumentProcessingRepository(self.engine)

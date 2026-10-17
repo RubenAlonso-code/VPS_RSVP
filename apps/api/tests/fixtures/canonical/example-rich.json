@@ -14,6 +14,7 @@
       "original_text": "The Canonical Content Model",
       "normalized_text": "The Canonical Content Model",
       "language": null,
+      "source_bbox": null,
       "level": 1
     },
     {
@@ -26,7 +27,8 @@
       },
       "original_text": "This paragraph introduces the canonical model.",
       "normalized_text": "This paragraph introduces the canonical model.",
-      "language": null
+      "language": null,
+      "source_bbox": null
     },
     {
       "type": "ordered_list",
@@ -39,6 +41,7 @@
       "original_text": "First ordered item\n   - Nested bullet\nSecond ordered item",
       "normalized_text": "First ordered item Nested bullet Second ordered item",
       "language": null,
+      "source_bbox": null,
       "children": [
         {
           "type": "list_item",
@@ -51,6 +54,7 @@
           "original_text": "First ordered item",
           "normalized_text": "First ordered item",
           "language": null,
+          "source_bbox": null,
           "children": [
             {
               "type": "unordered_list",
@@ -63,6 +67,7 @@
               "original_text": "- Nested bullet",
               "normalized_text": "Nested bullet",
               "language": null,
+              "source_bbox": null,
               "children": [
                 {
                   "type": "list_item",
@@ -75,6 +80,7 @@
                   "original_text": "Nested bullet",
                   "normalized_text": "Nested bullet",
                   "language": null,
+                  "source_bbox": null,
                   "children": []
                 }
               ]
@@ -92,6 +98,7 @@
           "original_text": "Second ordered item",
           "normalized_text": "Second ordered item",
           "language": null,
+          "source_bbox": null,
           "children": []
         }
       ]
@@ -106,7 +113,8 @@
       },
       "original_text": "A quoted line worth preserving.",
       "normalized_text": "A quoted line worth preserving.",
-      "language": "en-GB"
+      "language": "en-GB",
+      "source_bbox": null
     },
     {
       "type": "code_block",
@@ -119,6 +127,7 @@
       "original_text": "def rsvp(words):\n    return words",
       "normalized_text": "def rsvp(words):\n    return words",
       "language": null,
+      "source_bbox": null,
       "code_language": "python",
       "fenced": true
     },
@@ -133,6 +142,7 @@
       "original_text": "| Chair | Score |\n| Alpha | 9 |",
       "normalized_text": "| Chair | Score | | Alpha | 9 |",
       "language": null,
+      "source_bbox": null,
       "children": [
         {
           "type": "table_row",
@@ -145,6 +155,7 @@
           "original_text": "| Chair | Score |",
           "normalized_text": "| Chair | Score |",
           "language": null,
+          "source_bbox": null,
           "children": [
             {
               "type": "table_cell",
@@ -157,6 +168,7 @@
               "original_text": "Chair",
               "normalized_text": "Chair",
               "language": null,
+              "source_bbox": null,
               "children": []
             },
             {
@@ -170,6 +182,7 @@
               "original_text": "Score",
               "normalized_text": "Score",
               "language": null,
+              "source_bbox": null,
               "children": []
             }
           ]
@@ -185,6 +198,7 @@
           "original_text": "| Alpha | 9 |",
           "normalized_text": "| Alpha | 9 |",
           "language": null,
+          "source_bbox": null,
           "children": [
             {
               "type": "table_cell",
@@ -197,6 +211,7 @@
               "original_text": "Alpha",
               "normalized_text": "Alpha",
               "language": null,
+              "source_bbox": null,
               "children": []
             },
             {
@@ -210,6 +225,7 @@
               "original_text": "9",
               "normalized_text": "9",
               "language": null,
+              "source_bbox": null,
               "children": []
             }
           ]
@@ -227,6 +243,7 @@
       "original_text": "Figure: a red dot",
       "normalized_text": "Figure: a red dot",
       "language": null,
+      "source_bbox": null,
       "alt": "a red dot"
     },
     {
@@ -240,6 +257,7 @@
       "original_text": "See the footnote marker [1].",
       "normalized_text": "See the footnote marker [1].",
       "language": null,
+      "source_bbox": null,
       "marker": "1"
     },
     {
@@ -252,7 +270,8 @@
       },
       "original_text": "Page one",
       "normalized_text": "Page one",
-      "language": null
+      "language": null,
+      "source_bbox": null
     },
     {
       "type": "page_break",
@@ -264,7 +283,8 @@
       },
       "original_text": "\f",
       "normalized_text": "\f",
-      "language": null
+      "language": null,
+      "source_bbox": null
     },
     {
       "type": "paragraph",
@@ -276,7 +296,8 @@
       },
       "original_text": "Page two",
       "normalized_text": "Page two",
-      "language": null
+      "language": null,
+      "source_bbox": null
     },
     {
       "type": "unsupported",
@@ -289,6 +310,7 @@
       "original_text": "PGP SIGNATURE BLOCK (binary content)",
       "normalized_text": "PGP SIGNATURE BLOCK (binary content)",
       "language": null,
+      "source_bbox": null,
       "reason": "binary",
       "note": "detached signature block; not readable content"
     }

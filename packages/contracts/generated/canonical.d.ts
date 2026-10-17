@@ -43,6 +43,18 @@ export interface SourceSpan {
   end: number;
 }
 
+/** Page/bounding-box evidence for one node extracted from a paged format (ADR 0024 D3). */
+export interface SourceBbox {
+  /** 1-based page number. */
+  page: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  page_width: number;
+  page_height: number;
+}
+
 /** One RSVP token; identity is `(node_stable_id, ordinal)`. */
 export interface CanonicalToken {
   node_stable_id: string;
@@ -62,6 +74,8 @@ interface CanonicalNodeCommon {
   normalized_text: string;
   /** BCP-47-shaped per-node override of the document-level language, or null. */
   language: string | null;
+  /** Page/bounding-box evidence from paged formats (PDF), null for every other format. */
+  source_bbox: SourceBbox | null;
 }
 
 export interface HeadingNode extends CanonicalNodeCommon {

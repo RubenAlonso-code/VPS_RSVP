@@ -42,6 +42,7 @@ from app.domain.canonical import (
     NodeType,
     PageBreakNode,
     ParagraphNode,
+    SourceBbox,
     SourceSpan,
     assign_stable_ids,
     build_canonical_document,
@@ -95,6 +96,10 @@ class PipelineReport:
     # Content-bearing parts a container adapter found but did not ingest (ADR 0022 D5): counted,
     # never silently dropped. Empty for every format without such parts (text, Markdown, HTML).
     unsupported_parts: tuple[str, ...] = ()
+    # Paged-format evidence (ADR 0024 D7): total pages seen and the pages whose extraction failed
+    # the quality floor — the exact input F4-05's OCR selection consumes. Empty for text formats.
+    page_count: int = 0
+    ocr_candidate_pages: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,6 +130,9 @@ class ExtractedBlock:
     byte_span: tuple[int, int]
     level: int | None = None
     language: str | None = None
+    # Paged-format evidence (ADR 0024 D3): set by the PDF adapter, None everywhere else. Additive
+    # with no schema break — nodes carry it, every other consumer ignores it.
+    source_bbox: SourceBbox | None = None
 
 
 def _nodes_from_blocks(
@@ -167,6 +175,7 @@ def _nodes_from_blocks(
                     span=span,
                     original_text=original_slice,
                     normalized_text=normalized.text,
+                    source_bbox=block.source_bbox,
                 )
             )
             # Tokens come from the block's *original* slice: format markers are punctuation the
@@ -190,6 +199,7 @@ def _nodes_from_blocks(
                     original_text=original_slice,
                     normalized_text=normalized.text,
                     level=block.level if block.level is not None else 0,
+                    source_bbox=block.source_bbox,
                 )
             )
         elif block.kind == "code":
@@ -203,6 +213,7 @@ def _nodes_from_blocks(
                     normalized_text=block.text,
                     code_language=block.language,
                     fenced=True,
+                    source_bbox=block.source_bbox,
                 )
             )
         else:
@@ -214,6 +225,7 @@ def _nodes_from_blocks(
                     span=span,
                     original_text=original_slice,
                     normalized_text=block.text,
+                    source_bbox=block.source_bbox,
                 )
             )
     return tuple(nodes), paragraph_sources
@@ -229,6 +241,8 @@ def _finalize_document(
     normalization_report: NormalizationReport,
     block_count: int,
     unsupported_parts: tuple[str, ...] = (),
+    page_count: int = 0,
+    ocr_candidate_pages: tuple[int, ...] = (),
 ) -> PipelineResult:
     """Assign stable ids, tokenize the paragraph buffers, chunk sentences, and validate.
 
@@ -287,6 +301,8 @@ def _finalize_document(
         paragraph_count=sum(1 for node in assigned if isinstance(node, ParagraphNode)),
         page_break_count=sum(1 for node in assigned if isinstance(node, PageBreakNode)),
         unsupported_parts=unsupported_parts,
+        page_count=page_count,
+        ocr_candidate_pages=ocr_candidate_pages,
     )
     return PipelineResult(document=document, chunk_indexes=chunk_indexes, report=report)
 
@@ -298,6 +314,8 @@ def build_document_from_blocks(
     *,
     paragraph_sources: dict[int, NormalizedText] | None = None,
     unsupported_parts: tuple[str, ...] = (),
+    page_count: int = 0,
+    ocr_candidate_pages: tuple[int, ...] = (),
 ) -> PipelineResult:
     """Build a validated canonical document from format-extracted blocks (package F4-01).
 
@@ -339,6 +357,8 @@ def build_document_from_blocks(
         normalization_report=normalization_report,
         block_count=len(blocks),
         unsupported_parts=unsupported_parts,
+        page_count=page_count,
+        ocr_candidate_pages=ocr_candidate_pages,
     )
 
 

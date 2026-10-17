@@ -231,7 +231,7 @@ def test_markdown_ingestion_routes_to_the_markdown_extractor(world: IngestionWor
 
 def test_unsupported_content_type_is_refused_before_any_state_changes(world: IngestionWorld) -> None:
     """A non-ingestible declared type is denied at request time, with no job and no persisted version."""
-    world.reseed_object_with_type(b"%PDF-1.4 fake", "application/pdf")
+    world.reseed_object_with_type(b"PK archive bytes", "application/zip")
     with pytest.raises(InvalidValue, match="not ingestible"):
         world.service.request_ingestion(actor=_actor(), document_id=DOCUMENT)
     assert world.canonical.latest_version(DOCUMENT) is None
@@ -353,9 +353,9 @@ def test_request_ingestion_requires_ownership(world: IngestionWorld) -> None:
 
 
 def test_request_ingestion_refuses_non_text_declarations() -> None:
-    pdf_world = IngestionWorld(b"%PDF-1.7 fake bytes", content_type="application/pdf")
+    zip_world = IngestionWorld(b"PK archive bytes", content_type="application/zip")
     with pytest.raises(InvalidValue, match="text/plain"):
-        pdf_world.service.request_ingestion(actor=_actor(), document_id=DOCUMENT)
+        zip_world.service.request_ingestion(actor=_actor(), document_id=DOCUMENT)
 
 
 def test_charset_override_is_the_correction_path(world: IngestionWorld) -> None:

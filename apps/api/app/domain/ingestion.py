@@ -43,20 +43,22 @@ MARKDOWN_CONTENT_TYPE = "text/markdown"
 HTML_CONTENT_TYPE = "text/html"
 DOCX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 EPUB_CONTENT_TYPE = "application/epub+zip"
+PDF_CONTENT_TYPE = "application/pdf"
 
-# The VS2 ingestion set (ADR 0021 + 0022 + 0023): closed by decision. A new format is a domain
-# change here plus a routed adapter — never an arbitrary accepted string.
+# The VS2 ingestion set (ADR 0021 + 0022 + 0023 + 0024): closed by decision. A new format is a
+# domain change here plus a routed adapter — never an arbitrary accepted string.
 INGESTIBLE_CONTENT_TYPES = (
     TXT_CONTENT_TYPE,
     MARKDOWN_CONTENT_TYPE,
     HTML_CONTENT_TYPE,
     DOCX_CONTENT_TYPE,
     EPUB_CONTENT_TYPE,
+    PDF_CONTENT_TYPE,
 )
 
 # Binary formats bypass the decode ladder entirely: their bytes are the format, not a text encoding
 # (ADR 0022 D2). The declared charset is accepted but unused for these types.
-BINARY_INGESTIBLE_CONTENT_TYPES = (DOCX_CONTENT_TYPE, EPUB_CONTENT_TYPE)
+BINARY_INGESTIBLE_CONTENT_TYPES = (DOCX_CONTENT_TYPE, EPUB_CONTENT_TYPE, PDF_CONTENT_TYPE)
 
 # Charsets the user may declare for the decode ladder. Deliberately tiny: each entry must be a
 # stdlib codec that decodes *strictly* (raises on invalid bytes), so the ladder's failure modes are

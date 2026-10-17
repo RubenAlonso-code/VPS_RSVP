@@ -152,6 +152,35 @@ class SourceSpan(BaseModel):
         return self
 
 
+class SourceBbox(BaseModel):
+    """Page/bounding-box evidence for one node extracted from a paged format (ADR 0024 D3).
+
+    Coordinates are PDF user space (origin bottom-left, y-up) relative to the page box, plus the
+    page dimensions so any consumer can normalize without knowing the source. Optional everywhere:
+    only the PDF adapter sets it today, and older documents load unchanged — the F2-01 reservation
+    for page locators "without a schema break" cashes in here.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    page: int = Field(ge=1)
+    x0: float = Field(ge=0)
+    y0: float = Field(ge=0)
+    x1: float = Field(ge=0)
+    y1: float = Field(ge=0)
+    page_width: float = Field(gt=0)
+    page_height: float = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _coordinates_stay_inside_the_page(self) -> SourceBbox:
+        if not (self.x0 <= self.x1 <= self.page_width and self.y0 <= self.y1 <= self.page_height):
+            raise ValueError(
+                f"source bbox [{self.x0}, {self.y0}, {self.x1}, {self.y1}] exceeds the page box "
+                f"{self.page_width}x{self.page_height}"
+            )
+        return self
+
+
 class CanonicalToken(BaseModel):
     """One RSVP token, tied to its node and to the original bytes it was produced from.
 
@@ -191,6 +220,7 @@ class _NodeBase(BaseModel):
     original_text: str = Field(max_length=MAX_NODE_TEXT_LENGTH)
     normalized_text: str = Field(max_length=MAX_NODE_TEXT_LENGTH)
     language: str | None = None
+    source_bbox: SourceBbox | None = None
 
     _validate_language = field_validator("language")(_check_language)
     _validate_stable_id = field_validator("stable_id")(_check_stable_id)

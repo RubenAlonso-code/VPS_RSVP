@@ -74,6 +74,17 @@
           "default": null,
           "title": "Language"
         },
+        "source_bbox": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceBbox"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "code_language": {
           "anyOf": [
             {
@@ -147,6 +158,17 @@
           "default": null,
           "title": "Language"
         },
+        "source_bbox": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceBbox"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "marker": {
           "maxLength": 64,
           "minLength": 1,
@@ -208,6 +230,17 @@
           ],
           "default": null,
           "title": "Language"
+        },
+        "source_bbox": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceBbox"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "level": {
           "maximum": 6,
@@ -271,6 +304,17 @@
           "default": null,
           "title": "Language"
         },
+        "source_bbox": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceBbox"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "alt": {
           "maxLength": 1000,
           "minLength": 1,
@@ -332,6 +376,17 @@
           ],
           "default": null,
           "title": "Language"
+        },
+        "source_bbox": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceBbox"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "children": {
           "default": [],
@@ -458,6 +513,17 @@
           "default": null,
           "title": "Language"
         },
+        "source_bbox": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceBbox"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "children": {
           "default": [],
           "items": {
@@ -582,6 +648,17 @@
           ],
           "default": null,
           "title": "Language"
+        },
+        "source_bbox": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceBbox"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -637,6 +714,17 @@
           ],
           "default": null,
           "title": "Language"
+        },
+        "source_bbox": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceBbox"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -692,6 +780,17 @@
           ],
           "default": null,
           "title": "Language"
+        },
+        "source_bbox": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceBbox"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -703,6 +802,58 @@
         "normalized_text"
       ],
       "title": "QuoteNode",
+      "type": "object"
+    },
+    "SourceBbox": {
+      "additionalProperties": false,
+      "description": "Page/bounding-box evidence for one node extracted from a paged format (ADR 0024 D3).\n\nCoordinates are PDF user space (origin bottom-left, y-up) relative to the page box, plus the\npage dimensions so any consumer can normalize without knowing the source. Optional everywhere:\nonly the PDF adapter sets it today, and older documents load unchanged — the F2-01 reservation\nfor page locators \"without a schema break\" cashes in here.",
+      "properties": {
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "x0": {
+          "minimum": 0,
+          "title": "X0",
+          "type": "number"
+        },
+        "y0": {
+          "minimum": 0,
+          "title": "Y0",
+          "type": "number"
+        },
+        "x1": {
+          "minimum": 0,
+          "title": "X1",
+          "type": "number"
+        },
+        "y1": {
+          "minimum": 0,
+          "title": "Y1",
+          "type": "number"
+        },
+        "page_width": {
+          "exclusiveMinimum": 0,
+          "title": "Page Width",
+          "type": "number"
+        },
+        "page_height": {
+          "exclusiveMinimum": 0,
+          "title": "Page Height",
+          "type": "number"
+        }
+      },
+      "required": [
+        "page",
+        "x0",
+        "y0",
+        "x1",
+        "y1",
+        "page_width",
+        "page_height"
+      ],
+      "title": "SourceBbox",
       "type": "object"
     },
     "SourceSpan": {
@@ -769,6 +920,17 @@
           ],
           "default": null,
           "title": "Language"
+        },
+        "source_bbox": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceBbox"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "children": {
           "default": [],
@@ -895,6 +1057,17 @@
           "default": null,
           "title": "Language"
         },
+        "source_bbox": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceBbox"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "children": {
           "default": [],
           "items": {
@@ -1019,6 +1192,17 @@
           ],
           "default": null,
           "title": "Language"
+        },
+        "source_bbox": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceBbox"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "children": {
           "default": [],
@@ -1145,6 +1329,17 @@
           "default": null,
           "title": "Language"
         },
+        "source_bbox": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceBbox"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "children": {
           "default": [],
           "items": {
@@ -1269,6 +1464,17 @@
           ],
           "default": null,
           "title": "Language"
+        },
+        "source_bbox": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceBbox"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "reason": {
           "$ref": "#/$defs/UnsupportedReason"

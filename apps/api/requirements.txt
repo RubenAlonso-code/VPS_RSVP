@@ -43,3 +43,7 @@ nh3==0.3.7
 # imported only inside the Redis progress adapter, so the hermetic unit suite never needs it at
 # runtime — but the deployment image always carries it.
 redis==6.4.0
+
+# PDF text extraction with layout coordinates (F4-04, ADR 0024). Pure Python, no external
+# binaries; fixed LAParams inside the adapter make extraction deterministic for a given version.
+pdfminer.six==20260107

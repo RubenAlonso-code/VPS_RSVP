@@ -13,6 +13,7 @@ node OrderedListNode (ordered_list): normalized_text, ordinal, original_text, sp
 node PageBreakNode (page_break): normalized_text, ordinal, original_text, span, stable_id, type
 node ParagraphNode (paragraph): normalized_text, ordinal, original_text, span, stable_id, type
 node QuoteNode (quote): normalized_text, ordinal, original_text, span, stable_id, type
+type SourceBbox: page, page_height, page_width, x0, x1, y0, y1
 type SourceSpan: end, start
 node TableCellNode (table_cell): normalized_text, ordinal, original_text, span, stable_id, type
 node TableNode (table): normalized_text, ordinal, original_text, span, stable_id, type

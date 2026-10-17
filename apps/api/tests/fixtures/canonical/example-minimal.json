@@ -13,7 +13,8 @@
       },
       "original_text": "Hello, canonical world.",
       "normalized_text": "Hello, canonical world.",
-      "language": null
+      "language": null,
+      "source_bbox": null
     }
   ],
   "tokens": []

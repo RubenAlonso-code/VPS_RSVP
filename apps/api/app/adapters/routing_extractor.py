@@ -14,6 +14,7 @@ from app.adapters.docx_extractor import DocxExtractor
 from app.adapters.epub_extractor import EpubExtractor
 from app.adapters.html_extractor import HtmlExtractor
 from app.adapters.markdown_extractor import MarkdownExtractor
+from app.adapters.pdf_extractor import PdfExtractor
 from app.adapters.txt_extractor import TxtExtractor
 from app.domain.errors import InvalidValue
 from app.domain.ingestion import (
@@ -22,6 +23,7 @@ from app.domain.ingestion import (
     EPUB_CONTENT_TYPE,
     HTML_CONTENT_TYPE,
     MARKDOWN_CONTENT_TYPE,
+    PDF_CONTENT_TYPE,
     TXT_CONTENT_TYPE,
     assert_ingestible_content_type,
 )
@@ -70,6 +72,7 @@ class BinaryRoutingExtractor:
         self._routes: dict[str, Callable[[], object]] = {
             DOCX_CONTENT_TYPE: lambda: DocxExtractor(self._config, self._limits),
             EPUB_CONTENT_TYPE: lambda: EpubExtractor(self._config, self._limits),
+            PDF_CONTENT_TYPE: lambda: PdfExtractor(self._config),
         }
         self._instances: dict[str, object] = {}
 
