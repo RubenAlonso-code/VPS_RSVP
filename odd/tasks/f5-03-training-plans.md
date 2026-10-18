@@ -34,3 +34,9 @@ goals and guardrails. ADR: `docs/decisions/0030-training-plans-mode-profiles.md`
 - **L1** (2026-10-18) — "Haz F5-03": user authorized the package. ADR 0030 written (D1 one active
   plan, D2 descriptive mode profiles, D3 plan-v1, D4 honest misses, D5 speed guardrail vs
   calibration, D6 lifecycle, D7 persistence + API).
+- **L2** (2026-10-18) — F5-03 closed end-to-end: commit `5067685` (13 files, +1850 lines), native
+  review `review-72707fa3983a3202` (tier medium, readability + reliability, 2 reviewer slots)
+  **APPROVED sin bloqueantes**; 2 hallazgos informativos (R2-double-guardrail-on-language-and-target,
+  R3-language-edit-skips-guardrail), authority burned (`consumed_revision sha256:146cbb74...`),
+  merge FF → main `5067685` + push. Gates: 713 passed / 44 skipped, ruff, mypy 101 files, `make ci`
+  verde. Backlog: 37 informativos.
