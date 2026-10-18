@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import hashlib
 import json
 from dataclasses import dataclass
 
@@ -228,11 +229,26 @@ class ContentService:
         reference = self._object_references.find_latest_for_document(actor.tenant_id, document_id)
         if reference is None:
             raise InvalidValue("document has no stored original to preview")
-        original = b"".join(
-            self._storage.stream_object(bucket=self._bucket, key=reference.key, chunk_size=_PREVIEW_CHUNK_SIZE)
-        )
         start, end = node.span.start, node.span.end
-        if start < 0 or end > len(original) or start > end:
+        if start < 0 or start > end:
+            raise InvalidValue("node span is outside the stored original")
+        # One streaming pass: the recorded digest is re-verified incrementally, and only the
+        # chunks overlapping the span are retained -- the whole original is never materialized
+        # in memory (cleanup P1 items 8-9).
+        digest = hashlib.sha256()
+        slice_chunks: list[bytes] = []
+        offset = 0
+        for chunk in self._storage.stream_object(
+            bucket=self._bucket, key=reference.key, chunk_size=_PREVIEW_CHUNK_SIZE
+        ):
+            digest.update(chunk)
+            chunk_end = offset + len(chunk)
+            if chunk_end > start and offset < end:
+                slice_chunks.append(chunk[max(start - offset, 0) : min(end - offset, len(chunk))])
+            offset = chunk_end
+        if reference.sha256_hex is not None and digest.hexdigest() != reference.sha256_hex:
+            raise InvalidValue("stored original does not match its recorded digest; the object may be corrupted")
+        if end > offset:
             raise InvalidValue("node span is outside the stored original")
         self._audit.record(
             action="preview_node",
@@ -248,7 +264,7 @@ class ContentService:
             document_id=document_id,
             version_id=version_id,
             node_stable_id=node_stable_id,
-            text=original[start:end].decode("utf-8"),
+            text=b"".join(slice_chunks).decode("utf-8"),
             span=SourceSpan(start=start, end=end),
             source_bbox=getattr(node, "source_bbox", None),
         )

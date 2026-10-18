@@ -28,7 +28,7 @@ import pytest
 from app.domain.errors import InvalidValue
 from app.domain.pipeline import build_document_from_text
 from app.domain.quality import QualityState, derive_quality
-from test_ingestion import DOCUMENT, TENANT, IngestionWorld, _actor
+from test_ingestion import BUCKET, DOCUMENT, TENANT, IngestionWorld, _actor
 
 
 @pytest.fixture()
@@ -128,6 +128,24 @@ def test_preview_refuses_an_unknown_node(world: IngestionWorld) -> None:
     service = world.content_service()
     with pytest.raises(InvalidValue):
         service.preview_node(actor=_actor(), document_id=DOCUMENT, version_id=stored.id, node_stable_id="nope")
+
+
+def test_preview_verifies_the_stored_digest(world: IngestionWorld) -> None:
+    """R1-preview-digest (cleanup P1 item 9): a preview refuses bytes that no longer match the
+    reference's recorded digest -- corruption is detected and refused, not sliced and served."""
+    _ingested(world)
+    reference = world.references.find_latest_for_document(TENANT, DOCUMENT)
+    assert reference is not None
+    original = b"Simple plain text body for the quality workflow.\n"
+    assert len(original) == 49
+    tampered = b"Simple plain text body for the quality workflow!\n"  # same length, one byte flipped
+    world.storage.put_object(bucket=BUCKET, key=reference.key, data=tampered, content_type="text/plain")
+    stored = world.canonical.latest_version(DOCUMENT)
+    assert stored is not None
+    node = stored.document.nodes[0]
+    service = world.content_service()
+    with pytest.raises(InvalidValue, match="digest"):
+        service.preview_node(actor=_actor(), document_id=DOCUMENT, version_id=stored.id, node_stable_id=node.stable_id)
 
 
 # ------------------------------------------------------------------------------ correction
