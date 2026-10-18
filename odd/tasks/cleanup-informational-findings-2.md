@@ -50,8 +50,10 @@ prose summary in its L4), F4-06×4, SG-2×2, F5-01×3, F5-02×2, F5-03×2, F5-04
     from `run_ingestion`.
     ✅ `9c11e0d` — shared `_persist_or_confirm`; no behavior change.
 16. `R2-trial-view-duplication` (F5-01) — **fix**: deduplicate the trial view construction.
+    ✅ — `_trial_view` builds the single mapping for _run_view and submit_trial.
 17. `R2-redundant-comprehension-override` (F5-04) — **fix**: remove the redundant override.
 18. `R2-get-run-docstring` (F5-01) — **doc**: fix the `get_run` docstring.
+    ✅ — sentence repaired.
 19. `R2-test-helper-annotation` (F5-02) — **doc**: correct the test helper's annotation.
 20. ~~`R2-double-guardrail-on-language-and-target` (F5-03)~~ — **fixed** in `ae7f9c8` (by the
     same refactor as item 4): the guard now runs once with the effective values, so the double
