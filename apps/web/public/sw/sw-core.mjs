@@ -43,3 +43,12 @@ export function cachesToDelete(existingCacheNames, version = SW_VERSION) {
   const current = shellCacheName(version);
   return existingCacheNames.filter((name) => name.startsWith(SHELL_CACHE_PREFIX) && name !== current);
 }
+
+/**
+ * Whether a cache belongs to this app's service worker (any shell-cache version). The logout
+ * wipe (cleanup round 3, P1 item 3) deletes only owned caches: foreign caches are never ours to
+ * manage, per the same rule the activate cleanup follows.
+ */
+export function isOwnedCacheName(name) {
+  return typeof name === "string" && name.startsWith(SHELL_CACHE_PREFIX);
+}

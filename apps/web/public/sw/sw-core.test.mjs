@@ -11,6 +11,7 @@ import {
   SW_VERSION,
   cachesToDelete,
   isApiUrl,
+  isOwnedCacheName,
   shellCacheName,
   shouldRuntimeCache,
 } from "./sw-core.mjs";
@@ -58,5 +59,18 @@ describe("api passthrough rule (ADR 0034 D2: the SW never caches /api/*)", () =>
     expect(shouldRuntimeCache(new URL("https://app.test/_next/static/chunk.123.js"))).toBe(true);
     expect(shouldRuntimeCache(new URL("https://app.test/api/v1/documents"))).toBe(false);
     expect(shouldRuntimeCache(new URL("https://app.test/api/v1/documents/abc/content"))).toBe(false);
+  });
+});
+
+describe("owned-cache rule (cleanup round 3, P1 item 3: the wipe only manages this app's caches)", () => {
+  it("recognizes every version of the shell cache as owned", () => {
+    expect(isOwnedCacheName(shellCacheName())).toBe(true);
+    expect(isOwnedCacheName(`${SHELL_CACHE_PREFIX}v0`)).toBe(true);
+  });
+
+  it("never claims foreign caches, whatever their name", () => {
+    expect(isOwnedCacheName("workbox-precache-v3")).toBe(false);
+    expect(isOwnedCacheName("other-app-shell-v1")).toBe(false);
+    expect(isOwnedCacheName("")).toBe(false);
   });
 });

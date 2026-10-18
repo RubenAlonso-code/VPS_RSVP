@@ -17,6 +17,7 @@ import {
   quotaDecision,
   validatePayload,
 } from "./offline-store-core";
+import { isOwnedCacheName } from "@/public/sw/sw-core.mjs";
 
 /** A download refused for a full device is a typed outcome, not a silent failure (D4). */
 export class QuotaExceededError extends Error {
@@ -109,11 +110,11 @@ export async function wipeOfflineStore(): Promise<void> {
   });
 }
 
-/** Every SW-owned shell cache, for the logout wipe (D6). */
+/** Owned SW caches only (cleanup round 3, P1 item 3): foreign caches are not ours to manage. */
 export async function wipeServiceWorkerCaches(): Promise<void> {
   if (typeof caches === "undefined") return;
   const names = await caches.keys();
-  await Promise.all(names.map((name) => caches.delete(name)));
+  await Promise.all(names.filter(isOwnedCacheName).map((name) => caches.delete(name)));
 }
 
 export { OfflinePayloadError };
