@@ -28,10 +28,12 @@ import pytest
 from app.adapters.ocr_engine import (
     OcrEngine,
     OcrEngineUnavailable,
+    OcrFailed,
     OcrPageResult,
     OcrPolicyDenied,
     OcrTimeout,
 )
+from app.adapters import tesseract_ocr_engine
 from app.adapters.pdf_extractor import OcrOptions, PdfExtractor
 from app.adapters.tesseract_ocr_engine import PdfRasterizer, TesseractCliOcrEngine
 from app.domain.ingestion import PDF_CONTENT_TYPE
@@ -243,6 +245,21 @@ def test_tesseract_engine_is_honest_without_the_binary(
     engine = TesseractCliOcrEngine(language="eng")
     with pytest.raises(OcrEngineUnavailable):
         engine.recognize_page(b"fake png", "eng")
+
+
+def test_run_maps_unexpected_engine_failures_to_the_typed_family(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A failure outside the caught subprocess families still lands in the typed OCR family
+    (cleanup round 3, P1 item 5): no raw engine error escapes ingestion."""
+    monkeypatch.setattr(shutil, "which", lambda name: "/usr/bin/tesseract")
+
+    def explode(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("library exploded")
+
+    monkeypatch.setattr(tesseract_ocr_engine.subprocess, "run", explode)
+    with pytest.raises(OcrFailed):
+        tesseract_ocr_engine._run(["tesseract", "x"], binary="tesseract")
 
 
 def test_pdftoppm_rasterizer_renders_a_real_page() -> None:
