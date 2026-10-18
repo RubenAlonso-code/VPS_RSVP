@@ -52,7 +52,7 @@ def _run(command: list[str], *, binary: str) -> str:
         raise OcrFailed(f"{binary} failed ({stderr or error.returncode})") from error
     except OSError as error:
         raise OcrEngineUnavailable(f"{binary} could not start ({error})") from error
-    except Exception as error:  # noqa: BLE001 - the typed family is the boundary (cleanup P1 item 5)
+    except Exception as error:
         raise OcrFailed(f"{binary} failed unexpectedly ({type(error).__name__}: {error})") from error
     return completed.stdout.decode(errors="replace")
 

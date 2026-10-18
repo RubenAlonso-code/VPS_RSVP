@@ -25,6 +25,7 @@ import shutil
 from typing import Any
 
 import pytest
+from app.adapters import tesseract_ocr_engine
 from app.adapters.ocr_engine import (
     OcrEngine,
     OcrEngineUnavailable,
@@ -33,7 +34,6 @@ from app.adapters.ocr_engine import (
     OcrPolicyDenied,
     OcrTimeout,
 )
-from app.adapters import tesseract_ocr_engine
 from app.adapters.pdf_extractor import OcrOptions, PdfExtractor
 from app.adapters.tesseract_ocr_engine import PdfRasterizer, TesseractCliOcrEngine
 from app.domain.ingestion import PDF_CONTENT_TYPE
