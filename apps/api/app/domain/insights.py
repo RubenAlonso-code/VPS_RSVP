@@ -229,7 +229,6 @@ def derive_document_insights(
     active_minutes = sum(spans) / 60 if spans else None
     pause_count = sum(1 for e in events if e.type is ReadingEventType.PLAYBACK_PAUSED)
     scored = [a for a in attempts if a.status is AttemptStatus.SCORED]
-    correct = sum(1 for a in scored if a.correct)
 
     pause_rate: list[float] = []
     if active_minutes and pause_count:
@@ -247,12 +246,9 @@ def derive_document_insights(
         ),
         "late_event_ratio": _metric([1.0 if e.is_late else 0.0 for e in events]),
     }
-    # Comprehension overrides keep exact sample semantics: the appeal exclusion is already applied.
-    metrics["comprehension_ratio"] = MetricValue(
-        value=correct / len(scored) if scored else None,
-        sample_count=len(scored),
-        insufficient_sample=len(scored) < MIN_METRIC_SAMPLES,
-    )
+    # Comprehension sample semantics live in the dict entry above: `scored` already excludes
+    # appeals, so _metric's mean, count, and small-sample flag are the exact contract (cleanup
+    # P2 item 17 removed the redundant override that re-set this key).
 
     by_mode: list[ModeBreakdown] = []
     for mode in sorted({s.mode.value for s in sessions}):
