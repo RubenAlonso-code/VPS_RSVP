@@ -41,7 +41,7 @@ D5 merge rules add/replace, D6 usable-core failure semantics, D7 queue isolation
 - [x] T-5 Suite `tests/test_ocr_ingestion.py`: off-by-default identity, unavailable/timeout/policy
       failures → counted not fatal, budget skip, add/replace merge, tiling + determinism,
       tesseract-absent honesty. RED observed first.
-- [ ] T-6 Gates: full API suite; mypy; ruff; `make ci`. Commit, native review, merge, push.
+- [x] T-6 Gates: full API suite; mypy; ruff; `make ci`. Commit, native review, merge, push.
 
 ## Decisions
 
@@ -61,3 +61,9 @@ D5 merge rules add/replace, D6 usable-core failure semantics, D7 queue isolation
 - L3 (2026-10-17): Gates green — 604 passed / 43 skipped, ruff clean, mypy 83 files clean,
   `make ci` passed. The pdftoppm rasterizer is exercised for real (the host has it); the tesseract
   path is pinned by the missing-binary honesty test because the host has no tesseract binary.
+- L4 (2026-10-17): Native review `review-b341410726b8029a` (HIGH tier — process_boundary: the
+  adapter starts subprocesses; resilience + reliability lenses): APPROVED with no blocking finding
+  and 10 informational ones (tesseract TSV parsing limits, soft deadline overrun between pages,
+  untyped engine errors outside the OcrUnavailable family, confidence not gating merge, cid-floor
+  calibration notes) — recorded as backlog, no re-review. Authority burned via the exact
+  acknowledge-approved CLI envelope.
