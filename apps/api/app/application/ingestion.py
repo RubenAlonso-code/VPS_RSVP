@@ -58,7 +58,7 @@ from app.domain.ingestion import (
     is_binary_content_type,
 )
 from app.domain.jobs import JobStatus, is_retry_eligible
-from app.domain.pipeline import PipelineConfig
+from app.domain.pipeline import PipelineConfig, PipelineResult
 from app.domain.quality import derive_quality
 from app.domain.uploads import Document, ObjectReference
 
@@ -304,19 +304,45 @@ class IngestionService:
             decoded = decode_original(original, processing.declared_charset)
             result = self._extractor.extract(decoded.text, content_type=reference.content_type)
             fallback_latin1 = decoded.fallback_latin1
-        document = result.document
 
+        self._mark_ready(processing, job_id)
+        return self._persist_or_confirm(
+            document_id=document_id,
+            result=result,
+            reference=reference,
+            fallback_latin1=fallback_latin1,
+            tenant_id=tenant_id,
+            request_id=request_id,
+            action="run_ingestion",
+        )
+
+    def _persist_or_confirm(
+        self,
+        *,
+        document_id: str,
+        result: PipelineResult,
+        reference: ObjectReference,
+        fallback_latin1: bool,
+        tenant_id: str,
+        request_id: str | None,
+        action: str,
+        reason_suffix: str = "",
+    ) -> IngestionOutcome:
+        """Shared persistence tail of `run_ingestion` and `run_language_correction`.
+
+        The deterministic dedup check confirms the latest version when the output is byte-identical
+        for the same source bytes (F2-03's never-duplicate contract): same input, same canonical
+        output, so a retry or a confirming correction can never add nodes or tokens. A changed
+        declared charset that decodes differently produces different content and therefore persists
+        as the next contiguous version. Returns the outcome either way.
+        """
+        document = result.document
         latest = self._canonical.latest_version(document_id)
         if (
             latest is not None
             and latest.original_sha256 == reference.sha256_hex
             and latest.document.to_json_bytes() == document.to_json_bytes()
         ):
-            # The previous attempt already persisted exactly this content: same source bytes, same
-            # canonical output (the pipeline is deterministic). Confirm, never duplicate — a retry can
-            # never add nodes or tokens. A changed declared charset that decodes differently produces
-            # different content and therefore persists as the next version.
-            self._mark_ready(processing, job_id)
             return IngestionOutcome(
                 document_id=document_id,
                 version=latest.version,
@@ -338,11 +364,10 @@ class IngestionService:
             quality_state=quality.state.value,
             quality_reasons=quality.reasons,
         )
-        self._mark_ready(processing, job_id)
         self._audit.record(
-            action="run_ingestion",
+            action=action,
             outcome="allowed",
-            reason=f"canonical version {version} persisted",
+            reason=f"canonical version {version} persisted{reason_suffix}",
             actor_user_id=None,
             tenant_id=tenant_id,
             request_id=request_id,
@@ -422,35 +447,15 @@ class IngestionService:
                 fallback_latin1=fallback_latin1,
             )
 
-        version = (latest.version if latest is not None else 0) + 1
-        quality = derive_quality(result.report)
-        self._canonical.save_version(
-            document_id,
-            document,
-            version_id=self._identifiers.new_id(),
-            version=version,
-            original_sha256=reference.sha256_hex,
-            created_at=self._clock.now(),
-            quality_state=quality.state.value,
-            quality_reasons=quality.reasons,
-        )
-        self._audit.record(
-            action="run_language_correction",
-            outcome="allowed",
-            reason=f"canonical version {version} persisted with language override {language}",
-            actor_user_id=None,
+        return self._persist_or_confirm(
+            document_id=document_id,
+            result=result,
+            reference=reference,
+            fallback_latin1=fallback_latin1,
             tenant_id=tenant_id,
             request_id=request_id,
-            resource_type="document",
-            resource_id=document_id,
-        )
-        return IngestionOutcome(
-            document_id=document_id,
-            version=version,
-            skipped_persisting=False,
-            language=document.language,
-            token_count=len(document.tokens),
-            fallback_latin1=fallback_latin1,
+            action="run_language_correction",
+            reason_suffix=f" with language override {language}",
         )
 
     def mark_failed(
