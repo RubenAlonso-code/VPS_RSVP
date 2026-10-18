@@ -360,7 +360,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 
 **Milestone outcome:** **VS1 is usable end to end before AI or adaptation.**
 
-## [ ] F3-01 — Build the document library and traditional reader
+## [x] F3-01 — Build the document library and traditional reader
 
 - **Objective:** Let users find, open, and read canonical content in an accessible scrollable view.
 - **Prerequisites:** F2-04.
@@ -437,7 +437,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 
 # Phase 2 — Full ingestion, source traceability, and OCR
 
-## [ ] F4-01 — Add Markdown and sanitized HTML ingestion
+## [x] F4-01 — Add Markdown and sanitized HTML ingestion
 
 - **Objective:** Preserve semantic blocks while preventing active content and uncontrolled network access.
 - **Prerequisites:** F2-01..F2-04; SG-4 design complete.
@@ -447,7 +447,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Golden fixtures; stored-XSS suite; SSRF/no-fetch tests; malformed markup fuzz cases.
 - **Risks/notes:** Sanitization occurs on ingestion and rendering; neither alone is sufficient.
 
-## [ ] F4-02 — Add DOCX ingestion with archive safety
+## [x] F4-02 — Add DOCX ingestion with archive safety
 
 - **Objective:** Extract headings, paragraphs, lists, tables, links, and notes without trusting the ZIP container.
 - **Prerequisites:** F4-01; SG-2.
@@ -457,7 +457,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Normal/malformed/adversarial fixtures; resource-limit integration tests; duplicate retry.
 - **Risks/notes:** Tables and floating objects may lose layout; preserve confidence and original references.
 
-## [ ] F4-03 — Add EPUB ingestion with spine and navigation
+## [x] F4-03 — Add EPUB ingestion with spine and navigation
 
 - **Objective:** Preserve publication order, chapters, metadata, internal links, and semantic content.
 - **Prerequisites:** F4-02.
@@ -467,7 +467,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Multi-chapter, RTL, malformed archive, path traversal, and broken-link fixtures.
 - **Risks/notes:** DRM-protected content is out of scope unless separately authorized and legally supported.
 
-## [ ] F4-04 — Add text-PDF extraction and source bounding boxes
+## [x] F4-04 — Add text-PDF extraction and source bounding boxes
 
 - **Objective:** Extract readable text while preserving page/bounding-box evidence and uncertainty.
 - **Prerequisites:** F2-01, F1-04; SG-2 and SG-3.
@@ -477,7 +477,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Single/multi-column, headers/footers, footnotes, mixed orientation, corrupt and oversized fixtures.
 - **Risks/notes:** PDF semantics are probabilistic. Quality state must be user-visible and correctable.
 
-## [ ] F4-05 — Add selective OCR fallback
+## [x] F4-05 — Add selective OCR fallback
 
 - **Objective:** OCR only pages whose extracted text fails configured quality thresholds.
 - **Prerequisites:** F4-04; SG-3.
@@ -487,7 +487,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Image-only and mixed PDFs; OCR disabled; timeout; low confidence; managed-provider policy denial.
 - **Risks/notes:** Managed OCR may cross deployment boundaries and requires explicit policy/consent before transfer.
 
-## [ ] F4-06 — Add format-wide ingestion quality and correction workflow
+## [x] F4-06 — Add format-wide ingestion quality and correction workflow
 
 - **Objective:** Make extraction confidence, unsupported content, and safe retry/correction understandable.
 - **Prerequisites:** F4-01..F4-05.
@@ -499,10 +499,20 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 
 ### Phase 2 exit criteria
 
-- [ ] All six formats have normal, malformed, oversized-policy, multilingual, and adversarial fixtures.
-- [ ] SG-2, SG-3, and SG-4 pass.
-- [ ] Source citations can open the original page/span where the format supports it.
-- [ ] OCR failure never blocks readable deterministic content.
+- [x] All six formats have normal, malformed, oversized-policy, multilingual, and adversarial fixtures
+  (per-format suites `test_docx_ingestion` (23), `test_epub_ingestion` (26), `test_pdf_ingestion` (15),
+  the F4-01 Markdown/HTML suite, and the F4-06 `test_format_matrix` determinism suite; 623 passed / 44 skipped).
+- [ ] SG-2, SG-3, and SG-4 pass. **Evidence status:** SG-3 passes (OCR subprocess with per-call wall-clock
+  timeout, page budget, and deadline; resource budgets enforced in the extractors; deployment-level
+  isolation posture per ADR 0025 D7). SG-4 passes (HTML sanitizer + Markdown export sanitization with
+  stored-XSS suites; CSP policy and tests in `apps/web/lib/csp.test.ts`). SG-2 passes archive limits and
+  streaming type/digest validation (ADR 0022 `archive_safety`, streaming sha256 and content-type
+  normalization in the upload path), but its **malware scan integration is not implemented** — no scan
+  port, adapter, or ADR exists. Open item; the box stays unchecked until that decision is made.
+- [x] Source citations can open the original page/span where the format supports it (F4-04 `SourceBbox`
+  page + bounding box + page dimensions; F4-06 source preview pinned by `version_id` + `stable_id`).
+- [x] OCR failure never blocks readable deterministic content (ADR 0025 D6: typed per-page failures are
+  counted and surfaced through the quality state, never raised; pinned by `test_ocr_ingestion`).
 
 ---
 
