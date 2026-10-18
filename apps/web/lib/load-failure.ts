@@ -1,5 +1,3 @@
-import { ApiError } from "./api";
-
 /**
  * Classifies a content-load failure so the reader can react to its cause instead of to
  * "anything threw" (cleanup round 3, P1 item 1). A server that answered with an HTTP status is
@@ -14,8 +12,11 @@ export interface LoadFailure {
 }
 
 export function classifyLoadFailure(error: unknown): LoadFailure {
-  if (error instanceof ApiError) {
-    return { kind: "http", status: error.status, message: error.message };
+  // Classified by shape, not by the concrete ApiError class: consumers may partially mock the
+  // api module, and "an Error with a numeric status" is the real contract on the wire.
+  const status = (error as { status?: unknown } | null)?.status;
+  if (error instanceof Error && typeof status === "number") {
+    return { kind: "http", status, message: error.message };
   }
   return {
     kind: "network",

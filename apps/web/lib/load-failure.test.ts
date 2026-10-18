@@ -17,6 +17,14 @@ describe("classifyLoadFailure", () => {
     expect(failure).toEqual({ kind: "network", status: null, message: "Failed to fetch" });
   });
 
+  it("classifies by shape: an Error carrying a numeric status is an HTTP failure", () => {
+    // The decision must not depend on the concrete ApiError class: consumers may mock the api
+    // module with partial exports, and the shape is the real contract on the wire.
+    const error = Object.assign(new Error("Request failed with status 503."), { status: 503 });
+    const failure = classifyLoadFailure(error);
+    expect(failure).toEqual({ kind: "http", status: 503, message: "Request failed with status 503." });
+  });
+
   it("classifies any non-HTTP throw as network and keeps the message honest for non-Error values", () => {
     const failure = classifyLoadFailure("boom");
     expect(failure).toEqual({ kind: "network", status: null, message: "Error desconocido." });
