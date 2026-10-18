@@ -1,0 +1,72 @@
+# Cleanup — Accumulated Informational Review Findings (F4-01..F5-06 + SG-2)
+
+Feature: triage the 41 informational findings the F4/F5 native reviews parked as follow-up backlog.
+Each finding's identity is the review's finding id recorded in its task doc; nothing here re-opens
+a review. Classification per item: **fix** (with its mechanism), **doc** (behavior deliberate,
+documentation wrong), or **accept** (recorded with the reason).
+
+Provenance per source (counts as recorded in each task doc's closure log): F4-01×5, F4-02×5,
+F4-03×3, F4-04×2 (the two CRITICAL findings were corrected in-package), F4-05×10 (recorded as a
+prose summary in its L4), F4-06×4, SG-2×2, F5-01×3, F5-02×2, F5-03×2, F5-04×2, F5-06×2.
+
+## Priority P1 — behavioral defects (fix first)
+
+1. `R1-unbounded-export-jobs` (F5-06) — **fix**: `request_export` collapses per row but each POST
+   mints a new job; add a per-user in-flight check (reject a second `pending` export).
+2. `R3-failed-export-retry-noop` (F5-06) — **fix**: `run_export` no-ops on every non-pending row,
+   so a retry redelivery returns the FAILED row and the job "succeeds"; only terminal successes
+   (ready, purged) should no-op — a failed row re-runs.
+3. `R3-skip-overwrites-active-profile` (F5-01) — **fix**: calibration skip must not overwrite the
+   active profile row.
+4. `R3-language-edit-skips-guardrail` (F5-03) — **fix**: editing a plan's language re-applies the
+   speed guardrail instead of skipping it.
+5. `R3-attempt-lacks-question-version` (F5-02) — **fix**: record the question version on the
+   attempt so scoring stays reproducible across bank edits.
+6. `R1-deadline-read-loop` (F4-02) — **fix**: archive-safety read loop respects its deadline.
+7. `R1-encrypted-open-runtime-error` (F4-02) — **fix**: encrypted-entry open raises a bare runtime
+   error; map it to the typed archive-safety error.
+8. `R1-preview-memory` (F4-06) — **fix**: preview loads the whole original per request; stream or
+   bound it.
+9. `R1-preview-digest` (F4-06) — **fix**: preview does not re-verify the stored digest; verify
+   before serving.
+10. `R3-assert-in-production-router` (F4-01) — **fix**: replace the `assert` in
+    `routing_extractor.py` with an explicit check (asserts vanish under `-O`).
+
+## Priority P2 — tests, small refactors, docs
+
+11. `R3-html-token-provenance-unproved` (F4-01) — **fix** (test): prove HTML token provenance.
+12. `R3-weak-html-structure-assertion` (F4-01) — **fix** (test): strengthen the structure assertion.
+13. `R3-walker-vs-sanitizer-divergence` (F4-01) — **fix**: unify the HTML walker with the
+    sanitizer's rules (or pin the divergence with a test).
+14. `R3-endtag-width-drift` (F4-01) — **fix**: end-tag width drift in `html_extractor.py`.
+15. `R2-correction-tail-duplication` (F4-06) — **fix**: extract the persistence tail duplicated
+    from `run_ingestion`.
+16. `R2-trial-view-duplication` (F5-01) — **fix**: deduplicate the trial view construction.
+17. `R2-redundant-comprehension-override` (F5-04) — **fix**: remove the redundant override.
+18. `R2-get-run-docstring` (F5-01) — **doc**: fix the `get_run` docstring.
+19. `R2-test-helper-annotation` (F5-02) — **doc**: correct the test helper's annotation.
+20. `R2-double-guardrail-on-language-and-target` (F5-03) — **doc**: the double guardrail is
+    deliberate; document it.
+21. `R3-language-pinned-to-version-1` (F5-04) — **doc**: insights language resolves from canonical
+    version 1 by design (ADR 0031); document at the site.
+22. `R3-language-registry-gap` (F4-06) — **fix/doc**: shape-valid language missing from the
+    registry; close the gap or document the closed set.
+
+## Priority P3 — descriptions live in the review logs (triage at processing time)
+
+23. F4-02 `R3-001/002/003` (`docx_extractor.py:139-146`, `archive_safety.py:67-84` WARNING,
+    `docx_extractor.py:80-84`).
+24. F4-03 `R3-001/002/003` (`epub_extractor.py:326-332` WARNING, `:236-242`,
+    `test_epub_ingestion.py:44-52`).
+25. F4-05 ×10 (prose summary, review `review-b341410726b8029a`): tesseract TSV parsing limits,
+    soft deadline overrun between pages, untyped engine errors outside the `OcrUnavailable`
+    family, confidence not gating the merge, cid-floor calibration notes.
+26. F4-04 ×2 (review `review-7c97fce10d5eafdb`; the two CRITICAL findings were corrected
+    in-package — the informational remainder is in its review log).
+27. SG-2 ×2 (malware-scan review; recorded without ids in the task docs).
+
+## Log
+
+- **L1** (2026-10-18) — "Tarea 1": user chose to work the backlog. This document is the triage;
+  processing happens in small batches by priority, each with RED-first tests, gates, and a
+  work-unit commit.
