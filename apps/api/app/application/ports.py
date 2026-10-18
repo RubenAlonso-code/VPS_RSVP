@@ -645,6 +645,14 @@ class ReadingRepository(Protocol):
         """Recompute the derived summary for one document from the event store."""
         ...
 
+    def sessions_for_document(self, document_id: str) -> list[ReadingSession]:
+        """All sessions registered for one document (the insights source, F5-04)."""
+        ...
+
+    def events_for_document(self, document_id: str) -> list[ReadingEvent]:
+        """All append-only events of one document (the insights source, F5-04)."""
+        ...
+
     def delete_for_document(self, tenant_id: str, document_id: str) -> int:
         """Remove every reading row (sessions, events, positions) of one document; return the count.
 

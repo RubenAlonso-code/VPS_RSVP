@@ -27,6 +27,7 @@ from app.adapters.runtime import (
     build_document_service,
     build_identity_service,
     build_ingestion_service,
+    build_insights_service,
     build_job_service,
     build_reading_service,
     build_training_service,
@@ -39,6 +40,7 @@ from app.api.content import router as content_router
 from app.api.documents import router as documents_router
 from app.api.errors import register_error_handlers
 from app.api.health import router as health_router
+from app.api.insights import router as insights_router
 from app.api.jobs import router as jobs_router
 from app.api.middleware import RequestIdMiddleware
 from app.api.openapi import build_openapi_schema
@@ -55,6 +57,7 @@ from app.application.deletion import DeletionService
 from app.application.documents import DocumentService
 from app.application.identity import IdentityService
 from app.application.ingestion import IngestionService
+from app.application.insights import InsightsService
 from app.application.jobs import JobService
 from app.application.ports import JobProgressBus
 from app.application.reading import ReadingService
@@ -99,6 +102,7 @@ def create_app(
     calibration_service: CalibrationService | None = None,
     assessment_service: AssessmentService | None = None,
     training_service: TrainingService | None = None,
+    insights_service: InsightsService | None = None,
 ) -> FastAPI:
     """Build the API application.
 
@@ -131,6 +135,7 @@ def create_app(
     app.include_router(calibration_router)
     app.include_router(assessment_router)
     app.include_router(training_router)
+    app.include_router(insights_router)
     # Durable when DATABASE_URL is set (Compose always sets it); in-memory otherwise, so unit tests
     # and offline development need no database. See app/adapters/runtime.py and ADR 0011.
     app.state.identity_service = identity_service or build_identity_service(database_url=settings.database_url)
@@ -236,6 +241,12 @@ def create_app(
     # the speed guardrail; an injected service wins.
     app.state.training_service = training_service or (
         build_training_service(database_url=settings.database_url) if settings.database_url else None
+    )
+
+    # The insights service derives on read (F5-04): it borrows the other stores and keeps no state
+    # of its own; an injected service wins.
+    app.state.insights_service = insights_service or (
+        build_insights_service(database_url=settings.database_url) if settings.database_url else None
     )
 
     # The deletion service shares the durability switch and the job service. Like ingestion and

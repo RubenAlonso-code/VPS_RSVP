@@ -80,6 +80,7 @@ from app.domain.reading import (
     SUMMARY_COMPUTATION_VERSION,
     InvalidReading,
     ReadingEvent,
+    ReadingEventType,
     ReadingMode,
     ReadingPosition,
     ReadingSession,
@@ -1351,6 +1352,50 @@ class SqlAlchemyReadingRepository:
             latest_position=latest_position,
             last_event_at=last_event_at,
         )
+
+    def sessions_for_document(self, document_id: str) -> list[ReadingSession]:
+        """All sessions registered for one document (the insights source, F5-04)."""
+        with SqlSession(self._engine) as sql:
+            rows = sql.scalars(
+                select(ReadingSessionRow).where(ReadingSessionRow.document_id == _as_uuid(document_id))
+            ).all()
+        return [
+            ReadingSession(
+                document_id=str(row.document_id),
+                tenant_id=str(row.tenant_id),
+                session_id=str(row.session_id),
+                device_id=row.device_id,
+                mode=ReadingMode(row.mode),
+                version=row.version,
+                created_at=row.created_at,
+            )
+            for row in rows
+        ]
+
+    def events_for_document(self, document_id: str) -> list[ReadingEvent]:
+        """All append-only events of one document, ordered by occurrence (the insights source, F5-04)."""
+        with SqlSession(self._engine) as sql:
+            rows = sql.scalars(
+                select(ReadingEventRow)
+                .where(ReadingEventRow.document_id == _as_uuid(document_id))
+                .order_by(ReadingEventRow.occurred_at, ReadingEventRow.seq)
+            ).all()
+        return [
+            ReadingEvent(
+                document_id=str(row.document_id),
+                tenant_id=str(row.tenant_id),
+                session_id=str(row.session_id),
+                device_id=row.device_id,
+                event_id=str(row.event_id),
+                seq=row.seq,
+                type=ReadingEventType(row.type),
+                occurred_at=row.occurred_at,
+                payload=row.payload or {},
+                version=row.version,
+                is_late=row.is_late,
+            )
+            for row in rows
+        ]
 
     def delete_for_document(self, tenant_id: str, document_id: str) -> int:
         """Remove every reading row of one document (events, positions, sessions); idempotent."""

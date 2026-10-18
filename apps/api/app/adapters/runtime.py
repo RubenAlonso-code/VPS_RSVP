@@ -66,6 +66,7 @@ from app.application.deletion import DeletionService
 from app.application.documents import DocumentService
 from app.application.identity import IdentityService
 from app.application.ingestion import IngestionService
+from app.application.insights import InsightsService
 from app.application.jobs import DEFAULT_MAX_ATTEMPTS, JobService
 from app.application.ports import (
     AssessmentRepository,
@@ -673,6 +674,34 @@ def build_training_service(
             if calibrations is not None
             else (SqlAlchemyCalibrationRepository(engine) if engine else InMemoryCalibrationRepository())
         ),
+        audit=(
+            audit
+            if audit is not None
+            else (DatabaseAuditLog(engine, Uuid4IdGenerator(), SystemClock()) if engine else LoggingAuditLog())
+        ),
+    )
+
+
+def build_insights_service(
+    *,
+    database_url: str = "",
+    audit: LoggingAuditLog | DatabaseAuditLog | RecordingAuditLog | None = None,
+    reading: ReadingRepository | None = None,
+) -> InsightsService:
+    """Compose the insights service (F5-04): durable when `database_url` is set, in-memory otherwise.
+
+    Insights derive on read (ADR 0031 D1): the service borrows the document, reading, assessment,
+    and canonical stores and keeps no state of its own. The canonical store exists only in the
+    durable half, so without an engine the language dimension is honestly absent.
+    """
+    engine = create_engine(database_url) if database_url else None
+    return InsightsService(
+        documents=SqlAlchemyDocumentRepository(engine) if engine else InMemoryDocumentRepository(),
+        reading=reading
+        if reading is not None
+        else (SqlAlchemyReadingRepository(engine) if engine else InMemoryReadingRepository()),
+        assessments=(SqlAlchemyAssessmentRepository(engine) if engine else InMemoryAssessmentRepository()),
+        canonical=SqlAlchemyCanonicalRepository(engine) if engine else None,
         audit=(
             audit
             if audit is not None

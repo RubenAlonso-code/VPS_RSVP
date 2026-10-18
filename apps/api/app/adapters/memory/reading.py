@@ -68,6 +68,14 @@ class InMemoryReadingRepository:
     def get_position(self, document_id: str, device_id: str) -> ReadingPosition | None:
         return self._positions.get((document_id, device_id))
 
+    def sessions_for_document(self, document_id: str) -> list[ReadingSession]:
+        """All sessions registered for one document (the insights source, F5-04)."""
+        return [s for s in self._sessions.values() if s.document_id == document_id]
+
+    def events_for_document(self, document_id: str) -> list[ReadingEvent]:
+        """All append-only events of one document (the insights source, F5-04)."""
+        return [e for e in self._events.values() if e.document_id == document_id]
+
     def delete_for_document(self, tenant_id: str, document_id: str) -> int:
         removed = 0
         for event_id in [e.event_id for e in self._events.values() if e.document_id == document_id]:
