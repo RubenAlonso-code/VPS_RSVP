@@ -66,6 +66,7 @@ from app.domain.calibration import (
     RunStatus,
 )
 from app.domain.deletion import DeletionReport, DeletionStatus, DocumentDeletion
+from app.domain.export import ActivityExport, ExportStatus
 from app.domain.identity import (
     PasswordCredential,
     Role,
@@ -1397,6 +1398,14 @@ class SqlAlchemyReadingRepository:
             for row in rows
         ]
 
+    def positions_for_document(self, document_id: str) -> list[ReadingPosition]:
+        """All stored positions of one document, across devices (the export source, F5-06)."""
+        with SqlSession(self._engine) as sql:
+            rows = sql.scalars(
+                select(ReadingPositionRow).where(ReadingPositionRow.document_id == _as_uuid(document_id))
+            ).all()
+            return [_to_domain_position(row) for row in rows]
+
     def delete_for_document(self, tenant_id: str, document_id: str) -> int:
         """Remove every reading row of one document (events, positions, sessions); idempotent."""
         document_uuid = _as_uuid(document_id)
@@ -1562,6 +1571,52 @@ class SqlAlchemyCalibrationRepository:
             result = sql.execute(delete(CalibrationRunRow).where(*scope))
             sql.commit()
             return int(cast(CursorResult, result).rowcount)
+
+    def delete_for_user(self, tenant_id: str, user_id: str) -> int:
+        """Remove every run, trial, and profile of the user (F5-06 wipe); return the count."""
+        scope = [
+            CalibrationRunRow.tenant_id == uuid.UUID(tenant_id),
+            CalibrationRunRow.user_id == uuid.UUID(user_id),
+        ]
+        profile_scope = [
+            CalibrationProfileRow.tenant_id == uuid.UUID(tenant_id),
+            CalibrationProfileRow.user_id == uuid.UUID(user_id),
+        ]
+        with SqlSession(self._engine) as sql:
+            run_ids = select(CalibrationRunRow.run_id).where(*scope)
+            trials_removed = sql.execute(delete(CalibrationTrialRow).where(CalibrationTrialRow.run_id.in_(run_ids)))
+            runs_removed = sql.execute(delete(CalibrationRunRow).where(*scope))
+            profiles_removed = sql.execute(delete(CalibrationProfileRow).where(*profile_scope))
+            sql.commit()
+            return (
+                int(cast(CursorResult, trials_removed).rowcount)
+                + int(cast(CursorResult, runs_removed).rowcount)
+                + int(cast(CursorResult, profiles_removed).rowcount)
+            )
+
+    def runs_for_user(self, tenant_id: str, user_id: str) -> list[CalibrationRun]:
+        """The user's runs across scopes, oldest first (the export source, F5-06)."""
+        with SqlSession(self._engine) as sql:
+            rows = sql.scalars(
+                select(CalibrationRunRow)
+                .where(
+                    CalibrationRunRow.tenant_id == uuid.UUID(tenant_id),
+                    CalibrationRunRow.user_id == uuid.UUID(user_id),
+                )
+                .order_by(CalibrationRunRow.created_at)
+            ).all()
+            return [self._to_run(row) for row in rows]
+
+    def profiles_for_user(self, tenant_id: str, user_id: str) -> list[CalibrationProfile]:
+        """The user's profiles across scopes (the export source, F5-06)."""
+        with SqlSession(self._engine) as sql:
+            rows = sql.scalars(
+                select(CalibrationProfileRow).where(
+                    CalibrationProfileRow.tenant_id == uuid.UUID(tenant_id),
+                    CalibrationProfileRow.user_id == uuid.UUID(user_id),
+                )
+            ).all()
+            return [self._to_profile(row) for row in rows]
 
     def add_trial(self, trial: CalibrationTrial) -> bool:
         with SqlSession(self._engine) as sql:
@@ -1967,3 +2022,95 @@ class SqlAlchemyTrainingRepository:
                 .order_by(TrainingSlotRow.day_index)
             ).all()
             return [self._to_slot(row) for row in rows]
+
+
+class ExportRow(Base):
+    """The `exports` table (F5-06): one honest row per export, outliving its object."""
+
+    __tablename__ = "exports"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    status: Mapped[str] = mapped_column(String(16))
+    object_key: Mapped[str | None] = mapped_column(String(512))
+    sha256_hex: Mapped[str | None] = mapped_column(String(64))
+    size_bytes: Mapped[int | None] = mapped_column(Integer())
+    schema_version: Mapped[str] = mapped_column(String(32))
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    last_error: Mapped[str | None] = mapped_column(String(500))
+
+
+def _to_domain_export(row: ExportRow) -> ActivityExport:
+    return ActivityExport(
+        export_id=str(row.id),
+        tenant_id=str(row.tenant_id),
+        user_id=str(row.user_id),
+        status=ExportStatus(row.status),
+        object_key=row.object_key,
+        sha256_hex=row.sha256_hex,
+        size_bytes=row.size_bytes,
+        schema_version=row.schema_version,
+        requested_at=row.requested_at,
+        completed_at=row.completed_at,
+        expires_at=row.expires_at,
+        last_error=row.last_error,
+    )
+
+
+class SqlAlchemyExportRepository:
+    """The durable export store: one honest row per export, outliving its object."""
+
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    def save(self, export: ActivityExport) -> None:
+        with SqlSession(self._engine) as sql:
+            row = sql.get(ExportRow, _as_uuid(export.export_id))
+            if row is None:
+                sql.add(
+                    ExportRow(
+                        id=_as_uuid(export.export_id),
+                        tenant_id=_as_uuid(export.tenant_id),
+                        user_id=_as_uuid(export.user_id),
+                        status=export.status.value,
+                        object_key=export.object_key,
+                        sha256_hex=export.sha256_hex,
+                        size_bytes=export.size_bytes,
+                        schema_version=export.schema_version,
+                        requested_at=export.requested_at,
+                        completed_at=export.completed_at,
+                        expires_at=export.expires_at,
+                        last_error=export.last_error,
+                    )
+                )
+            else:
+                # Transitions update the row in place; identity, tenant, and user never move.
+                row.status = export.status.value
+                row.object_key = export.object_key
+                row.sha256_hex = export.sha256_hex
+                row.size_bytes = export.size_bytes
+                row.schema_version = export.schema_version
+                row.completed_at = export.completed_at
+                row.expires_at = export.expires_at
+                row.last_error = export.last_error
+            sql.commit()
+
+    def get(self, export_id: str) -> ActivityExport | None:
+        with SqlSession(self._engine) as sql:
+            row = sql.get(ExportRow, _as_uuid(export_id))
+            return None if row is None else _to_domain_export(row)
+
+    def for_user(self, tenant_id: str, user_id: str) -> list[ActivityExport]:
+        with SqlSession(self._engine) as sql:
+            rows = sql.scalars(
+                select(ExportRow)
+                .where(
+                    ExportRow.tenant_id == _as_uuid(tenant_id),
+                    ExportRow.user_id == _as_uuid(user_id),
+                )
+                .order_by(ExportRow.requested_at.desc())
+            ).all()
+            return [_to_domain_export(row) for row in rows]

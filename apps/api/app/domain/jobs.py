@@ -46,6 +46,7 @@ class JobType(StrEnum):
     INGEST_DOCUMENT = "ingest_document"
     DELETE_DOCUMENT = "delete_document"
     CORRECT_DOCUMENT = "correct_document"
+    EXPORT_ACTIVITY = "export_activity"
 
 
 class JobStatus(StrEnum):

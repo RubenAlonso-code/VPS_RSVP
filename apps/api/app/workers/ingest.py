@@ -28,7 +28,8 @@ from celery import Task
 from celery.signals import worker_init
 from sqlalchemy import create_engine, text
 
-from app.adapters.runtime import build_ingestion_service, build_job_service
+from app.adapters.runtime import build_export_service, build_ingestion_service, build_job_service
+from app.application.exports import ExportService
 from app.application.ingestion import IngestionService
 from app.application.jobs import JobService
 from app.domain.errors import InvalidJobState, InvalidValue
@@ -112,6 +113,37 @@ def use_ingestion_service(service: IngestionService | None) -> None:
     _ingestion_service = service
 
 
+_exports_service: ExportService | None = None
+
+
+def exports_service() -> ExportService:
+    """Return the worker's export service, composing it from the settings on first use.
+
+    The job service instance is shared with the job lifecycle: one authority per process for job
+    state, exactly as the composition docstrings promise.
+    """
+    global _exports_service
+    if _exports_service is None:
+        settings = get_settings()
+        _exports_service = build_export_service(
+            database_url=settings.database_url,
+            storage_endpoint=settings.object_storage_endpoint,
+            storage_region=settings.object_storage_region,
+            storage_bucket=settings.object_storage_bucket,
+            storage_access_key=settings.object_storage_access_key,
+            storage_secret_key=settings.object_storage_secret_key,
+            storage_force_path_style=settings.object_storage_force_path_style,
+            jobs=job_service(),
+        )
+    return _exports_service
+
+
+def use_exports_service(service: ExportService | None) -> None:
+    """Install (or clear, passing None) the process-wide export service: a composition seam for tests."""
+    global _exports_service
+    _exports_service = service
+
+
 def backoff_seconds(attempt: int) -> float:
     """Return the jittered exponential delay before the redelivery following attempt N."""
     base = min(BACKOFF_BASE_SECONDS * (2 ** max(0, attempt - 1)), BACKOFF_MAX_SECONDS)
@@ -175,6 +207,17 @@ def process(self: Task, job_id: str) -> str:
     try:
         if claimed.tenant_id is None:
             raise InvalidValue("worker jobs are tenant-owned; a tenantless row is an invariant violation")
+        if claimed.job_type is JobType.EXPORT_ACTIVITY:
+            # An export failure must not touch a document's processing state (there is none); the
+            # job lifecycle records the attempt and the retry policy applies unchanged.
+            try:
+                export = exports_service().run_export(export_id=_export_id_of(claimed), request_id=correlation_id)
+            except Exception as error:
+                _record_export_failure(jobs, claimed, error, correlation_id, queue=delivery_queue)
+                return _failure_description(claimed.id, error)
+            jobs.succeed(job_id=job_id, request_id=correlation_id)
+            logger.info("export job succeeded", extra={**extras, "export_id": export.export_id})
+            return f"export {export.export_id} ready"
         if claimed.job_type is JobType.CORRECT_DOCUMENT:
             # A correction re-runs the extraction with a language override and appends the next
             # version (ADR 0026 D4); the failure policy is the same as ingestion's.
@@ -241,6 +284,59 @@ def _document_id_of(job: Job) -> str:
     if not document_id:
         raise InvalidValue(f"ingest_document job {job.id} has an idempotency key without a document id")
     return document_id
+
+
+def _export_id_of(job: Job) -> str:
+    """Resolve the export a job points at (ADR 0033 D2).
+
+    The idempotency key (`export_activity:{export_id}`) is the only place the linkage exists;
+    parsing it is deliberate and bounded, exactly like `_correction_target_of`. An unparseable key
+    is an invariant violation, refused loudly.
+    """
+    prefix = "export_activity:"
+    if not job.idempotency_key.startswith(prefix):
+        raise InvalidValue(f"export job with unexpected idempotency key: {job.idempotency_key}")
+    return job.idempotency_key[len(prefix) :]
+
+
+def _record_export_failure(
+    jobs: JobService,
+    claimed: Job,
+    error: Exception,
+    correlation_id: str | None,
+    *,
+    queue: str,
+) -> None:
+    """Record the export attempt and schedule policy's retry, if any.
+
+    Exports have no document processing state to mark failed — unlike ingestion's path, this only
+    moves the job lifecycle and schedules the retry.
+    """
+    try:
+        try:
+            failed = jobs.fail(job_id=claimed.id, error=f"{type(error).__name__}: {error}", request_id=correlation_id)
+        except InvalidJobState:
+            logger.info(
+                "job left running before its failure was recorded; delivery is a no-op",
+                extra={"job_id": claimed.id, "task": TASK_NAME},
+            )
+            return
+        if not is_retry_eligible(failed):
+            logger.info(
+                "export job attempt failed with no retry available; job rests in %s",
+                failed.status.value,
+                extra={"job_id": claimed.id, "task": TASK_NAME, "error": str(error)},
+            )
+            return
+        countdown = backoff_seconds(failed.attempts)
+        jobs.retry(job_id=claimed.id, request_id=correlation_id)  # failed -> queued before the message exists
+        schedule_retry(failed, correlation_id=correlation_id, countdown=countdown, queue=queue)
+        logger.info(
+            "export job attempt failed; retry scheduled",
+            extra={"job_id": claimed.id, "task": TASK_NAME, "attempt": failed.attempts, "countdown_seconds": countdown},
+        )
+    except Exception:  # pragma: no cover - the failure path must never mask the original error
+        logger.exception("failed to record the export failure", extra={"job_id": claimed.id, "task": TASK_NAME})
 
 
 def _record_failure(

@@ -31,6 +31,7 @@ from app.domain.canonical import (
     CanonicalVersionSummary,
 )
 from app.domain.deletion import DocumentDeletion
+from app.domain.export import ActivityExport
 from app.domain.identity import PasswordCredential, Session, Tenant, User
 from app.domain.ingestion import DocumentProcessing
 from app.domain.jobs import Job, JobType
@@ -653,6 +654,10 @@ class ReadingRepository(Protocol):
         """All append-only events of one document (the insights source, F5-04)."""
         ...
 
+    def positions_for_document(self, document_id: str) -> list[ReadingPosition]:
+        """All stored positions of one document, across devices (the export source, F5-06)."""
+        ...
+
     def delete_for_document(self, tenant_id: str, document_id: str) -> int:
         """Remove every reading row (sessions, events, positions) of one document; return the count.
 
@@ -685,6 +690,18 @@ class CalibrationRepository(Protocol):
 
     def delete_runs(self, *, tenant_id: str, user_id: str, language: str, domain: str) -> int:
         """Remove every run (and its trials) of the scope; return the count. Reset uses this."""
+        ...
+
+    def delete_for_user(self, tenant_id: str, user_id: str) -> int:
+        """Remove every run, trial, and profile of the user; return the count (F5-06 wipe)."""
+        ...
+
+    def runs_for_user(self, tenant_id: str, user_id: str) -> list[CalibrationRun]:
+        """The user's runs across scopes, oldest first (the export source, F5-06)."""
+        ...
+
+    def profiles_for_user(self, tenant_id: str, user_id: str) -> list[CalibrationProfile]:
+        """The user's profiles across scopes (the export source, F5-06)."""
         ...
 
     def add_trial(self, trial: CalibrationTrial) -> bool:
@@ -774,4 +791,20 @@ class TrainingRepository(Protocol):
 
     def slots_of_plan(self, plan_id: str) -> list[TrainingSlot]:
         """The plan's slots in day-index order."""
+        ...
+
+
+class ExportRepository(Protocol):
+    """The export store (F5-06, ADR 0033): one honest row per export, outliving its object."""
+
+    def save(self, export: ActivityExport) -> None:
+        """Insert or replace the row (status transitions update it, never its identity)."""
+        ...
+
+    def get(self, export_id: str) -> ActivityExport | None:
+        """Return the row, or None; callers scope-check tenant and ownership."""
+        ...
+
+    def for_user(self, tenant_id: str, user_id: str) -> list[ActivityExport]:
+        """The user's exports, newest first (their own only — the bundle rule, applied to rows)."""
         ...

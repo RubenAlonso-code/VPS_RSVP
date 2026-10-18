@@ -29,6 +29,7 @@ from app.application.jobs import JobService
 from app.application.ports import (
     AssessmentRepository,
     AuditLog,
+    CalibrationRepository,
     CanonicalRepository,
     Clock,
     DocumentDeletionRepository,
@@ -41,7 +42,13 @@ from app.application.ports import (
     UploadRepository,
 )
 from app.domain.authorization import Actor
-from app.domain.deletion import DeletionReport, DeletionStatus, DocumentDeletion, assert_transition
+from app.domain.deletion import (
+    ActivityDeletionReport,
+    DeletionReport,
+    DeletionStatus,
+    DocumentDeletion,
+    assert_transition,
+)
 from app.domain.errors import AuthorizationDenied, InvalidValue
 from app.domain.jobs import Job, JobStatus, is_retry_eligible
 from app.domain.uploads import Document
@@ -71,6 +78,7 @@ class DeletionService:
         canonical: CanonicalRepository,
         reading: ReadingRepository,
         assessments: AssessmentRepository | None = None,
+        calibrations: CalibrationRepository | None = None,
         deletions: DocumentDeletionRepository,
         storage: ObjectStorage,
         jobs: JobService,
@@ -88,6 +96,9 @@ class DeletionService:
         # Assessment rows (F5-02) reference the document; when no repository is wired the sweep skips
         # them (composition default None keeps older constructions working).
         self._assessments = assessments
+        # Calibration rows (F5-01) are user-level, not per-document; when no repository is wired the
+        # activity wipe skips them (same composition-default-None pattern as the assessments).
+        self._calibrations = calibrations
         self._deletions = deletions
         self._storage = storage
         self._jobs = jobs
@@ -312,6 +323,40 @@ class DeletionService:
             raise
 
     # ------------------------------------------------------------------ internal
+
+    def delete_activity(self, *, actor: Actor, request_id: str | None = None) -> ActivityDeletionReport:
+        """Wipe the requesting user's activity across their owned documents (F5-06, ADR 0033 D6).
+
+        Insights rebuild empty by construction (ADR 0031 D1) — there is nothing else to clean. The
+        calibration loss is the visible, intended consequence: speed targets fall back to guidance
+        (ADR 0030 D5) until a new calibration exists.
+        """
+        documents = self._documents.list_for_owner(actor.tenant_id, actor.user_id)
+        reading_rows = 0
+        attempts = 0
+        for document in documents:
+            reading_rows += self._reading.delete_for_document(actor.tenant_id, document.id)
+            if self._assessments is not None:
+                attempts += self._assessments.delete_for_document(actor.tenant_id, document.id)
+        calibration_rows = (
+            self._calibrations.delete_for_user(actor.tenant_id, actor.user_id) if self._calibrations is not None else 0
+        )
+        self._audit.record(
+            action="delete_activity",
+            outcome="succeeded",
+            reason="user requested their activity wipe",
+            actor_user_id=actor.user_id,
+            tenant_id=actor.tenant_id,
+            request_id=request_id,
+            resource_type="user_activity",
+            resource_id=actor.user_id,
+        )
+        return ActivityDeletionReport(
+            documents=len(documents),
+            reading_rows_deleted=reading_rows,
+            attempts_deleted=attempts,
+            calibration_rows_deleted=calibration_rows,
+        )
 
     def _owned_document(self, actor: Actor, document_id: str, *, request_id: str | None, action: str) -> Document:
         document = self._documents.get(actor.tenant_id, document_id)

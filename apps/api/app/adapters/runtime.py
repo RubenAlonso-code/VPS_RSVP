@@ -18,6 +18,7 @@ from app.adapters.clamav_scanner import ClamavScanner
 from app.adapters.memory.assessment import InMemoryAssessmentRepository
 from app.adapters.memory.audit import RecordingAuditLog
 from app.adapters.memory.calibration import InMemoryCalibrationRepository
+from app.adapters.memory.exports import InMemoryExportRepository
 from app.adapters.memory.identity import (
     FixedClock,
     InMemoryCredentialRepository,
@@ -48,6 +49,7 @@ from app.adapters.sqlalchemy_repos import (
     SqlAlchemyDocumentDeletionRepository,
     SqlAlchemyDocumentProcessingRepository,
     SqlAlchemyDocumentRepository,
+    SqlAlchemyExportRepository,
     SqlAlchemyJobRepository,
     SqlAlchemyObjectReferenceRepository,
     SqlAlchemyReadingRepository,
@@ -64,6 +66,7 @@ from app.application.content import ContentService
 from app.application.corrections import CorrectionService
 from app.application.deletion import DeletionService
 from app.application.documents import DocumentService
+from app.application.exports import ExportService
 from app.application.identity import IdentityService
 from app.application.ingestion import IngestionService
 from app.application.insights import InsightsService
@@ -73,6 +76,7 @@ from app.application.ports import (
     CalibrationRepository,
     CanonicalRepository,
     DocumentDeletionRepository,
+    ExportRepository,
     JobProgressBus,
     JobPublisher,
     ReadingRepository,
@@ -414,6 +418,7 @@ def build_deletion_service(
     audit: LoggingAuditLog | DatabaseAuditLog | RecordingAuditLog | None = None,
     clock: FixedClock | SystemClock | None = None,
     jobs: JobService | None = None,
+    calibrations: CalibrationRepository | None = None,
 ) -> DeletionService:
     """Compose a deletion service, durable when `database_url` is set, in-memory otherwise.
 
@@ -466,6 +471,7 @@ def build_deletion_service(
         canonical=canonical_repo,
         reading=SqlAlchemyReadingRepository(engine) if engine else InMemoryReadingRepository(),
         assessments=(SqlAlchemyAssessmentRepository(engine) if engine else InMemoryAssessmentRepository()),
+        calibrations=(SqlAlchemyCalibrationRepository(engine) if engine else InMemoryCalibrationRepository()),
         deletions=deletions
         if deletions is not None
         else (SqlAlchemyDocumentDeletionRepository(engine) if engine else InMemoryDocumentDeletionRepository()),
@@ -707,4 +713,61 @@ def build_insights_service(
             if audit is not None
             else (DatabaseAuditLog(engine, Uuid4IdGenerator(), SystemClock()) if engine else LoggingAuditLog())
         ),
+    )
+
+
+def build_export_service(
+    *,
+    database_url: str = "",
+    audit: LoggingAuditLog | DatabaseAuditLog | RecordingAuditLog | None = None,
+    storage_endpoint: str = "",
+    storage_region: str = "local",
+    storage_bucket: str = "rsvp-private",
+    storage_access_key: str = "",
+    storage_secret_key: str = "",
+    storage_force_path_style: bool = True,
+    jobs: JobService | None = None,
+    reading: ReadingRepository | None = None,
+    calibrations: CalibrationRepository | None = None,
+    exports: ExportRepository | None = None,
+) -> ExportService:
+    """Compose the export service (F5-06): durable when `database_url` is set, in-memory otherwise.
+
+    The storage switch mirrors `build_content_service`: the S3 adapter when an endpoint is
+    configured, in-memory otherwise. The export rows have both halves, so the hermetic tests run
+    the exact same semantics the SQL implementation guarantees.
+    """
+    engine = create_engine(database_url) if database_url else None
+    if storage_endpoint:
+        from app.adapters.s3_storage import S3ObjectStorage
+
+        storage: InMemoryObjectStorage | S3ObjectStorage = S3ObjectStorage(
+            endpoint_url=storage_endpoint,
+            region=storage_region,
+            access_key=storage_access_key,
+            secret_key=storage_secret_key,
+            force_path_style=storage_force_path_style,
+        )
+    else:
+        storage = InMemoryObjectStorage()
+    return ExportService(
+        documents=SqlAlchemyDocumentRepository(engine) if engine else InMemoryDocumentRepository(),
+        reading=reading
+        if reading is not None
+        else (SqlAlchemyReadingRepository(engine) if engine else InMemoryReadingRepository()),
+        assessments=SqlAlchemyAssessmentRepository(engine) if engine else InMemoryAssessmentRepository(),
+        exports=exports
+        if exports is not None
+        else (SqlAlchemyExportRepository(engine) if engine else InMemoryExportRepository()),
+        storage=storage,
+        jobs=jobs if jobs is not None else build_job_service(database_url=database_url),
+        audit=(
+            audit
+            if audit is not None
+            else (DatabaseAuditLog(engine, Uuid4IdGenerator(), SystemClock()) if engine else LoggingAuditLog())
+        ),
+        bucket=storage_bucket,
+        calibrations=calibrations
+        if calibrations is not None
+        else (SqlAlchemyCalibrationRepository(engine) if engine else InMemoryCalibrationRepository()),
     )

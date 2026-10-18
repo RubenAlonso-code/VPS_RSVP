@@ -80,6 +80,20 @@ class DeletionReport:
 
 
 @dataclass(frozen=True, slots=True)
+class ActivityDeletionReport:
+    """What one user-level activity wipe removed (F5-06, ADR 0033 D6): per-area counts.
+
+    There is no aggregate cleanup step: insights derive on read (ADR 0031 D1), so removing the
+    sources rebuilds them empty by construction.
+    """
+
+    documents: int = 0
+    reading_rows_deleted: int = 0
+    attempts_deleted: int = 0
+    calibration_rows_deleted: int = 0
+
+
+@dataclass(frozen=True, slots=True)
 class DocumentDeletion:
     """One document's deletion state: the tombstone row the state machine moves.
 

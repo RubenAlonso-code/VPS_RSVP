@@ -25,6 +25,7 @@ from app.adapters.runtime import (
     build_correction_service,
     build_deletion_service,
     build_document_service,
+    build_export_service,
     build_identity_service,
     build_ingestion_service,
     build_insights_service,
@@ -39,6 +40,7 @@ from app.api.calibration import router as calibration_router
 from app.api.content import router as content_router
 from app.api.documents import router as documents_router
 from app.api.errors import register_error_handlers
+from app.api.exports import router as export_router
 from app.api.health import router as health_router
 from app.api.insights import router as insights_router
 from app.api.jobs import router as jobs_router
@@ -55,6 +57,7 @@ from app.application.content import ContentService
 from app.application.corrections import CorrectionService
 from app.application.deletion import DeletionService
 from app.application.documents import DocumentService
+from app.application.exports import ExportService
 from app.application.identity import IdentityService
 from app.application.ingestion import IngestionService
 from app.application.insights import InsightsService
@@ -98,6 +101,7 @@ def create_app(
     correction_service: CorrectionService | None = None,
     document_service: DocumentService | None = None,
     deletion_service: DeletionService | None = None,
+    export_service: ExportService | None = None,
     reading_service: ReadingService | None = None,
     calibration_service: CalibrationService | None = None,
     assessment_service: AssessmentService | None = None,
@@ -136,6 +140,7 @@ def create_app(
     app.include_router(assessment_router)
     app.include_router(training_router)
     app.include_router(insights_router)
+    app.include_router(export_router)
     # Durable when DATABASE_URL is set (Compose always sets it); in-memory otherwise, so unit tests
     # and offline development need no database. See app/adapters/runtime.py and ADR 0011.
     app.state.identity_service = identity_service or build_identity_service(database_url=settings.database_url)
@@ -253,6 +258,19 @@ def create_app(
     # content, an injected service wins and a composition without DATABASE_URL installs nothing.
     app.state.deletion_service = deletion_service or (
         build_deletion_service(database_url=settings.database_url, jobs=job_service) if settings.database_url else None
+    )
+
+    # The export service (F5-06) shares the durability switch, the storage switch, and the job
+    # service; an injected service wins.
+    app.state.export_service = export_service or (
+        build_export_service(
+            database_url=settings.database_url,
+            storage_endpoint=settings.object_storage_endpoint,
+            storage_bucket=settings.object_storage_bucket,
+            jobs=job_service,
+        )
+        if settings.database_url
+        else None
     )
 
     app.openapi = lambda: build_openapi_schema(app)  # type: ignore[method-assign]

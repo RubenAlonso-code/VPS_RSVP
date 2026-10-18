@@ -76,6 +76,10 @@ class InMemoryReadingRepository:
         """All append-only events of one document (the insights source, F5-04)."""
         return [e for e in self._events.values() if e.document_id == document_id]
 
+    def positions_for_document(self, document_id: str) -> list[ReadingPosition]:
+        """All stored positions of one document, across devices (the export source, F5-06)."""
+        return [p for p in self._positions.values() if p.document_id == document_id]
+
     def delete_for_document(self, tenant_id: str, document_id: str) -> int:
         removed = 0
         for event_id in [e.event_id for e in self._events.values() if e.document_id == document_id]:

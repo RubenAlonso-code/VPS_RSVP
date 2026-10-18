@@ -62,6 +62,38 @@ class InMemoryCalibrationRepository:
             del self._trials[key]
         return len(orphans)
 
+    def delete_for_user(self, tenant_id: str, user_id: str) -> int:
+        """Remove every run, trial, and profile of the user (F5-06 wipe); return the count."""
+        run_ids = [
+            run_id for run_id, run in self._runs.items() if run.tenant_id == tenant_id and run.user_id == user_id
+        ]
+        for run_id in run_ids:
+            del self._runs[run_id]
+        trial_keys = [key for key in self._trials if key[0] in run_ids]
+        for tkey in trial_keys:
+            del self._trials[tkey]
+        profile_keys = [
+            key
+            for key, profile in self._profiles.items()
+            if profile.tenant_id == tenant_id and profile.user_id == user_id
+        ]
+        for pkey in profile_keys:
+            del self._profiles[pkey]
+        return len(run_ids) + len(trial_keys) + len(profile_keys)
+
+    def runs_for_user(self, tenant_id: str, user_id: str) -> list[CalibrationRun]:
+        """The user's runs across scopes, oldest first (the export source, F5-06)."""
+        runs = [run for run in self._runs.values() if run.tenant_id == tenant_id and run.user_id == user_id]
+        return sorted(runs, key=lambda run: run.created_at)
+
+    def profiles_for_user(self, tenant_id: str, user_id: str) -> list[CalibrationProfile]:
+        """The user's profiles across scopes (the export source, F5-06)."""
+        return [
+            profile
+            for profile in self._profiles.values()
+            if profile.tenant_id == tenant_id and profile.user_id == user_id
+        ]
+
     # --- trials -----------------------------------------------------------------------------------
 
     def add_trial(self, trial: CalibrationTrial) -> bool:
