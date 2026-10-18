@@ -56,13 +56,17 @@ prose summary in its L4), F4-06×4, SG-2×2, F5-01×3, F5-02×2, F5-03×2, F5-04
 18. `R2-get-run-docstring` (F5-01) — **doc**: fix the `get_run` docstring.
     ✅ — sentence repaired.
 19. `R2-test-helper-annotation` (F5-02) — **doc**: correct the test helper's annotation.
+    ✅ `ffc4464` — `_attempt` returns httpx.Response; the type: ignore is gone.
 20. ~~`R2-double-guardrail-on-language-and-target` (F5-03)~~ — **fixed** in `ae7f9c8` (by the
     same refactor as item 4): the guard now runs once with the effective values, so the double
     validation no longer exists.
 21. `R3-language-pinned-to-version-1` (F5-04) — **doc**: insights language resolves from canonical
     version 1 by design (ADR 0031); document at the site.
+    ✅ `ffc4464` — site comment on _language_of.
 22. `R3-language-registry-gap` (F4-06) — **fix/doc**: shape-valid language missing from the
     registry; close the gap or document the closed set.
+    ✅ `d13493c` — gap closed: the gate uses the canonical shape contract (check_language_shape);
+    grandfathered tags like i-klingon accepted. RED observed (422 → 202).
 
 ## Priority P3 — descriptions live in the review logs (triage at processing time)
 
