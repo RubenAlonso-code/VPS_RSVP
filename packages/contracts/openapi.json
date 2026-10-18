@@ -253,6 +253,17 @@
             "title": "Question Quality",
             "type": "string"
           },
+          "question_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question Version"
+          },
           "scoring_version": {
             "title": "Scoring Version",
             "type": "string"
@@ -265,6 +276,7 @@
         "required": [
           "attempt_id",
           "question_id",
+          "question_version",
           "correct",
           "scoring_version",
           "question_quality",
