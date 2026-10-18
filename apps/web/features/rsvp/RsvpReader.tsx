@@ -17,6 +17,7 @@ import {
   type TimingToken,
 } from "@rsvp/rsvp-engine";
 import { playbackTokens } from "@/lib/api";
+import { classifyLoadFailure } from "@/lib/load-failure";
 import { ReadingEventRecorder } from "@/lib/reading";
 import { ModeSwitch } from "@/features/reading/ModeSwitch";
 import { frameToNodeAnchor, nodeToFrameIndex } from "@/features/reading/mode-sync";
@@ -216,11 +217,14 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
         if (cancelled) {
           return;
         }
-        // Offline fallback (F6-01, ADR 0034 D3): a downloaded document reads its stored copy when
-        // the network is unreachable. Without a download, the state stays honest: the real error
-        // plus the way out, never a silent failure (D7).
+        // Offline fallback (F6-01, ADR 0034 D3): a downloaded document reads its stored copy only
+        // when the network is unreachable. A server that answered with an HTTP error is not an
+        // offline state — falling back there would mask the real failure behind the stored copy
+        // (cleanup round 3, P1 item 1). Without a download, the state stays honest: the real
+        // error plus the way out, never a silent failure (D7).
+        const failure = classifyLoadFailure(error);
         const payload = await getDownloadedDocument(documentId).catch(() => null);
-        if (payload !== null && payload.tokens.length > 0) {
+        if (failure.kind === "network" && payload !== null && payload.tokens.length > 0) {
           try {
             const plan = buildPlan(parseTimingTokens(payload.tokens as Record<string, unknown>[]), {
               wpm,
@@ -246,14 +250,11 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
             // A stored payload that no longer parses is an honest error below.
           }
         }
-        const original = error instanceof Error ? error.message : "Error desconocido.";
-        setPlayback({
-          kind: "error",
-          message:
-            payload === null
-              ? `${original} Si estás sin conexión, descarga el documento desde la biblioteca para leerlo offline.`
-              : original,
-        });
+        const offlineHint =
+          failure.kind === "network" && payload === null
+            ? " Si estás sin conexión, descarga el documento desde la biblioteca para leerlo offline."
+            : "";
+        setPlayback({ kind: "error", message: `${failure.message}${offlineHint}` });
       }
     })();
     return () => {
