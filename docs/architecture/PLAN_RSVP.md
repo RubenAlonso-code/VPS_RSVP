@@ -502,13 +502,16 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - [x] All six formats have normal, malformed, oversized-policy, multilingual, and adversarial fixtures
   (per-format suites `test_docx_ingestion` (23), `test_epub_ingestion` (26), `test_pdf_ingestion` (15),
   the F4-01 Markdown/HTML suite, and the F4-06 `test_format_matrix` determinism suite; 623 passed / 44 skipped).
-- [ ] SG-2, SG-3, and SG-4 pass. **Evidence status:** SG-3 passes (OCR subprocess with per-call wall-clock
+- [x] SG-2, SG-3, and SG-4 pass. **Evidence status:** SG-3 passes (OCR subprocess with per-call wall-clock
   timeout, page budget, and deadline; resource budgets enforced in the extractors; deployment-level
   isolation posture per ADR 0025 D7). SG-4 passes (HTML sanitizer + Markdown export sanitization with
   stored-XSS suites; CSP policy and tests in `apps/web/lib/csp.test.ts`). SG-2 passes archive limits and
   streaming type/digest validation (ADR 0022 `archive_safety`, streaming sha256 and content-type
-  normalization in the upload path), but its **malware scan integration is not implemented** — no scan
-  port, adapter, or ADR exists. Open item; the box stays unchecked until that decision is made.
+  normalization in the upload path) and its malware scan integration ships with ADR 0027: a
+  `MalwareScanner` port with typed verdicts, a local ClamAV adapter under a wall-clock budget, and a
+  fail-closed ingestion gate before any decode or persistence (strictly opt-in via
+  `settings.malware_scan_enabled`; pinned by `test_malware_scan`, native review
+  `review-ee0863d017e6972f` APPROVED, main 91f0908).
 - [x] Source citations can open the original page/span where the format supports it (F4-04 `SourceBbox`
   page + bounding box + page dimensions; F4-06 source preview pinned by `version_id` + `stable_id`).
 - [x] OCR failure never blocks readable deterministic content (ADR 0025 D6: typed per-page failures are
