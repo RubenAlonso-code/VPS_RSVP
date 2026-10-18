@@ -52,6 +52,7 @@ prose summary in its L4), F4-06×4, SG-2×2, F5-01×3, F5-02×2, F5-03×2, F5-04
 16. `R2-trial-view-duplication` (F5-01) — **fix**: deduplicate the trial view construction.
     ✅ — `_trial_view` builds the single mapping for _run_view and submit_trial.
 17. `R2-redundant-comprehension-override` (F5-04) — **fix**: remove the redundant override.
+    ✅ — _metric over `scored` is the single source; override deleted.
 18. `R2-get-run-docstring` (F5-01) — **doc**: fix the `get_run` docstring.
     ✅ — sentence repaired.
 19. `R2-test-helper-annotation` (F5-02) — **doc**: correct the test helper's annotation.
