@@ -55,7 +55,10 @@ class RoutingExtractor:
             extractor = self._routes[normalized]()
             self._instances[normalized] = extractor
         result = extractor.extract(text, content_type=normalized)  # type: ignore[attr-defined]
-        assert isinstance(result, PipelineResult)
+        if not isinstance(result, PipelineResult):
+            # An explicit check, not an assert: production asserts vanish under python -O
+            # (cleanup P1 item 10).
+            raise InvalidValue(f"the {normalized!r} extractor did not produce a pipeline result")
         return result
 
 
@@ -103,7 +106,8 @@ class BinaryRoutingExtractor:
             extractor = self._routes[normalized]()
             self._instances[normalized] = extractor
         result = extractor.extract(data, content_type=normalized)  # type: ignore[attr-defined]
-        assert isinstance(result, PipelineResult)
+        if not isinstance(result, PipelineResult):
+            raise InvalidValue(f"the {normalized!r} extractor did not produce a pipeline result")
         return result
 
 

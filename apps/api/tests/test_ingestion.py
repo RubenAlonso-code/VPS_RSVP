@@ -268,6 +268,22 @@ def test_unsupported_content_type_is_refused_before_any_state_changes(world: Ing
     assert world.canonical.latest_version(DOCUMENT) is None
 
 
+def test_router_refuses_a_broken_extractor_with_a_typed_error() -> None:
+    """R3-assert-in-production-router (cleanup P1 item 10): a misbehaving adapter is refused
+    with a typed error -- a production `assert` would vanish under python -O."""
+    from app.domain.ingestion import TXT_CONTENT_TYPE
+
+    router = RoutingExtractor()
+
+    class Broken:
+        def extract(self, text: str, content_type: str) -> object:
+            return "not a pipeline result"
+
+    router._instances[TXT_CONTENT_TYPE] = Broken()
+    with pytest.raises(InvalidValue, match="did not produce a pipeline result"):
+        router.extract("body", content_type="text/plain")
+
+
 def test_decode_ladder_sniffs_boms_first() -> None:
     assert decode_original("\ufeffhola".encode("utf-8")).encoding == "utf-8-sig"
     utf16 = decode_original("hola".encode("utf-16"))
