@@ -34,3 +34,9 @@ Phase 3 (VS3) package 2: measure comprehension without generative AI. ADR:
 - **L1** (2026-10-18) — "Siguiente fase" (Phase 3 continuation). ADR 0029 written (D1 bounded
   domain, D2 question schema, D3 deterministic scoring, D4 attempts + appeals, D5 honest serving,
   D6 persistence + API, D7 seed bank).
+- **L2** (2026-10-18) — F5-02 closed end-to-end: commit `f094d3f` (16 files, +1867 lines), native
+  review `review-e2f0395309b8cec6` (tier medium, readability + reliability, 2 reviewer slots)
+  **APPROVED sin bloqueantes**; 2 hallazgos informativos (R2-test-helper-annotation,
+  R3-attempt-lacks-question-version), authority burned (`consumed_revision sha256:236c5e45...`),
+  merge FF → main `f094d3f` + push. Gates: 684 passed / 44 skipped, ruff, mypy 97 files, `make ci`
+  verde. Backlog: 35 informativos.
