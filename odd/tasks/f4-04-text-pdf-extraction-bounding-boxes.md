@@ -28,7 +28,7 @@ design: ADR 0024.
       furniture, empty page, encrypted, not-a-pdf, page cap), bbox plausibility, layer tiling,
       determinism, binary-path dedup.
 - [x] T-5 Gates: RED observed; full API suite; mypy; ruff; `make ci`.
-- [ ] T-6 Commit(s), native review, merge, push.
+- [x] T-6 Commit(s), native review, merge, push.
 
 ## Decisions
 
@@ -49,3 +49,10 @@ design: ADR 0024.
   `make ci` passed. Canonical fixtures regenerated via scripts/generate_canonical_fixtures.py;
   TS mirror `canonical.d.ts` updated by hand (SourceBbox + optional source_bbox on
   CanonicalNodeCommon); the three refusal tests moved from application/pdf to application/zip.
+- L4 (2026-10-17): Native review `review-7c97fce10d5eafdb` (medium tier, readability + reliability
+  lenses): two CRITICAL findings (R2/R3 routing-limits-dropped) — the PDF route dropped the
+  configured PdfLimits. Bounded correction committed (`97bbc07`): BinaryRoutingExtractor gains its
+  own `pdf_limits` argument, RED test first. Correction plan (12 lines) captured, targeted
+  validator passed both checks (original criteria + no regression), APPROVED, authority burned.
+  Requires the 4.1.1 native binary: the 4.0.0 binary cannot parse rctx2 contexts that carry the
+  `lens_selection_reason` field (upgrade via install-gentle-ai.mjs + PATH symlink + sync).
