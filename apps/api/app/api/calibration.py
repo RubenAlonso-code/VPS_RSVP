@@ -168,19 +168,20 @@ def _run_view(run: CalibrationRun, trials: list[CalibrationTrial]) -> RunView:
         status=run.status.value,
         policy_version=run.policy_version,
         created_at=run.created_at.isoformat(),
-        trials=[
-            TrialView(
-                trial_index=trial.trial_index,
-                target_wpm=trial.target_wpm,
-                effective_wpm=trial.effective_wpm,
-                comprehension=trial.comprehension,
-                confidence=trial.confidence,
-                effort=trial.effort,
-                fatigue=trial.fatigue,
-                recorded_at=trial.recorded_at.isoformat(),
-            )
-            for trial in trials
-        ],
+        trials=[_trial_view(trial) for trial in trials],
+    )
+
+
+def _trial_view(trial: CalibrationTrial) -> TrialView:
+    return TrialView(
+        trial_index=trial.trial_index,
+        target_wpm=trial.target_wpm,
+        effective_wpm=trial.effective_wpm,
+        comprehension=trial.comprehension,
+        confidence=trial.confidence,
+        effort=trial.effort,
+        fatigue=trial.fatigue,
+        recorded_at=trial.recorded_at.isoformat(),
     )
 
 
@@ -258,16 +259,7 @@ def submit_trial(run_id: str, body: SubmitTrialRequest, context: WriterDep, requ
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=_FORBIDDEN_DETAIL) from None
     except InvalidCalibration as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from None
-    return TrialView(
-        trial_index=trial.trial_index,
-        target_wpm=trial.target_wpm,
-        effective_wpm=trial.effective_wpm,
-        comprehension=trial.comprehension,
-        confidence=trial.confidence,
-        effort=trial.effort,
-        fatigue=trial.fatigue,
-        recorded_at=trial.recorded_at.isoformat(),
-    )
+    return _trial_view(trial)
 
 
 @router.post(

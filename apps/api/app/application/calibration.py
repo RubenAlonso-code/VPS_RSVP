@@ -110,7 +110,7 @@ class CalibrationService:
         return run
 
     def get_run(self, *, actor: Actor, run_id: str, request_id: str | None = None) -> CalibrationRun:
-        """Return the run with its assigned order and recorded trials are fetched separately."""
+        """Return the run; its assigned order and recorded trials are fetched separately."""
         return self._owned_run(actor, run_id, request_id)
 
     def trials_of(self, *, actor: Actor, run_id: str, request_id: str | None = None) -> list[CalibrationTrial]:
