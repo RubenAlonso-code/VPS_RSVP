@@ -67,6 +67,8 @@ class InsightsService:
             raise AuthorizationDenied()
 
     def _language_of(self, document_id: str) -> str | None:
+        # Version 1 by design (ADR 0031): the language dimension is pinned to the document's first
+        # canonical version, so later corrections never rewrite reported insights history.
         if self._canonical is None:
             return None
         record = self._canonical.get_version(document_id, 1)

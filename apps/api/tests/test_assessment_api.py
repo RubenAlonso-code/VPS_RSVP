@@ -11,6 +11,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+import httpx
 import pytest
 from app.adapters.memory.assessment import InMemoryAssessmentRepository
 from app.adapters.memory.audit import RecordingAuditLog
@@ -106,7 +107,7 @@ def _create_question(api: AssessmentApiHarness, **overrides: object) -> dict:
     return created.json()
 
 
-def _attempt(api: AssessmentApiHarness, question_id: str, label: str, **extra: object) -> TestClient.response:  # type: ignore[name-defined]
+def _attempt(api: AssessmentApiHarness, question_id: str, label: str, **extra: object) -> httpx.Response:
     return api.http.post(
         f"/api/v1/documents/{DOCUMENT}/questions/{question_id}/attempts",
         json={"answer": {"label": label}, **extra},
