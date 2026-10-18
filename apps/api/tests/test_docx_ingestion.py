@@ -28,7 +28,7 @@ from datetime import UTC, datetime
 from itertools import pairwise
 
 import pytest
-from app.adapters.archive_safety import ArchiveLimits, safe_zip
+from app.adapters.archive_safety import ArchiveLimits, ArchiveRejected, safe_zip
 from app.adapters.docx_extractor import DocxExtractor
 from app.adapters.memory.audit import RecordingAuditLog
 from app.adapters.memory.identity import FixedClock
@@ -297,6 +297,42 @@ def test_symlink_entries_are_refused() -> None:
         archive.writestr(info, b"/etc/passwd")
     with pytest.raises(InvalidValue, match="symlink"):
         safe_zip(container.getvalue())
+
+
+def test_read_rechecks_the_deadline_inside_the_loop() -> None:
+    """R1-deadline-read-loop (cleanup P1 item 6): the per-chunk loop re-enforces the deadline,
+    so a slowly expanding entry cannot keep reading on past it."""
+    container = io.BytesIO()
+    with zipfile.ZipFile(container, "w") as archive:
+        archive.writestr("big.xml", b"x" * 262144)  # four 64 KiB chunks
+    handle = safe_zip(container.getvalue(), ArchiveLimits())
+    calls = {"count": 0}
+
+    def counting() -> None:
+        calls["count"] += 1
+        if calls["count"] > 2:  # the pre-open check and the first chunk are fine; the loop must keep checking
+            raise ArchiveRejected("extraction exceeded the 10.0s deadline")
+
+    handle._check_deadline = counting  # type: ignore[method-assign]
+    with pytest.raises(ArchiveRejected):
+        handle.read("big.xml")
+    assert calls["count"] > 2  # the raise came from inside the loop, not the pre-open check
+
+
+def test_encrypted_entry_is_a_typed_rejection() -> None:
+    """R1-encrypted-open-runtime-error (cleanup P1 item 7): zipfile's encrypted-entry
+    RuntimeError maps to the typed archive rejection, not an unhandled 500."""
+    container = io.BytesIO()
+    with zipfile.ZipFile(container, "w") as archive:
+        archive.writestr("word/document.xml", b"<x/>")
+    handle = safe_zip(container.getvalue(), ArchiveLimits())
+
+    def encrypted(name: object, *args: object, **kwargs: object) -> object:
+        raise RuntimeError(f"File {name!r} is encrypted, password required for extraction")
+
+    handle._archive.open = encrypted  # type: ignore[method-assign]
+    with pytest.raises(ArchiveRejected, match="encrypted"):
+        handle.read("word/document.xml")
 
 
 def test_duplicate_entry_names_are_refused() -> None:

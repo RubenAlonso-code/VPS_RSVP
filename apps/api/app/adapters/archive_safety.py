@@ -80,10 +80,17 @@ class SafeZipArchive:
             member = self._archive.open(name)
         except KeyError as error:
             raise InvalidValue(f"archive rejected: no entry {name!r} in the container") from error
+        except RuntimeError as error:
+            # zipfile raises a bare RuntimeError for encrypted entries; it must land in the
+            # typed rejection, not escape as an unhandled 500 (cleanup P1 item 7).
+            raise ArchiveRejected(f"archive rejected: entry {name!r} cannot be opened: {error}", entry=name) from error
         with member:
             chunks: list[bytes] = []
             total = 0
             while chunk := member.read(65536):
+                # The deadline is re-enforced per chunk: a slowly expanding entry cannot read
+                # on past the wall clock (cleanup P1 item 6).
+                self._check_deadline()
                 total += len(chunk)
                 if total > self._limits.max_entry_expanded_bytes:
                     raise ArchiveRejected(
