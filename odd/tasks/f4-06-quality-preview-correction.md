@@ -75,3 +75,10 @@ idempotent job appending a version, D5 format matrix).
   F4-02 fixtures (`_docx` + `footnotes.xml` extra part). The preview fixture keeps the pipeline
   invariant `original_text == original[span]` (spans wrap the text exactly).
 - L4 (2026-10-17): gates: 623 passed/44 skipped, ruff clean, mypy 85 files clean, `make ci` green.
+- L5 (2026-10-17): native review `review-82a8cd58cf972039` (tier medium, 3 lenses
+  risk/readability/reliability, 26 files, +1283 lines) **APPROVED** with zero blocking findings;
+  4 informational follow-ups: R1-preview-memory (preview loads the whole original per request),
+  R1-preview-digest (preview does not re-verify the stored digest), R2-correction-tail-duplication
+  (persistence tail duplicated from run_ingestion), R3-language-registry-gap (shape-valid but
+  unsupported language tags fail as a job attempt, not a 422). Authority burned
+  (consumed_revision sha256:a6e93e3f...); merge --ff-only + push -> main = origin/main = 9235a34.
