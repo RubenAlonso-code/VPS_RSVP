@@ -44,3 +44,13 @@ and logout cleanup. Design: ADR 0034.
 - L1 (2026-10-19) — "pasamos al siguiente paquete" (after the P1/P2/P3 backlog and the F4-04
   re-review closed): the next plan package post-VS3 is F6-01, the first VS4 package. Standing
   authorizations apply (commit, native review cycle, merge FF, push).
+- L2 (2026-10-19) — Tasks T1-T6 implemented in six work-unit commits on the feature branch
+  (5a42bc7 docs, 65d6b3f T1+T2, 547a03d T3, b60989c T4, 15aa7e2 T5, 2bfe09d T6); web suite
+  75 tests green, typecheck/lint clean, `make ci` passed. Live smoke: rebuilt web container
+  serves manifest.webmanifest (application/manifest+json), sw/sw.js and sw/sw-core.mjs
+  (application/javascript), icons (image/png), and the home page links the manifest. Honest
+  scope note: the offline playback path itself is pinned by unit tests of the decision cores
+  (sw-core, offline-store-core, offline-download); a scripted browser-offline E2E does not exist
+  in this repo yet, so the browser-level offline walk is documented as future verification
+  (S5's "Browser offline E2E" remains a manual/pilot step).
+

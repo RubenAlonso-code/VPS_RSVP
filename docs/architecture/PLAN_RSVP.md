@@ -592,7 +592,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 
 # Phase 4 — Offline PWA, accessibility, and localization
 
-## [ ] F6-01 — Establish PWA shell and explicit offline downloads
+## [x] F6-01 — Establish PWA shell and explicit offline downloads (ADR 0034)
 
 - **Objective:** Cache the application shell and user-selected document ranges without caching authenticated APIs indiscriminately.
 - **Prerequisites:** F3-01..F3-05.
