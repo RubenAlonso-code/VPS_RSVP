@@ -36,10 +36,16 @@ prose summary in its L4), F4-06×4, SG-2×2, F5-01×3, F5-02×2, F5-03×2, F5-04
 ## Priority P2 — tests, small refactors, docs
 
 11. `R3-html-token-provenance-unproved` (F4-01) — **fix** (test): prove HTML token provenance.
+    ✅ `465e9eb` — provenance test pins the markdown-golden contract for html (node spans
+    reproduce original_text; token spans carve their source bytes; entity tokens point at the
+    entity bytes they stand for).
 12. `R3-weak-html-structure-assertion` (F4-01) — **fix** (test): strengthen the structure assertion.
+    ✅ `465e9eb` — exact node types, tautology removed.
 13. `R3-walker-vs-sanitizer-divergence` (F4-01) — **fix**: unify the HTML walker with the
     sanitizer's rules (or pin the divergence with a test).
+    ✅ `465e9eb` — pinned: `_BLOCK_TAGS ⊆ _SANITIZE_TAGS`.
 14. `R3-endtag-width-drift` (F4-01) — **fix**: end-tag width drift in `html_extractor.py`.
+    ✅ `465e9eb` — handle_endtag scans the original bytes for the real tag end.
 15. `R2-correction-tail-duplication` (F4-06) — **fix**: extract the persistence tail duplicated
     from `run_ingestion`.
 16. `R2-trial-view-duplication` (F5-01) — **fix**: deduplicate the trial view construction.
