@@ -16,6 +16,7 @@ from sqlalchemy import create_engine
 from app.adapters.canonical_repos import SqlAlchemyCanonicalRepository
 from app.adapters.clamav_scanner import ClamavScanner
 from app.adapters.memory.audit import RecordingAuditLog
+from app.adapters.memory.calibration import InMemoryCalibrationRepository
 from app.adapters.memory.identity import (
     FixedClock,
     InMemoryCredentialRepository,
@@ -39,6 +40,7 @@ from app.adapters.ocr_engine import OcrOptions
 from app.adapters.routing_extractor import BinaryRoutingExtractor, RoutingExtractor
 from app.adapters.security.passwords import Pbkdf2PasswordHasher
 from app.adapters.sqlalchemy_repos import (
+    SqlAlchemyCalibrationRepository,
     SqlAlchemyCredentialRepository,
     SqlAlchemyDocumentDeletionRepository,
     SqlAlchemyDocumentProcessingRepository,
@@ -52,6 +54,7 @@ from app.adapters.sqlalchemy_repos import (
     SqlAlchemyUserRepository,
 )
 from app.adapters.tesseract_ocr_engine import TesseractCliOcrEngine
+from app.application.calibration import CalibrationService
 from app.application.content import ContentService
 from app.application.corrections import CorrectionService
 from app.application.deletion import DeletionService
@@ -60,6 +63,7 @@ from app.application.identity import IdentityService
 from app.application.ingestion import IngestionService
 from app.application.jobs import DEFAULT_MAX_ATTEMPTS, JobService
 from app.application.ports import (
+    CalibrationRepository,
     CanonicalRepository,
     DocumentDeletionRepository,
     JobProgressBus,
@@ -594,4 +598,24 @@ def build_reading_service(
         reading=reading
         if reading is not None
         else (SqlAlchemyReadingRepository(engine) if engine else InMemoryReadingRepository()),
+    )
+
+
+def build_calibration_service(
+    *,
+    database_url: str = "",
+    audit: LoggingAuditLog | DatabaseAuditLog | RecordingAuditLog | None = None,
+    calibrations: CalibrationRepository | None = None,
+) -> CalibrationService:
+    """Compose the calibration service (F5-01): durable when `database_url` is set, in-memory otherwise."""
+    engine = create_engine(database_url) if database_url else None
+    return CalibrationService(
+        calibrations=calibrations
+        if calibrations is not None
+        else (SqlAlchemyCalibrationRepository(engine) if engine else InMemoryCalibrationRepository()),
+        audit=(
+            audit
+            if audit is not None
+            else (DatabaseAuditLog(engine, Uuid4IdGenerator(), SystemClock()) if engine else LoggingAuditLog())
+        ),
     )

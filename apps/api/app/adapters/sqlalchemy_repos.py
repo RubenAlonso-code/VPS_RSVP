@@ -47,6 +47,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.orm import Session as SqlSession
 
+from app.domain.calibration import (
+    CalibrationProfile,
+    CalibrationRun,
+    CalibrationTrial,
+    ProfileStatus,
+    RunStatus,
+)
 from app.domain.deletion import DeletionReport, DeletionStatus, DocumentDeletion
 from app.domain.identity import (
     PasswordCredential,
@@ -1346,3 +1353,233 @@ class SqlAlchemyReadingRepository:
                 + cast(CursorResult, sessions_removed).rowcount
             )
             return int(removed)
+
+
+class CalibrationRunRow(Base):
+    """The `calibration_runs` table: one protocol execution, single-active per scope (ADR 0028)."""
+
+    __tablename__ = "calibration_runs"
+
+    run_id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    language: Mapped[str] = mapped_column(String(35))
+    domain: Mapped[str] = mapped_column(String(64))
+    seed: Mapped[str] = mapped_column(String(64))
+    trial_wpm: Mapped[list[int]] = mapped_column(JSON())
+    status: Mapped[str] = mapped_column(String(16))
+    policy_version: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class CalibrationTrialRow(Base):
+    """The `calibration_trials` table: one raw-signal record per assigned trial index."""
+
+    __tablename__ = "calibration_trials"
+
+    run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("calibration_runs.run_id"), primary_key=True)
+    trial_index: Mapped[int] = mapped_column(Integer(), primary_key=True)
+    target_wpm: Mapped[int] = mapped_column(Integer())
+    effective_wpm: Mapped[int] = mapped_column(Integer())
+    comprehension: Mapped[int] = mapped_column(Integer())
+    confidence: Mapped[int] = mapped_column(Integer())
+    effort: Mapped[int] = mapped_column(Integer())
+    fatigue: Mapped[int] = mapped_column(Integer())
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class CalibrationProfileRow(Base):
+    """The `calibration_profiles` table: the derived guidance, one row per scope."""
+
+    __tablename__ = "calibration_profiles"
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    language: Mapped[str] = mapped_column(String(35), primary_key=True)
+    domain: Mapped[str] = mapped_column(String(64), primary_key=True)
+    status: Mapped[str] = mapped_column(String(16))
+    recommended_low: Mapped[int | None] = mapped_column(Integer())
+    recommended_high: Mapped[int | None] = mapped_column(Integer())
+    trials_count: Mapped[int] = mapped_column(Integer(), server_default=text("0"))
+    usable_count: Mapped[int] = mapped_column(Integer(), server_default=text("0"))
+    first_trial_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_trial_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    policy_version: Mapped[str] = mapped_column(String(32))
+    computed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SqlAlchemyCalibrationRepository:
+    """The durable calibration store: single-active runs, per-index trial dedup, per-scope profiles."""
+
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    @staticmethod
+    def _to_run(row: CalibrationRunRow) -> CalibrationRun:
+        return CalibrationRun(
+            run_id=str(row.run_id),
+            tenant_id=str(row.tenant_id),
+            user_id=str(row.user_id),
+            language=row.language,
+            domain=row.domain,
+            seed=row.seed,
+            trial_wpm=tuple(row.trial_wpm),
+            status=RunStatus(row.status),
+            policy_version=row.policy_version,
+            created_at=row.created_at,
+        )
+
+    @staticmethod
+    def _to_profile(row: CalibrationProfileRow) -> CalibrationProfile:
+        return CalibrationProfile(
+            tenant_id=str(row.tenant_id),
+            user_id=str(row.user_id),
+            language=row.language,
+            domain=row.domain,
+            policy_version=row.policy_version,
+            status=ProfileStatus(row.status),
+            recommended_low=row.recommended_low,
+            recommended_high=row.recommended_high,
+            trials_count=row.trials_count,
+            usable_count=row.usable_count,
+            first_trial_at=row.first_trial_at,
+            last_trial_at=row.last_trial_at,
+            computed_at=row.computed_at,
+        )
+
+    def save_run(self, run: CalibrationRun) -> None:
+        with SqlSession(self._engine) as sql:
+            sql.merge(
+                CalibrationRunRow(
+                    run_id=uuid.UUID(run.run_id),
+                    tenant_id=uuid.UUID(run.tenant_id),
+                    user_id=uuid.UUID(run.user_id),
+                    language=run.language,
+                    domain=run.domain,
+                    seed=run.seed,
+                    trial_wpm=list(run.trial_wpm),
+                    status=run.status.value,
+                    policy_version=run.policy_version,
+                    created_at=run.created_at,
+                )
+            )
+            sql.commit()
+
+    def get_run(self, run_id: str) -> CalibrationRun | None:
+        with SqlSession(self._engine) as sql:
+            row = sql.get(CalibrationRunRow, uuid.UUID(run_id))
+            return self._to_run(row) if row is not None else None
+
+    def abandon_active_runs(self, *, tenant_id: str, user_id: str, language: str, domain: str) -> int:
+        with SqlSession(self._engine) as sql:
+            result = sql.execute(
+                update(CalibrationRunRow)
+                .where(
+                    CalibrationRunRow.tenant_id == uuid.UUID(tenant_id),
+                    CalibrationRunRow.user_id == uuid.UUID(user_id),
+                    CalibrationRunRow.language == language,
+                    CalibrationRunRow.domain == domain,
+                    CalibrationRunRow.status == RunStatus.IN_PROGRESS.value,
+                )
+                .values(status=RunStatus.ABANDONED.value)
+            )
+            sql.commit()
+            return int(cast(CursorResult, result).rowcount)
+
+    def delete_runs(self, *, tenant_id: str, user_id: str, language: str, domain: str) -> int:
+        scope = [
+            CalibrationRunRow.tenant_id == uuid.UUID(tenant_id),
+            CalibrationRunRow.user_id == uuid.UUID(user_id),
+            CalibrationRunRow.language == language,
+            CalibrationRunRow.domain == domain,
+        ]
+        with SqlSession(self._engine) as sql:
+            run_ids = select(CalibrationRunRow.run_id).where(*scope)
+            sql.execute(delete(CalibrationTrialRow).where(CalibrationTrialRow.run_id.in_(run_ids)))
+            result = sql.execute(delete(CalibrationRunRow).where(*scope))
+            sql.commit()
+            return int(cast(CursorResult, result).rowcount)
+
+    def add_trial(self, trial: CalibrationTrial) -> bool:
+        with SqlSession(self._engine) as sql:
+            key = (uuid.UUID(trial.run_id), trial.trial_index)
+            if sql.get(CalibrationTrialRow, key) is not None:
+                return False
+            sql.add(
+                CalibrationTrialRow(
+                    run_id=uuid.UUID(trial.run_id),
+                    trial_index=trial.trial_index,
+                    target_wpm=trial.target_wpm,
+                    effective_wpm=trial.effective_wpm,
+                    comprehension=trial.comprehension,
+                    confidence=trial.confidence,
+                    effort=trial.effort,
+                    fatigue=trial.fatigue,
+                    recorded_at=trial.recorded_at,
+                )
+            )
+            sql.commit()
+            return True
+
+    def trials_of_run(self, run_id: str) -> list[CalibrationTrial]:
+        with SqlSession(self._engine) as sql:
+            rows = sql.scalars(
+                select(CalibrationTrialRow)
+                .where(CalibrationTrialRow.run_id == uuid.UUID(run_id))
+                .order_by(CalibrationTrialRow.trial_index)
+            ).all()
+            return [
+                CalibrationTrial(
+                    run_id=run_id,
+                    trial_index=row.trial_index,
+                    target_wpm=row.target_wpm,
+                    effective_wpm=row.effective_wpm,
+                    comprehension=row.comprehension,
+                    confidence=row.confidence,
+                    effort=row.effort,
+                    fatigue=row.fatigue,
+                    recorded_at=row.recorded_at,
+                )
+                for row in rows
+            ]
+
+    def save_profile(self, profile: CalibrationProfile) -> None:
+        with SqlSession(self._engine) as sql:
+            sql.merge(
+                CalibrationProfileRow(
+                    tenant_id=uuid.UUID(profile.tenant_id),
+                    user_id=uuid.UUID(profile.user_id),
+                    language=profile.language,
+                    domain=profile.domain,
+                    status=profile.status.value,
+                    recommended_low=profile.recommended_low,
+                    recommended_high=profile.recommended_high,
+                    trials_count=profile.trials_count,
+                    usable_count=profile.usable_count,
+                    first_trial_at=profile.first_trial_at,
+                    last_trial_at=profile.last_trial_at,
+                    policy_version=profile.policy_version,
+                    computed_at=profile.computed_at,
+                )
+            )
+            sql.commit()
+
+    def get_profile(self, *, tenant_id: str, user_id: str, language: str, domain: str) -> CalibrationProfile | None:
+        with SqlSession(self._engine) as sql:
+            row = sql.get(
+                CalibrationProfileRow,
+                (uuid.UUID(tenant_id), uuid.UUID(user_id), language, domain),
+            )
+            return self._to_profile(row) if row is not None else None
+
+    def delete_profile(self, *, tenant_id: str, user_id: str, language: str, domain: str) -> bool:
+        with SqlSession(self._engine) as sql:
+            row = sql.get(
+                CalibrationProfileRow,
+                (uuid.UUID(tenant_id), uuid.UUID(user_id), language, domain),
+            )
+            if row is None:
+                return False
+            sql.delete(row)
+            sql.commit()
+            return True

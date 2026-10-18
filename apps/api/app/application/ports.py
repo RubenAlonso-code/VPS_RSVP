@@ -14,6 +14,11 @@ from collections.abc import Iterator, Sequence
 from datetime import datetime
 from typing import Protocol
 
+from app.domain.calibration import (
+    CalibrationProfile,
+    CalibrationRun,
+    CalibrationTrial,
+)
 from app.domain.canonical import (
     CanonicalDocument,
     CanonicalNode,
@@ -639,4 +644,49 @@ class ReadingRepository(Protocol):
         `reading_positions` to `documents` would otherwise make the sweep fail (found by the VS1
         end-to-end journey, package F3-06). Idempotent, like every sweep step.
         """
+        ...
+
+
+class CalibrationRepository(Protocol):
+    """The calibration store (F5-01, ADR 0028): runs, trials, and derived profiles.
+
+    Implementations must honor the same keys as the SQL schema: `(run_id, trial_index)` unique for
+    trials, `(tenant_id, user_id, language, domain)` unique for profiles, and single-active runs per
+    scope (`abandon_active_runs` supersede, never overwrite history).
+    """
+
+    def save_run(self, run: CalibrationRun) -> None:
+        """Insert the run; the id is server-generated so an insert never collides."""
+        ...
+
+    def get_run(self, run_id: str) -> CalibrationRun | None:
+        """Return the run, or None when it does not exist (callers scope-check ownership)."""
+        ...
+
+    def abandon_active_runs(self, *, tenant_id: str, user_id: str, language: str, domain: str) -> int:
+        """Mark every in-progress run of the scope abandoned; return how many were superseded."""
+        ...
+
+    def delete_runs(self, *, tenant_id: str, user_id: str, language: str, domain: str) -> int:
+        """Remove every run (and its trials) of the scope; return the count. Reset uses this."""
+        ...
+
+    def add_trial(self, trial: CalibrationTrial) -> bool:
+        """Insert the trial unless its `(run_id, trial_index)` is taken; False means duplicate."""
+        ...
+
+    def trials_of_run(self, run_id: str) -> list[CalibrationTrial]:
+        """The run's recorded trials in index order."""
+        ...
+
+    def save_profile(self, profile: CalibrationProfile) -> None:
+        """Insert or replace the scope's profile (complete/skip overwrite, last write wins)."""
+        ...
+
+    def get_profile(self, *, tenant_id: str, user_id: str, language: str, domain: str) -> CalibrationProfile | None:
+        """Return the scope's profile, or None when none exists (honest empty)."""
+        ...
+
+    def delete_profile(self, *, tenant_id: str, user_id: str, language: str, domain: str) -> bool:
+        """Remove the scope's profile; True when a row went away."""
         ...
