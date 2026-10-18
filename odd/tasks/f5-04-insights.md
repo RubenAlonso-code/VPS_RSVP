@@ -40,3 +40,9 @@ construction, sample honesty, and a served metric dictionary. No new persistence
 - **L1** (2026-10-18) — "F5-04": user authorized the package. ADR 0031 written
   (D1 derived-on-read, D2 versioned dictionary, D3 bounded raw measures, D4 drift separation,
   D5 sample honesty, D6 dimensions/ownership, D7 three routes).
+- **L2** (2026-10-18) — F5-04 closed end-to-end: commit `230bce4` (12 files, +1393 lines), native
+  review `review-fb3e1039061e7878` (tier medium, readability + reliability, 2 reviewer slots)
+  **APPROVED sin bloqueantes**; 2 hallazgos informativos (R2-redundant-comprehension-override,
+  R3-language-pinned-to-version-1), authority burned (`consumed_revision sha256:69f03bde...`),
+  merge FF → main `230bce4` + push. Gates: 735 passed / 44 skipped, ruff, mypy 104 files, `make ci`
+  verde. Backlog: 39 informativos.
