@@ -24,6 +24,7 @@ wrong and pages can be poor — visible uncertainty, never silent acceptance.
 from __future__ import annotations
 
 import io
+import re
 import statistics
 import time
 from dataclasses import dataclass, field
@@ -33,6 +34,8 @@ from pdfminer.layout import LAParams, LTChar, LTTextContainer, LTTextLine
 from pdfminer.pdfdocument import PDFEncryptionError, PDFPasswordIncorrect
 from pdfminer.pdfparser import PDFException
 
+from app.adapters.ocr_engine import OcrEngine, OcrOptions, OcrUnavailable
+from app.adapters.tesseract_ocr_engine import PdfRasterizer
 from app.domain.canonical import SourceBbox
 from app.domain.errors import InvalidValue
 from app.domain.ingestion import PDF_CONTENT_TYPE, assert_ingestible_content_type
@@ -42,8 +45,12 @@ from app.domain.pipeline import ExtractedBlock, PipelineConfig, PipelineResult, 
 _HEADING_MAX_CHARS = 80
 _HEADING_MIN_RATIO = 1.15
 _HEADING_LEVEL_1_RATIO = 1.5
-# Unmapped glyphs render as "(cid:…)": a page above this ratio is an OCR candidate, not content.
-_CID_RATIO_FLOOR = 0.15
+# Unmapped glyphs render as "(cid:…)": a page whose reading is mostly glyph soup is an OCR
+# candidate (ADR 0025 D5 replace-merge). The fraction is cid markers over cid markers plus usable
+# (non-cid) characters: a page of pure garbage scores ~1.0, one stray glyph ~0.08, so the floor
+# separates "page reads as garbage" from "one odd glyph inside good text". A marker-over-length
+# ratio is unreachable — even all-garbage text stays near 1/9 per character.
+_CID_RATIO_FLOOR = 0.5
 # Furniture candidates are short lines only: long repeated lines are content worth keeping.
 _MAX_FURNITURE_CHARS = 100
 
@@ -79,16 +86,18 @@ class _Page:
     width: float
     height: float
     boxes: list[list[_Line]] = field(default_factory=list)
-    raw_chars: int = 0
-    cid_chars: int = 0
+    usable_chars: int = 0
+    cid_markers: int = 0
 
     @property
     def lines(self) -> list[_Line]:
         return [line for box in self.boxes for line in box]
 
     @property
-    def cid_ratio(self) -> float:
-        return self.cid_chars / self.raw_chars if self.raw_chars else 0.0
+    def cid_fraction(self) -> float:
+        """Share of the page's reading that is unmapped-glyph soup (ADR 0025 calibration)."""
+        total = self.usable_chars + self.cid_markers
+        return self.cid_markers / total if total else 0.0
 
 
 def _collect_pages(data: bytes, limits: PdfLimits, deadline: float) -> list[_Page]:
@@ -125,8 +134,8 @@ def _collect_pages(data: bytes, limits: PdfLimits, deadline: float) -> list[_Pag
                     box.append(
                         _Line(text=text, size=size, x0=line.bbox[0], y0=line.bbox[1], x1=line.bbox[2], y1=line.bbox[3])
                     )
-                    page.raw_chars += len(raw)
-                    page.cid_chars += raw.count("(cid:")
+                    page.usable_chars += len(_CID_PATTERN.sub("", raw))
+                    page.cid_markers += len(_CID_PATTERN.findall(raw))
                 if box:
                     page.boxes.append(box)
             pages.append(page)
@@ -135,6 +144,10 @@ def _collect_pages(data: bytes, limits: PdfLimits, deadline: float) -> list[_Pag
     except PDFException as error:
         raise InvalidValue(f"archive rejected: not a readable PDF ({error})") from error
     return pages
+
+
+# Unmapped-glyph rendering, shared by the quality metric and its counters.
+_CID_PATTERN = re.compile(r"\(cid:\d+\)")
 
 
 def _furniture_texts(pages: list[_Page]) -> frozenset[str]:
@@ -169,12 +182,35 @@ def _box_bbox(page: _Page, box: list[_Line]) -> SourceBbox:
     )
 
 
+def _page_bbox(page: _Page) -> SourceBbox:
+    """A page's full box, for evidence extracted without per-line geometry (OCR, ADR 0025 D5)."""
+    return SourceBbox(
+        page=page.index,
+        x0=0.0,
+        y0=0.0,
+        x1=page.width,
+        y1=page.height,
+        page_width=page.width,
+        page_height=page.height,
+    )
+
+
 class PdfExtractor:
     """PDF container in, validated canonical document with bbox evidence out (ADR 0024)."""
 
-    def __init__(self, config: PipelineConfig | None = None, limits: PdfLimits | None = None) -> None:
+    def __init__(
+        self,
+        config: PipelineConfig | None = None,
+        limits: PdfLimits | None = None,
+        ocr_engine: OcrEngine | None = None,
+        ocr_options: OcrOptions | None = None,
+    ) -> None:
         self._config = config if config is not None else PipelineConfig()
         self._limits = limits if limits is not None else PdfLimits()
+        # OCR is an additive second pass (ADR 0025 D1): no engine, or options disabled, means F4-04
+        # behavior exactly. The runtime wires an engine only when settings.ocr_enabled is on.
+        self._ocr_engine = ocr_engine
+        self._ocr_options = ocr_options if ocr_options is not None else OcrOptions()
 
     def extract(self, data: bytes, content_type: str = PDF_CONTENT_TYPE) -> PipelineResult:
         """Extract one PDF into a validated canonical document plus its quality report."""
@@ -188,17 +224,45 @@ class PdfExtractor:
         median_size = statistics.median(all_sizes) if all_sizes else 0.0
         furniture = _furniture_texts(pages)
 
+        kept_by_page: dict[int, list[list[_Line]]] = {}
+        for page in pages:
+            kept = [[line for line in box if line.text not in furniture] for box in page.boxes]
+            kept_by_page[page.index] = [box for box in kept if box]
+
+        # Candidates (F4-04 D7): pages with no kept native text or whose reading is mostly glyph
+        # soup. This list is the audit trail; the OCR pass below may read, fail, or skip each one.
+        ocr_candidates = [
+            page.index for page in pages if not kept_by_page[page.index] or page.cid_fraction > _CID_RATIO_FLOOR
+        ]
+
+        ocr_readings, ocr_used, ocr_failed, ocr_skipped = self._run_ocr_pass(data, ocr_candidates)
+
         layer_parts: list[str] = []
         layer_bytes = 0
         blocks: list[ExtractedBlock] = []
         total_chars = 0
-        ocr_candidates: list[int] = []
 
         for page in pages:
-            kept_boxes = [[line for line in box if line.text not in furniture] for box in page.boxes]
-            kept_boxes = [box for box in kept_boxes if box]
-            if not kept_boxes or page.cid_ratio > _CID_RATIO_FLOOR:
-                ocr_candidates.append(page.index)
+            if page.index in ocr_readings:
+                # Replace-merge (ADR 0025 D5): the OCR reading stands in for the page's native
+                # blocks, whose geometry was glyph soup or nothing at all.
+                text, _confidence = ocr_readings[page.index]
+                start = layer_bytes
+                byte_length = len(text.encode("utf-8"))
+                layer_parts.append(text)
+                layer_parts.append("\n")
+                layer_bytes += byte_length + 1
+                total_chars += len(text)
+                blocks.append(
+                    ExtractedBlock(
+                        kind="paragraph",
+                        text=text,
+                        byte_span=(start, start + byte_length),
+                        source_bbox=_page_bbox(page),
+                    )
+                )
+                continue
+            kept_boxes = kept_by_page[page.index]
             for box in kept_boxes:
                 block_text = " ".join(line.text for line in box)
                 total_chars += len(block_text)
@@ -241,7 +305,45 @@ class PdfExtractor:
             self._config,
             page_count=len(pages),
             ocr_candidate_pages=tuple(ocr_candidates),
+            ocr_used_pages=tuple(ocr_used),
+            ocr_failed_pages=tuple(ocr_failed),
+            ocr_skipped_pages=tuple(ocr_skipped),
+            ocr_min_confidence=(min(c for _, c in ocr_readings.values()) if ocr_readings else None),
         )
 
+    def _run_ocr_pass(
+        self, data: bytes, ocr_candidates: list[int]
+    ) -> tuple[dict[int, tuple[str, float]], list[int], list[int], list[int]]:
+        """Read candidate pages under the budget and deadline (ADR 0025 D4, D6).
 
-__all__ = ["PdfExtractor", "PdfLimits"]
+        Returns per-page readings plus the used/failed/skipped accounting. Every failure is
+        counted, never raised: a page the engine could not read simply keeps its F4-04 state.
+        """
+        readings: dict[int, tuple[str, float]] = {}
+        used: list[int] = []
+        failed: list[int] = []
+        skipped: list[int] = []
+        if self._ocr_engine is None or not self._ocr_options.enabled:
+            return readings, used, failed, skipped
+        rasterizer = PdfRasterizer()
+        deadline = time.monotonic() + self._ocr_options.deadline_seconds
+        for page_index in ocr_candidates:
+            if len(used) >= self._ocr_options.page_budget or time.monotonic() >= deadline:
+                skipped.append(page_index)
+                continue
+            try:
+                png = rasterizer.render_page(data, page=page_index)
+                reading = self._ocr_engine.recognize_page(png, self._ocr_options.language)
+            except OcrUnavailable:
+                failed.append(page_index)
+                continue
+            text = reading.text.strip()
+            if not text:
+                failed.append(page_index)  # an empty reading is no usable content, not a success
+                continue
+            readings[page_index] = (text, reading.confidence)
+            used.append(page_index)
+        return readings, used, failed, skipped
+
+
+__all__ = ["OcrOptions", "PdfExtractor", "PdfLimits"]

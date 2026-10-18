@@ -14,6 +14,7 @@ from app.adapters.docx_extractor import DocxExtractor
 from app.adapters.epub_extractor import EpubExtractor
 from app.adapters.html_extractor import HtmlExtractor
 from app.adapters.markdown_extractor import MarkdownExtractor
+from app.adapters.ocr_engine import OcrEngine, OcrOptions
 from app.adapters.pdf_extractor import PdfExtractor, PdfLimits
 from app.adapters.txt_extractor import TxtExtractor
 from app.domain.errors import InvalidValue
@@ -71,14 +72,23 @@ class BinaryRoutingExtractor:
         config: PipelineConfig | None = None,
         limits: ArchiveLimits | None = None,
         pdf_limits: PdfLimits | None = None,
+        ocr_engine: OcrEngine | None = None,
+        ocr_options: OcrOptions | None = None,
     ) -> None:
         self._config = config
         self._limits = limits
         self._pdf_limits = pdf_limits
+        self._ocr_engine = ocr_engine
+        self._ocr_options = ocr_options
         self._routes: dict[str, Callable[[], object]] = {
             DOCX_CONTENT_TYPE: lambda: DocxExtractor(self._config, self._limits),
             EPUB_CONTENT_TYPE: lambda: EpubExtractor(self._config, self._limits),
-            PDF_CONTENT_TYPE: lambda: PdfExtractor(self._config, self._pdf_limits),
+            PDF_CONTENT_TYPE: lambda: PdfExtractor(
+                self._config,
+                self._pdf_limits,
+                ocr_engine=self._ocr_engine,
+                ocr_options=self._ocr_options,
+            ),
         }
         self._instances: dict[str, object] = {}
 

@@ -32,6 +32,11 @@ class Settings(BaseSettings):
 
     # Ingestion switches. No consumer exists yet; the first arrives with ingestion.
     ocr_enabled: bool = False
+    # Selective OCR pass (ADR 0025 D4): language, per-document page budget, and the whole pass's
+    # wall-clock deadline. Without ocr_enabled the PDF adapter behaves exactly as F4-04 shipped.
+    ocr_language: str = "eng"
+    ocr_page_budget: int = 16
+    ocr_deadline_seconds: float = 60.0
     upload_max_bytes: int = 52428800
     # Exact-byte dedup at upload completion (package F2-05). Off by default until proven: when on,
     # identical bytes in the same tenant share one stored object through reference counting.

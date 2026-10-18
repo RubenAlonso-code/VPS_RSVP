@@ -100,6 +100,12 @@ class PipelineReport:
     # the quality floor — the exact input F4-05's OCR selection consumes. Empty for text formats.
     page_count: int = 0
     ocr_candidate_pages: tuple[int, ...] = ()
+    # Selective OCR accounting (ADR 0025 D5): pages the optional second pass read, failed, or
+    # skipped for budget, plus the lowest confidence it reported. Empty/None without OCR.
+    ocr_used_pages: tuple[int, ...] = ()
+    ocr_failed_pages: tuple[int, ...] = ()
+    ocr_skipped_pages: tuple[int, ...] = ()
+    ocr_min_confidence: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -243,6 +249,10 @@ def _finalize_document(
     unsupported_parts: tuple[str, ...] = (),
     page_count: int = 0,
     ocr_candidate_pages: tuple[int, ...] = (),
+    ocr_used_pages: tuple[int, ...] = (),
+    ocr_failed_pages: tuple[int, ...] = (),
+    ocr_skipped_pages: tuple[int, ...] = (),
+    ocr_min_confidence: float | None = None,
 ) -> PipelineResult:
     """Assign stable ids, tokenize the paragraph buffers, chunk sentences, and validate.
 
@@ -303,6 +313,10 @@ def _finalize_document(
         unsupported_parts=unsupported_parts,
         page_count=page_count,
         ocr_candidate_pages=ocr_candidate_pages,
+        ocr_used_pages=ocr_used_pages,
+        ocr_failed_pages=ocr_failed_pages,
+        ocr_skipped_pages=ocr_skipped_pages,
+        ocr_min_confidence=ocr_min_confidence,
     )
     return PipelineResult(document=document, chunk_indexes=chunk_indexes, report=report)
 
@@ -316,6 +330,10 @@ def build_document_from_blocks(
     unsupported_parts: tuple[str, ...] = (),
     page_count: int = 0,
     ocr_candidate_pages: tuple[int, ...] = (),
+    ocr_used_pages: tuple[int, ...] = (),
+    ocr_failed_pages: tuple[int, ...] = (),
+    ocr_skipped_pages: tuple[int, ...] = (),
+    ocr_min_confidence: float | None = None,
 ) -> PipelineResult:
     """Build a validated canonical document from format-extracted blocks (package F4-01).
 
@@ -359,6 +377,10 @@ def build_document_from_blocks(
         unsupported_parts=unsupported_parts,
         page_count=page_count,
         ocr_candidate_pages=ocr_candidate_pages,
+        ocr_used_pages=ocr_used_pages,
+        ocr_failed_pages=ocr_failed_pages,
+        ocr_skipped_pages=ocr_skipped_pages,
+        ocr_min_confidence=ocr_min_confidence,
     )
 
 

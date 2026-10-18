@@ -34,6 +34,7 @@ from app.adapters.memory.uploads import (
     InMemoryUploadRepository,
 )
 from app.adapters.observability.audit import DatabaseAuditLog, LoggingAuditLog
+from app.adapters.ocr_engine import OcrOptions
 from app.adapters.routing_extractor import BinaryRoutingExtractor, RoutingExtractor
 from app.adapters.security.passwords import Pbkdf2PasswordHasher
 from app.adapters.sqlalchemy_repos import (
@@ -49,6 +50,7 @@ from app.adapters.sqlalchemy_repos import (
     SqlAlchemyUploadRepository,
     SqlAlchemyUserRepository,
 )
+from app.adapters.tesseract_ocr_engine import TesseractCliOcrEngine
 from app.application.content import ContentService
 from app.application.deletion import DeletionService
 from app.application.documents import DocumentService
@@ -68,6 +70,7 @@ from app.application.uploads import (
     DEFAULT_STREAM_CHUNK_SIZE,
     UploadService,
 )
+from app.settings.config import get_settings
 
 
 class SystemClock:
@@ -439,6 +442,8 @@ def build_ingestion_service(
     """
     identifiers = Uuid4IdGenerator()
     resolved_clock = clock or SystemClock()
+    # Selective OCR switches (ADR 0025): read once at composition time, applied by the binary router.
+    _settings = get_settings()
 
     engine = create_engine(database_url) if database_url else None
 
@@ -479,7 +484,17 @@ def build_ingestion_service(
         storage=storage,
         jobs=resolved_jobs,
         extractor=RoutingExtractor(),
-        binary_extractor=BinaryRoutingExtractor(),
+        # Selective OCR (ADR 0025 D1): strictly opt-in via settings.ocr_enabled. With the switch
+        # off the PDF adapter behaves exactly as F4-04 shipped it.
+        binary_extractor=BinaryRoutingExtractor(
+            ocr_engine=(TesseractCliOcrEngine(language=_settings.ocr_language) if _settings.ocr_enabled else None),
+            ocr_options=OcrOptions(
+                enabled=_settings.ocr_enabled,
+                language=_settings.ocr_language,
+                page_budget=_settings.ocr_page_budget,
+                deadline_seconds=_settings.ocr_deadline_seconds,
+            ),
+        ),
         identifiers=identifiers,
         clock=resolved_clock,
         audit=(
