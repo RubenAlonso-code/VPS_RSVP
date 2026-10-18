@@ -31,6 +31,7 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass, replace
 
+from app.adapters.malware_scanner import MalwareScanner
 from app.application.jobs import JobService
 from app.application.ports import (
     AuditLog,
@@ -104,6 +105,7 @@ class IngestionService:
         audit: AuditLog,
         bucket: str,
         max_ingest_bytes: int,
+        scanner: MalwareScanner | None = None,
     ) -> None:
         if max_ingest_bytes <= 0:
             raise InvalidValue("max_ingest_bytes must be positive")
@@ -120,6 +122,13 @@ class IngestionService:
         self._audit = audit
         self._bucket = bucket
         self._max_ingest_bytes = max_ingest_bytes
+        # Malware scan (ADR 0027 D3): None keeps ingestion byte-identical to the pre-ADR behavior;
+        # a wired scanner gates processing fail-closed.
+        self._scanner = scanner
+
+    def use_scanner(self, scanner: MalwareScanner | None) -> None:
+        """Install (or remove) the malware scanner; tests and the runtime composition use this."""
+        self._scanner = scanner
 
     # ------------------------------------------------------------------ requesting (API side)
 
@@ -279,15 +288,20 @@ class IngestionService:
         # One pass: collect the chunks (the decode ladder needs the whole sequence) and hash them
         # incrementally, so the object is streamed from storage exactly once.
         parts = self._stream_and_verify(reference)
+        original = b"".join(parts)
+        if self._scanner is not None:
+            # SG-2 / ADR 0027 D4: the scan gates processing. Only an explicit clean verdict
+            # continues; unavailable and infected both refuse before any decode or persistence.
+            self._scanner.scan(original)
 
         if is_binary_content_type(reference.content_type):
             # Binary containers (DOCX now; EPUB/PDF next) never enter the decode ladder: their bytes
             # are the format, not a text encoding. The declared charset is accepted but unused
             # (ADR 0022 D2) — integrity was verified above, the bytes go to the binary extractor.
-            result = self._binary_extractor.extract(b"".join(parts), content_type=reference.content_type)
+            result = self._binary_extractor.extract(original, content_type=reference.content_type)
             fallback_latin1 = False
         else:
-            decoded = decode_original(b"".join(parts), processing.declared_charset)
+            decoded = decode_original(original, processing.declared_charset)
             result = self._extractor.extract(decoded.text, content_type=reference.content_type)
             fallback_latin1 = decoded.fallback_latin1
         document = result.document

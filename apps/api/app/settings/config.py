@@ -37,6 +37,11 @@ class Settings(BaseSettings):
     ocr_language: str = "eng"
     ocr_page_budget: int = 16
     ocr_deadline_seconds: float = 60.0
+    # Malware scan (ADR 0027 D3): opt-in like OCR. When enabled the policy is fail-closed — a scan
+    # that cannot produce a verdict refuses processing. Dev and CI run without the engine.
+    malware_scan_enabled: bool = False
+    malware_scan_binary: str = "clamscan"
+    malware_scan_timeout_seconds: float = 60.0
     upload_max_bytes: int = 52428800
     # Exact-byte dedup at upload completion (package F2-05). Off by default until proven: when on,
     # identical bytes in the same tenant share one stored object through reference counting.

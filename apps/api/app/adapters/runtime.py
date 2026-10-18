@@ -14,6 +14,7 @@ from uuid import uuid4
 from sqlalchemy import create_engine
 
 from app.adapters.canonical_repos import SqlAlchemyCanonicalRepository
+from app.adapters.clamav_scanner import ClamavScanner
 from app.adapters.memory.audit import RecordingAuditLog
 from app.adapters.memory.identity import (
     FixedClock,
@@ -558,6 +559,16 @@ def build_ingestion_service(
         ),
         bucket=storage_bucket,
         max_ingest_bytes=max_ingest_bytes,
+        # Malware scan (ADR 0027 D3): strictly opt-in via settings.malware_scan_enabled. With the
+        # switch off, ingestion is byte-identical to the pre-ADR behavior.
+        scanner=(
+            ClamavScanner(
+                binary=_settings.malware_scan_binary,
+                timeout_seconds=_settings.malware_scan_timeout_seconds,
+            )
+            if _settings.malware_scan_enabled
+            else None
+        ),
     )
 
 
