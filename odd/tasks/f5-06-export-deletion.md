@@ -39,3 +39,17 @@ analytics wipe, per ADR 0033. Insights rebuild by construction (ADR 0031 D1).
 - **L1** (2026-10-18) — "F5-06" (implicit in the F5-05 deferral answer, which continued the
   package sequence): user-authorized continuation. ADR 0033 written (D1 schema, D2 job, D3 rows,
   D4 expiry, D5 protection, D6 wipe, D7 snapshots).
+- **L2** (2026-10-18) — F5-06 closed end-to-end in a single work-unit commit `1ae261c` (19 files,
+  +1804 lines; ADR 0033 and this task doc rode with the implementation instead of a separate
+  docs(export) commit): domain `export.py` (`activity-export-v1`, 24h expiry, `ExportStatus`,
+  pure `build_activity_bundle`), `JobType.EXPORT_ACTIVITY` + migration `0013` (exports table,
+  batch CHECK recreate), memory + SQL repos (`ExportRepository`, calibration/reading wipe ports),
+  `ExportService` (request/generate/stream/purge, idempotency `export_activity:{export_id}`),
+  `DeletionService.delete_activity` (per-area counts), worker `EXPORT_ACTIVITY` branch with a
+  failure recorder that never touches document state, `api/exports.py` (202/403/409/410,
+  streamed download, `DELETE /api/v1/me/activity`), `main.py`/`runtime.py` wiring. RED observed
+  first (`test_export.py` collected failing before the domain existed). Gates: 750 passed /
+  44 skipped, ruff, mypy 108 files, `make ci` verde. Native review `review-7ec2e403a8c737fa`
+  (tier medium, risk + reliability, 2 reviewer slots) **APPROVED sin bloqueantes**; 2 hallazgos
+  informativos (R1-unbounded-export-jobs, R3-failed-export-retry-noop) → backlog (41
+  informativos). Authority burned (`acknowledged`), merge FF → main `1ae261c` + push.
