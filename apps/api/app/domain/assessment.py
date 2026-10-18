@@ -166,6 +166,7 @@ class AssessmentAttempt(BaseModel):
     document_id: str
     user_id: str
     question_id: str
+    question_version: int | None = Field(default=None, ge=1)
     answer: AttemptAnswer
     confidence: int | None = Field(default=None, ge=0, le=100)
     correct: bool

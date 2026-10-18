@@ -117,6 +117,7 @@ class AttemptView(BaseModel):
 
     attempt_id: str
     question_id: str
+    question_version: int | None
     correct: bool
     scoring_version: str
     question_quality: str
@@ -171,6 +172,7 @@ def _attempt_view(attempt: AssessmentAttempt) -> AttemptView:
     return AttemptView(
         attempt_id=attempt.attempt_id,
         question_id=attempt.question_id,
+        question_version=attempt.question_version,
         correct=attempt.correct,
         scoring_version=attempt.scoring_version,
         question_quality=attempt.question_quality.value,

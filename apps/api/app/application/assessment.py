@@ -160,6 +160,7 @@ class AssessmentService:
             document_id=document_id,
             user_id=actor.user_id,
             question_id=question_id,
+            question_version=question.version,
             answer=answer,
             confidence=confidence,
             correct=score.correct,

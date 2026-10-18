@@ -226,6 +226,18 @@ class TestAttemptsAndAppeals:
         assert attempt.question_quality == QuestionQuality.REVIEWED
         assert attempt.status == "scored"
 
+    def test_attempt_records_the_question_version(self, world: AssessmentWorld) -> None:
+        """R3-attempt-lacks-question-version (cleanup P1 item 5): scoring stays reproducible
+        across bank edits -- the attempt says which question version it was scored under."""
+        question = _create(world, version=3)
+        attempt = world.service.submit_attempt(
+            actor=_actor(),
+            document_id=DOCUMENT,
+            question_id=question.question_id,
+            answer=AttemptAnswer(label="the canonical model"),
+        )
+        assert attempt.question_version == 3
+
     def test_unsupported_short_answer_is_refused(self, world: AssessmentWorld) -> None:
         question = _create(
             world,

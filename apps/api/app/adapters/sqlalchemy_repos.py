@@ -1735,6 +1735,7 @@ class AssessmentAttemptRow(Base):
     document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("documents.id"), index=True)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     question_id: Mapped[uuid.UUID] = mapped_column(Uuid())
+    question_version: Mapped[int | None] = mapped_column(Integer())
     answer: Mapped[dict] = mapped_column(JSON())
     confidence: Mapped[int | None] = mapped_column(Integer())
     correct: Mapped[bool] = mapped_column(Boolean())
@@ -1819,6 +1820,7 @@ class SqlAlchemyAssessmentRepository:
                     document_id=uuid.UUID(attempt.document_id),
                     user_id=uuid.UUID(attempt.user_id),
                     question_id=uuid.UUID(attempt.question_id),
+                    question_version=attempt.question_version,
                     answer=attempt.answer.model_dump(mode="json", exclude_none=True),
                     confidence=attempt.confidence,
                     correct=attempt.correct,
@@ -1873,6 +1875,7 @@ class SqlAlchemyAssessmentRepository:
             document_id=str(row.document_id),
             user_id=str(row.user_id),
             question_id=str(row.question_id),
+            question_version=row.question_version,
             answer=AttemptAnswer(**row.answer),
             confidence=row.confidence,
             correct=row.correct,
