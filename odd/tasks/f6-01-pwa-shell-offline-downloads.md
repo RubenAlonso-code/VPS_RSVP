@@ -53,4 +53,35 @@ and logout cleanup. Design: ADR 0034.
   (sw-core, offline-store-core, offline-download); a scripted browser-offline E2E does not exist
   in this repo yet, so the browser-level offline walk is documented as future verification
   (S5's "Browser offline E2E" remains a manual/pilot step).
+- L3 (2026-10-19) — Native review `review-f36293e9d8f7246f` (medium tier, readability + reliability,
+  22 files, 1199 lines, correction budget 200): APPROVED, no blockers, no correction offered;
+  authority burned (`consumed 5bf36409`). Twelve informational findings, transcribed in full
+  (the P3 lesson — ids alone are not enough for later triage). They are unprocessed backlog
+  material for the next cleanup batch:
+  - `R2-anchor-duplication` (SUGGESTION) `RsvpReader.tsx:233-247` — the anchor-restoration logic
+    (version match + nodeToFrameIndex + setStartFrame) is duplicated between the network and
+    offline paths.
+  - `R2-language-default` (SUGGESTION) `offline-download.ts:90-92` — the download falls back to
+    `language || "es"`: an arbitrary hardcoded default when a content page served no language.
+  - `R2-offline-hint-condition` (SUGGESTION) `RsvpReader.tsx:252-257` — the offline guidance
+    suffix is appended based on a payload-presence condition that is easy to misread.
+  - `R2-opaque-logout-arg` (WARNING) `LogoutButton.tsx:19` — `logout("")` passes an opaque empty
+    base URL instead of `API_BASE_URL`.
+  - `R2-remove-silent` (WARNING) `DocumentLibrary.tsx:90-95` — handleRemove does not surface a
+    failure to remove a download; the mark would silently stay.
+  - `R3-download-partial-silent` (WARNING) `offline-download.ts:36-42` — a failure mid-cursor-walk
+    propagates, but the library shows a generic message without distinguishing partial causes.
+  - `R3-logout-empty-arg` (SUGGESTION) `LogoutButton.tsx:20` — same empty-base-URL call from the
+    reliability lens.
+  - `R3-logout-silent-failure` (WARNING) `LogoutButton.tsx:15-26` — a wipe or logout failure has
+    no catch: unhandled rejection, the user never learns the wipe failed.
+  - `R3-offline-fallback-masks-server-errors` (WARNING) `RsvpReader.tsx:216-248` — the offline
+    fallback triggers on any fetch failure, including 5xx while online, which can mask a server
+    error as an offline state.
+  - `R3-offline-version-anchor` (SUGGESTION) `TraditionalReader.tsx:86-99` — the offline render
+    leaves versionId null, so `?at=` anchors cannot pin a version offline.
+  - `R3-remove-unhandled-rejection` (WARNING) `DocumentLibrary.tsx:90-95` — the void-awaited
+    remove handler can raise an unhandled rejection.
+  - `R3-wipe-deletes-foreign-caches` (WARNING) `offline-store.ts:114-119` — wipeServiceWorkerCaches
+    deletes every cache, including foreign ones the SW itself declares "not ours to manage".
 
