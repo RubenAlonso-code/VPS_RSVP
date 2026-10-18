@@ -521,7 +521,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 
 # Phase 3 — Training, comprehension, and statistics
 
-## [ ] F5-01 — Implement calibration sessions and profiles
+## [x] F5-01 — Implement calibration sessions and profiles
 
 - **Objective:** Estimate a useful speed range by language/domain, not a permanent maximum WPM.
 - **Prerequisites:** F3-04, F3-05.
@@ -531,7 +531,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Protocol state-machine tests; randomized-order reproducibility; incomplete/abandoned calibration.
 - **Risks/notes:** Calibration is product guidance, not diagnosis or a scientifically validated assessment.
 
-## [ ] F5-02 — Build deterministic comprehension question bank and attempts
+## [x] F5-02 — Build deterministic comprehension question bank and attempts
 
 - **Objective:** Measure comprehension without requiring generative AI.
 - **Prerequisites:** F3-04, F4-06.
@@ -541,7 +541,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Scoring unit tests; authorization; source reveal; version mismatch; appeal workflow.
 - **Risks/notes:** Separate question quality from learner ability. Never score unsupported open answers with false precision.
 
-## [ ] F5-03 — Implement training plans and reading-mode profiles
+## [x] F5-03 — Implement training plans and reading-mode profiles
 
 - **Objective:** Support Study, Speed, Comprehension, and Learning modes with conservative goals and guardrails.
 - **Prerequisites:** F5-01, F5-02.
@@ -551,7 +551,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** State transitions; timezone/locale; skipped session; goal edit; profile reset.
 - **Risks/notes:** Do not conflate a UI mode with adaptation authorization.
 
-## [ ] F5-04 — Build transparent statistics and aggregates
+## [x] F5-04 — Build transparent statistics and aggregates
 
 - **Objective:** Show raw speed, comprehension, retention, effort, fatigue, pauses, rewinds, timing drift, and sample quality before composite scores.
 - **Prerequisites:** F3-04, F5-01, F5-02.
@@ -561,7 +561,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Known-event fixtures; late/duplicate events; timezone boundaries; missing data.
 - **Risks/notes:** Correlations are exploratory. Do not market causality or validated learning outcomes.
 
-## [ ] F5-05 — Define optional Reading Effectiveness Score
+## [x] F5-05 — Define optional Reading Effectiveness Score
 
 - **Objective:** If product stakeholders still need RES, make it transparent, versioned, and subordinate to raw measures.
 - **Prerequisites:** F5-04; explicit product decision gate.
@@ -571,7 +571,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Formula unit tests; missing-component tests; version migration; copy review.
 - **Risks/notes:** Default decision may be to defer this package until pilot evidence supports usefulness.
 
-## [ ] F5-06 — Add exports and analytics deletion
+## [x] F5-06 — Add exports and analytics deletion
 
 - **Objective:** Give users portable activity data and complete deletion controls.
 - **Prerequisites:** F2-05, F5-04.
