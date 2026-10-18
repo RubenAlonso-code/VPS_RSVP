@@ -4,11 +4,27 @@
  * The download walks the paginated content API into one offline payload. The cursor walk and the
  * payload assembly are pure — a fake fetch pins them without a browser.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { buildOfflinePayload, collectAllContentNodes, MaxContentPagesError } from "./offline-download";
+import {
+  buildOfflinePayload,
+  collectAllContentNodes,
+  downloadDocumentForOffline,
+  MaxContentPagesError,
+} from "./offline-download";
 
+vi.mock("@/lib/api", () => ({
+  contentPage: vi.fn(),
+  playbackTokens: vi.fn(),
+}));
+vi.mock("@/lib/offline-store", () => ({
+  saveDownloadedDocument: vi.fn(),
+}));
+
+import { contentPage, playbackTokens } from "@/lib/api";
 import type { ContentPageResponse, PlaybackTokensResponse } from "@/lib/api";
+import { saveDownloadedDocument } from "@/lib/offline-store";
+import type { OfflinePayload } from "./offline-store-core";
 
 const NODE = {
   type: "paragraph",
@@ -86,5 +102,55 @@ describe("buildOfflinePayload", () => {
     expect(payload.nodes).toEqual([NODE]);
     expect(payload.tokens).toEqual([{ ordinal: 0 }]);
     expect(payload.downloaded_at).toBeTruthy();
+  });
+
+  it("keeps an absent content language absent: the payload never invents one", () => {
+    const payload = buildOfflinePayload({
+      documentId: "doc-1",
+      title: "Un documento",
+      language: null,
+      nodes: [NODE],
+      tokensResponse: {
+        document_id: "doc-1",
+        token_count: 1,
+        tokens: [{ ordinal: 0 }],
+        version: 3,
+        version_id: "ver-3",
+      } as unknown as PlaybackTokensResponse,
+    });
+    expect(payload.language).toBeNull();
+  });
+});
+
+describe("downloadDocumentForOffline", () => {
+  it("propagates an absent content language instead of inventing one", async () => {
+    vi.mocked(contentPage).mockResolvedValue({
+      document_id: "doc-1",
+      has_more: false,
+      language: null,
+      next_cursor: null,
+      node_count: 1,
+      nodes: [NODE],
+      schema_version: 1,
+      token_count: 0,
+      version: 1,
+      version_id: "ver-1",
+    } as unknown as ContentPageResponse);
+    vi.mocked(playbackTokens).mockResolvedValue({
+      document_id: "doc-1",
+      token_count: 1,
+      tokens: [{ ordinal: 0 }],
+      version: 3,
+      version_id: "ver-3",
+    } as unknown as PlaybackTokensResponse);
+    const saved: OfflinePayload[] = [];
+    vi.mocked(saveDownloadedDocument).mockImplementation(async (payload: OfflinePayload) => {
+      saved.push(payload);
+    });
+
+    await downloadDocumentForOffline("http://api.test", "doc-1", "Un documento");
+
+    expect(saved).toHaveLength(1);
+    expect(saved[0].language).toBeNull();
   });
 });

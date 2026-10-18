@@ -51,8 +51,9 @@ export async function collectAllContentNodes(
 export function buildOfflinePayload(input: {
   documentId: string;
   title: string;
-  /** The document's language, as the content pages serve it (the tokens endpoint has none). */
-  language: string;
+  /** The document's language, as the content pages serve it (the tokens endpoint has none).
+   * Absence stays null: the payload never invents a default (cleanup round 3, P1 item 4). */
+  language: string | null;
   nodes: ContentPageResponse["nodes"];
   tokensResponse: PlaybackTokensResponse;
 }): OfflinePayload {
@@ -77,16 +78,18 @@ export async function downloadDocumentForOffline(
   documentId: string,
   title: string,
 ): Promise<void> {
-  let language = "";
+  // The content pages carry the language; absence is propagated honestly (cleanup round 3,
+  // P1 item 4): an unknown language is stored as null, never invented as a hardcoded default.
+  let language: string | null = null;
   const nodes = await collectAllContentNodes(async (cursor, id) => {
     const response = await contentPage(baseUrl, id, cursor);
-    if (!language) {
+    if (language === null && response.language) {
       language = response.language;
     }
     return response;
   }, documentId);
   const tokensResponse = await playbackTokens(baseUrl, documentId);
   await saveDownloadedDocument(
-    buildOfflinePayload({ documentId, title, language: language || "es", nodes, tokensResponse }),
+    buildOfflinePayload({ documentId, title, language, nodes, tokensResponse }),
   );
 }
