@@ -143,6 +143,18 @@ def test_correction_refuses_a_stranger_and_an_absurd_language() -> None:
     assert absurd.status_code == 422
 
 
+def test_correction_accepts_every_canonical_shape_valid_language() -> None:
+    """R3-language-registry-gap (cleanup P2 item 22): the correction gate uses the same BCP-47
+    shape contract as the rest of the system. `i-klingon` (a grandfathered single-char primary)
+    is canonical-shape-valid and must be accepted, not 422'd."""
+    api = build_api()
+    response = api.http.post(
+        f"/api/v1/documents/{FIRST}/correction", json={"language": "i-klingon"}, headers=api.headers
+    )
+    assert response.status_code == 202, response.text
+    assert response.json()["language"] == "i-klingon"
+
+
 def test_the_library_lists_the_owners_documents_newest_first() -> None:
     api = build_api()
     response = api.http.get("/api/v1/documents", headers=api.headers)

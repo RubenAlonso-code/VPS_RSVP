@@ -122,6 +122,18 @@ def _check_language(value: str | None) -> str | None:
     return candidate
 
 
+def check_language_shape(value: str) -> str:
+    """The single BCP-47 shape contract, public for gates outside canonical persistence.
+
+    Returns the stripped tag or raises; same rules `_check_language` applies when a Document is
+    built, so a tag accepted here can never be rejected later for shape (cleanup P2 item 22).
+    """
+    checked = _check_language(value)
+    if checked is None:  # only None input maps to None; a str either returns or raises
+        raise ValueError("language must be a non-empty BCP-47-shaped tag")
+    return checked
+
+
 def _check_stable_id(value: str) -> str:
     if value == "":
         # The pre-assignment sentinel: nodes are built without ids and pass through `assign_stable_ids`.

@@ -9,18 +9,17 @@ a correction never mutates an existing version.
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 
 from app.application.jobs import JobService
 from app.application.ports import AuditLog, DocumentRepository
 from app.domain.authorization import Actor
+from app.domain.canonical import check_language_shape
 from app.domain.errors import AuthorizationDenied, InvalidValue
 from app.domain.jobs import JobType
 
-# Light BCP-47 shape validation: a primary tag plus optional subtags. The pipeline does not need
-# the registry — the tokenizer policy falls back to defaults for unknown tags.
-_LANGUAGE_TAG = re.compile(r"^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$")
+# Language shape is the canonical BCP-47 contract (cleanup P2 item 22): the correction gate uses
+# the same check that guards persistence, so a shape-valid tag can never be rejected here.
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,8 +43,10 @@ class CorrectionService:
         self, *, actor: Actor, document_id: str, language: str, request_id: str | None = None
     ) -> CorrectionRequested:
         """Enqueue (or collapse onto) the one `correct_document` job for `(document, language)`."""
-        if not _LANGUAGE_TAG.fullmatch(language):
-            raise InvalidValue(f"language {language!r} is not a BCP-47 language tag")
+        try:
+            check_language_shape(language)
+        except ValueError as exc:
+            raise InvalidValue(str(exc)) from None
         document = self._documents.get(actor.tenant_id, document_id)
         if document is None or document.owner_user_id != actor.user_id:
             self._audit.record(
