@@ -234,9 +234,21 @@ class CalibrationService:
         request_id: str | None = None,
         now: datetime | None = None,
     ) -> CalibrationProfile:
-        """Record that the user declines calibration for this scope; never stale, never nagged."""
+        """Record that the user declines calibration for this scope; never stale, never nagged.
+
+        A skip declines calibration; it must not destroy an active profile -- reset is the
+        explicit deletion path (cleanup P1 item 3).
+        """
         scope_language = normalize_language(language)
         scope_domain = normalize_domain(domain)
+        existing = self._calibrations.get_profile(
+            tenant_id=actor.tenant_id,
+            user_id=actor.user_id,
+            language=scope_language,
+            domain=scope_domain,
+        )
+        if existing is not None and existing.status is ProfileStatus.ACTIVE:
+            raise InvalidCalibration("an active profile exists; reset it before skipping")
         profile = CalibrationProfile(
             tenant_id=actor.tenant_id,
             user_id=actor.user_id,

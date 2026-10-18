@@ -17,7 +17,9 @@ from app.application.calibration import CalibrationService
 from app.domain.authorization import Actor
 from app.domain.calibration import (
     CALIBRATION_POLICY_VERSION,
+    CalibrationProfile,
     InvalidCalibration,
+    ProfileStatus,
     TrialInput,
     assign_trial_order,
     derive_profile,
@@ -218,6 +220,30 @@ class TestSkipStalenessReset:
         )
         assert profile is not None
         assert profile.status == "skipped"
+
+    def test_skip_refuses_to_overwrite_an_active_profile(self, world: CalibrationWorld) -> None:
+        """R3-skip-overwrites-active-profile (cleanup P1 item 3): skipping is a decline of
+        calibration, not a deletion of the user's real one -- reset is the explicit path."""
+        world.repository.save_profile(
+            CalibrationProfile(
+                tenant_id=TENANT,
+                user_id=USER,
+                language="en",
+                domain="general",
+                status=ProfileStatus.ACTIVE,
+                recommended_low=250,
+                recommended_high=600,
+                trials_count=2,
+                usable_count=2,
+                computed_at=SEEN_AT[1],
+            )
+        )
+        with pytest.raises(InvalidCalibration, match="reset it before skipping"):
+            world.service.skip_profile(actor=_actor(), language="en", domain="general")
+        kept = world.service.get_profile(actor=_actor(), language="en", domain="general")
+        assert kept is not None
+        assert kept.status == "active"
+        assert (kept.recommended_low, kept.recommended_high) == (250, 600)
 
     def test_reset_removes_profile_and_runs(self, world: CalibrationWorld) -> None:
         run = world.service.start_run(actor=_actor(), language="en", domain="general")
