@@ -15,8 +15,8 @@ prose summary in its L4), F4-06×4, SG-2×2, F5-01×3, F5-02×2, F5-03×2, F5-04
    second pending export per user (409 `ExportAlreadyInFlight`); terminal rows admit a new one.
 2. ~~`R3-failed-export-retry-noop` (F5-06)~~ — **fixed** in `0ebd0ec`: only terminal successes
    (ready, purged) no-op on redelivery; a failed row re-runs.
-3. `R3-skip-overwrites-active-profile` (F5-01) — **fix**: calibration skip must not overwrite the
-   active profile row.
+3. ~~`R3-skip-overwrites-active-profile` (F5-01)~~ — **fixed** in `ed6240f`: a skip refuses while
+   an active profile exists (422); reset remains the explicit deletion path.
 4. `R3-language-edit-skips-guardrail` (F5-03) — **fix**: editing a plan's language re-applies the
    speed guardrail instead of skipping it.
 5. `R3-attempt-lacks-question-version` (F5-02) — **fix**: record the question version on the
