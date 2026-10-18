@@ -22,9 +22,10 @@ prose summary in its L4), F4-06×4, SG-2×2, F5-01×3, F5-02×2, F5-03×2, F5-04
    the effective values.
 5. ~~`R3-attempt-lacks-question-version` (F5-02)~~ — **fixed** in `1b6b352`: attempts carry
    `question_version` (nullable for old rows, migration 0014); the API view exposes it.
-6. `R1-deadline-read-loop` (F4-02) — **fix**: archive-safety read loop respects its deadline.
-7. `R1-encrypted-open-runtime-error` (F4-02) — **fix**: encrypted-entry open raises a bare runtime
-   error; map it to the typed archive-safety error.
+6. ~~`R1-deadline-read-loop` (F4-02)~~ — **fixed** in `ba41277`: the per-chunk loop re-enforces
+   the wall-clock deadline.
+7. ~~`R1-encrypted-open-runtime-error` (F4-02)~~ — **fixed** in `ba41277`: zipfile's encrypted
+   RuntimeError maps to the typed `ArchiveRejected` naming the entry.
 8. `R1-preview-memory` (F4-06) — **fix**: preview loads the whole original per request; stream or
    bound it.
 9. `R1-preview-digest` (F4-06) — **fix**: preview does not re-verify the stored digest; verify
