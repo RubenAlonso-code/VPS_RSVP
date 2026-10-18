@@ -1,0 +1,103 @@
+# Cleanup — Informational Backlog Round 3 (open items from round 2 + F6-01 review)
+
+Triage of every informational review finding still open. Identities live in their source docs;
+this document classifies and batches them for processing. Round 2 (`cleanup-informational-findings-2.md`)
+still holds the authoritative prose for its items (its §P3 items 23-27); the F6-01 findings are
+transcribed in full in `odd/tasks/f6-01-pwa-shell-offline-downloads.md` (Log L3). Nothing here
+re-opens a review.
+
+**Count correction**: round 2's closure said "26 open". The accurate inventory is **24 open from
+round 2** (F4-02×2, F4-03×3, F4-05×10, F4-04×7 fresh re-review, SG-2×2) — the prior count kept the
+2 lost F4-04 originals alongside the 7 that superseded them. Plus 12 from the F6-01 review
+(`review-f36293e9d8f7246f`, APPROVED, authority burned `consumed 5bf36409`). **36 open**, triaged
+below: P1 9, P2 19, P3 8.
+
+## Priority P1 — behavioral defects (fix first)
+
+1. **`R3-offline-fallback-masks-server-errors`** (F6-01) `RsvpReader.tsx:216-248` — **fix**: the
+   offline fallback triggers on any fetch failure, including 5xx while online, masking server
+   errors as an offline state. Distinguish "no connectivity" from "server answered with an
+   error"; show the server error when online.
+2. **`R3-logout-silent-failure` + `R3-remove-unhandled-rejection` + `R2-remove-silent`**
+   (F6-01) `LogoutButton.tsx:15-26`, `DocumentLibrary.tsx:90-95` — **fix** (one batch): wipe/logout
+   failures and remove-download failures vanish (unhandled rejections; the mark silently stays).
+   Catch, surface with `role=alert`, keep the UI state consistent with what actually happened.
+3. **`R3-wipe-deletes-foreign-caches`** (F6-01) `offline-store.ts:114-119` — **fix**: the wipe
+   deletes every cache, including foreign ones the SW itself declares "not ours to manage".
+   Delete only caches matching the SW's own prefix.
+4. **`R2-language-default`** (F6-01) `offline-download.ts:90-92` — **fix**: the download stores
+   `language || "es"`; a content page served without language gets mislabeled as Spanish
+   permanently offline. Propagate the absence honestly and let the reader treat it as unknown.
+5. **`R3-untyped-ocr-engine-errors`** (F4-05 ×2) `tesseract_ocr_engine.py:48-53` — **fix**: only
+   TimeoutExpired/CalledProcessError/OSError are caught; any other engine failure escapes raw.
+   Map engine failures to the typed `OcrUnavailable` family at the boundary.
+6. **`R1-signature-freshness`** (SG-2) — **fix**: no virus-DB freshness check before scanning.
+   Check the DB age at scan time against a configurable bound; on staleness follow the ADR 0027
+   fail-closed posture (refuse or degrade explicitly, never scan silently with an old DB).
+
+## Priority P2 — tests, robustness decisions, small refactors
+
+7. **`R3-caps-untested`** (F4-04) `test_pdf_ingestion.py:96-115` — **fix** (test): no test
+   exercises max_pages / max_total_chars caps. RED-first cap tests.
+8. **`R3-deadline-per-page-granularity`** (F4-04 `:107-131`) + **F4-05 deadline overrun ×2**
+   (`pdf_extractor.py::_run_ocr_pass`) — **fix** (one family): the budget is only checked between
+   pages; one huge page can overrun it. Decide the enforcement granularity (chunked checks) and
+   test it.
+9. **`R3-tsv-parsing-limits`** (F4-05 ×2) `tesseract_ocr_engine.py:106-135` — **fix**: TSV parse
+   robustness, and zero-confidence words excluded from the mean at `:133` skew reported confidence
+   upward. Pin the parse contract with tests; include (or explicitly record) excluded words.
+10. **`R3-confidence-does-not-gate-merge`** (F4-05 ×2) `pdf_extractor.py` — **fix/decision**: OCR
+    text replaces regardless of its confidence. Define the confidence gate (or record why the
+    merge ignores it) with a test.
+11. **`R2-duplicate-block-text`** (F4-04) `pdf_extractor.py:203-232` — **fix** (refactor):
+    `block_text = " ".join(...)` computed twice per box (char-cap pass and layer-building pass).
+12. **`R3-char-cap-excludes-separators`** (F4-04) `:201-215` — **fix or doc**: the cap counts
+    block text only; the `\n` separators added to the layer are excluded from the total.
+13. **`R3-furniture-ocr-interaction`** (F4-04) `:198-201` — **fix/decision**: furniture filtering
+    feeds candidate selection; a page whose kept text is only furniture becomes an OCR candidate.
+14. **`R3-nested-table-degradation`** (F4-02) `docx_extractor.py:139-146` — **fix/decision**:
+    nested-table rows silently degrade (cells join with " · "), cell structure lost with no
+    record. Decide the surface (marker in the node text or metadata) and pin with a test.
+15. **`R3-broken-chapter-silent`** (F4-03) `epub_extractor.py:326-332` — **fix**: a broken chapter
+    (InvalidValue) is silently appended to `unsupported` and the book continues; partial content
+    is only visible in the unsupported list. Surface it as a distinct outcome.
+16. **`R2-endrow-convention-duplication`** (F4-03) `epub_extractor.py:236-242` — **fix**
+    (refactor): `_end_row` duplicates the DOCX nested-table convention verbatim; extract the
+    shared helper.
+17. **`R2-anchor-duplication`** (F6-01) `RsvpReader.tsx:233-247` — **fix** (refactor): the
+    anchor-restoration logic (version match + nodeToFrameIndex + setStartFrame) is duplicated
+    between the network and offline paths.
+18. **`R2-opaque-logout-arg` + `R3-logout-empty-arg`** (F6-01) `LogoutButton.tsx:19-20` — **fix**
+    (tiny): `logout("")` passes an opaque empty base URL; pass `API_BASE_URL`.
+19. **`R3-download-partial-silent`** (F6-01) `offline-download.ts:36-42` — **fix**: a failure
+    mid-cursor-walk propagates but the library shows a generic message; distinguish the cause.
+20. **`R3-rescan-on-retry`** (SG-2) — **fix/decision**: the scan runs before the dedup
+    confirmation, so retries rescan. Reorder (scan after confirmation) or make the scan idempotent
+    per upload.
+21. **`R2-offline-hint-condition`** (F6-01) `RsvpReader.tsx:252-257` — **fix** (refactor, small):
+    the offline guidance suffix is appended on a payload-presence condition that is easy to
+    misread; name it.
+
+## Priority P3 — docs and accepts
+
+22. **`R3-doctype-message-precision`** (F4-02) `docx_extractor.py:80-84` — **doc**: DOCTYPE
+    refusal via raw byte-scan is fine as a gate; the finding was about the message's precision.
+23. **`R3-test-inline-imports`** (F4-03) `test_epub_ingestion.py:44-52` — **accept/doc**: long
+    inline import block instead of shared helpers; style-level.
+24. **`R3-cid-floor-calibration-notes`** (F4-05 ×2) `pdf_extractor.py:49` — **doc**: document the
+    garbage-fraction floor calibration rationale at the site.
+25. **`R2-cid-literal-count`** (F4-04) `:117-119` — **fix** (refactor, small): the cid-marker
+    count derives from literal occurrences in the stripped line text inside the layout walk.
+26. **`R2-deadline-scope`** (F4-04) `:70-74` — **doc/refactor**: the extraction deadline's
+    ownership/scope is unclear at the `_Page`/`_collect_pages` boundary; name the owner.
+27. **`R3-offline-version-anchor`** (F6-01) `TraditionalReader.tsx:86-99` — **doc/decision**: the
+    offline render leaves versionId null, so `?at=` anchors cannot pin a version offline; either
+    document the limitation or store the version with the payload.
+
+## Log
+
+- **L1** (2026-10-19) — "1" (user picked backlog triage over starting F6-02). This document is
+  the round-3 triage: 36 open informational findings (24 from round 2 + 12 from the F6-01 review),
+  batched P1 (9), P2 (19), P3 (8). Count correction vs round 2's "26" recorded in the header.
+  Processing follows the round-1 pattern: small batches, RED-first where behavior changes, gates,
+  one work-unit commit per batch.
