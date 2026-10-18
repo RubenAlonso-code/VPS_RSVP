@@ -360,6 +360,38 @@ class TestGoalEdit:
         with pytest.raises(InvalidTraining):
             service.edit_plan(actor=_actor(), plan_id=plan.plan_id, target_wpm=800)
 
+    def test_language_edit_runs_the_guardrail_on_the_retained_target(self, service: TrainingService) -> None:
+        """R3-language-edit-skips-guardrail (cleanup P1 item 4): switching to a language with
+        a narrower calibrated range must re-check the plan's retained target."""
+        plan = service.create_plan(
+            actor=_actor(),
+            mode="speed",
+            weekly_sessions=3,
+            session_minutes=15,
+            timezone="Europe/Madrid",
+            target_wpm=600,
+            language="en",
+            start_date=START_DATE,
+            now=BASE_TIME,
+        )
+        _calibrated(service)  # "en": 250-600, so 600 is valid at creation
+        _calibrated(service, low=250, high=400)  # placeholder; overridden below for "fr"
+        service.calibrations.save_profile(  # type: ignore[union-attr]
+            CalibrationProfile(
+                tenant_id=TENANT,
+                user_id=USER,
+                language="fr",
+                domain="general",
+                status=ProfileStatus.ACTIVE,
+                recommended_low=250,
+                recommended_high=400,
+                trials_count=4,
+                usable_count=2,
+            )
+        )
+        with pytest.raises(InvalidTraining, match="outside the calibrated range 250-400"):
+            service.edit_plan(actor=_actor(), plan_id=plan.plan_id, language="fr")
+
     def test_stranger_cannot_edit(self, service: TrainingService) -> None:
         plan = service.create_plan(
             actor=_actor(),

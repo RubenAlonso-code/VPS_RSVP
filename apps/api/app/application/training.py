@@ -209,10 +209,13 @@ class TrainingService:
                 "weekly_sessions shapes the materialized slots; archive and create a new plan instead"
             )
         if target_wpm is not _UNSET:
-            self._check_target(plan.mode, target_wpm, plan.language, actor)  # type: ignore[arg-type]
+            effective_language = language if language is not _UNSET else plan.language
+            self._check_target(plan.mode, target_wpm, effective_language, actor)  # type: ignore[arg-type]
             updates["target_wpm"] = target_wpm
-        if language is not _UNSET and target_wpm is not _UNSET:
-            self._check_target(plan.mode, target_wpm, language, actor)  # type: ignore[arg-type]
+        elif language is not _UNSET:
+            # A language switch alone re-checks the retained target against the new scope's
+            # calibration: the guardrail cannot be dodged by not touching the goal.
+            self._check_target(plan.mode, plan.target_wpm, language, actor)  # type: ignore[arg-type]
         if language is not _UNSET:
             updates["language"] = language
         if reminder_enabled is not _UNSET:
