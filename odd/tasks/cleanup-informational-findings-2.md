@@ -68,21 +68,59 @@ prose summary in its L4), F4-06×4, SG-2×2, F5-01×3, F5-02×2, F5-03×2, F5-04
     ✅ `d13493c` — gap closed: the gate uses the canonical shape contract (check_language_shape);
     grandfathered tags like i-klingon accepted. RED observed (422 → 202).
 
-## Priority P3 — descriptions live in the review logs (triage at processing time)
+## Priority P3 — descriptions recovered (2026-10-19): review logs are gone (burned lineages
+## vanish from the inventory; no artifacts on disk), so these were recovered from Engram session
+## memories where they exist and reconstructed from the cited code sites otherwise.
 
-23. F4-02 `R3-001/002/003` (`docx_extractor.py:139-146`, `archive_safety.py:67-84` WARNING,
-    `docx_extractor.py:80-84`).
-24. F4-03 `R3-001/002/003` (`epub_extractor.py:326-332` WARNING, `:236-242`,
-    `test_epub_ingestion.py:44-52`).
-25. F4-05 ×10 (prose summary, review `review-b341410726b8029a`): tesseract TSV parsing limits,
-    soft deadline overrun between pages, untyped engine errors outside the `OcrUnavailable`
-    family, confidence not gating the merge, cid-floor calibration notes.
-26. F4-04 ×2 (review `review-7c97fce10d5eafdb`; the two CRITICAL findings were corrected
-    in-package — the informational remainder is in its review log).
-27. SG-2 ×2 (malware-scan review; recorded without ids in the task docs).
+23. F4-02 `R3-001/002/003`:
+    - `R3-001` (WARNING) `docx_extractor.py:139-146` — nested-table rows silently degrade
+      ("return" at depth != 1, DOCX-convention comment): cell structure is lost with no record;
+      cells join with " · " into a plain paragraph. **Reconstructed; P2-class** (behavior choice
+      on how nested tables surface).
+    - `R3-002` (WARNING) `archive_safety.py:67-84` — read() loop re-enforcement. **Already
+      resolved by P1 `ba41277`** (per-chunk deadline, typed encrypted-entry error; the code now
+      cites "cleanup P1 item 6/7"). No remainder identified.
+    - `R3-003` (SUGGESTION) `docx_extractor.py:80-84` — DOCTYPE refusal via raw byte-scan before
+      iterparse; fine as a gate, the suggestion was likely style/precision of the message.
+      **Reconstructed; P3-doc-class.**
+24. F4-03 `R3-001/002/003`:
+    - `R3-001` (WARNING) `epub_extractor.py:326-332` — a broken chapter (InvalidValue) is
+      silently appended to `unsupported` and the book continues: partial content is only visible
+      in the unsupported list, never surfaced as a distinct user-facing outcome.
+      **Reconstructed; P2-class.**
+    - `R3-002` (SUGGESTION) `epub_extractor.py:236-242` — `_end_row` duplicates the DOCX
+      nested-table convention verbatim across the two extractors.
+      **Reconstructed; P2-refactor-class.**
+    - `R3-003` (SUGGESTION) `test_epub_ingestion.py:44-52` — long inline import block instead of
+      shared helpers. **Reconstructed; P3-doc-class.**
+25. F4-05 ×10 (review `review-b341410726b8029a`): the full per-finding text is gone; memory 76
+    preserves the themes, mapped to sites:
+    - ×2 TSV parsing limits (`tesseract_ocr_engine.py:106-135`; zero-confidence words are
+      excluded from the mean at :133, skewing the reported confidence upward).
+    - ×2 soft deadline overrun between pages (`pdf_extractor.py::_run_ocr_pass` — the budget is
+      checked between pages, not mid-page).
+    - ×2 untyped engine errors outside the `OcrUnavailable` family (`tesseract_ocr_engine.py
+      :48-53` catches TimeoutExpired/CalledProcessError/OSError only; anything else escapes).
+    - ×2 confidence does not gate the replace-merge (`pdf_extractor.py` uses the OCR text
+      regardless of its confidence value).
+    - ×2 cid-floor calibration notes (`pdf_extractor.py:49` garbage-fraction floor).
+    **Reconstructed; mixed P2 (typed errors, deadline) / P3 (calibration docs).**
+26. F4-04 ×2 (review `review-7c97fce10d5eafdb`): never transcribed anywhere — task doc log ends
+    at L4, no memory preserves them. **Unrecoverable without a fresh review of
+    `pdf_extractor.py`; needs your decision: re-review the module or drop the two items.**
+27. SG-2 ×2 (malware-scan review; **recovered verbatim from memory 78**):
+    - `R1-signature-freshness` — no virus-DB freshness check before scanning.
+    - `R3-rescan-on-retry` — the scan runs before the dedup confirmation, so retries rescan.
 
 ## Log
 
 - **L1** (2026-10-18) — "Tarea 1": user chose to work the backlog. This document is the triage;
   processing happens in small batches by priority, each with RED-first tests, gates, and a
   work-unit commit.
+- **L2** (2026-10-19) — "recuperamos descripciones p3": the native review logs are gone (burned
+  lineages vanish from the inventory; `~/.gentle-ai` holds no review artifacts), so recovery used
+  Engram session memories (verbatim for SG-2) plus reconstruction from the cited code sites for
+  F4-02/F4-03/F4-05. F4-04's two informational findings were never transcribed and are
+  unrecoverable without a fresh module review. F4-02 `R3-002` was found already resolved by P1
+  `ba41277`. Classification recorded inline per item.
+
