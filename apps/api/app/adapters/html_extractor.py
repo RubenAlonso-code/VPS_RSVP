@@ -86,9 +86,10 @@ class _SpanWalker(HTMLParser):
     active content it meets is dropped by the skip list, never stored.
     """
 
-    def __init__(self, original_length: int) -> None:
+    def __init__(self, original_length: int, source_bytes: bytes) -> None:
         super().__init__(convert_charrefs=False)
         self._original_length = original_length
+        self._source_bytes = source_bytes
         self._cursor = 0  # next unconsumed byte offset in the original
         self.blocks: list[_Heading] = []  # (tag, text, char sources, start, end)
         self._skip_depth = 0
@@ -171,7 +172,13 @@ class _SpanWalker(HTMLParser):
             self._skip_depth = max(0, self._skip_depth - 1)
         if self._skip_depth == 0 and tag in _BLOCK_TAGS and self._block_start is not None:
             self._flush_block()
-        self._consume(len(f"</{tag}>".encode()))
+        # Consume the tag's actual width, not the constructed one: whitespace variants like
+        # `</h1 >` would drift the cursor and every later provenance offset (cleanup P2 item 14).
+        try:
+            end = self._source_bytes.index(b">", self._cursor) + 1
+        except ValueError:
+            end = self._cursor + len(f"</{tag}>".encode())
+        self._consume(end - self._cursor)
 
     def handle_data(self, data: str) -> None:
         self._append_data(data, self._cursor)
@@ -268,7 +275,7 @@ class HtmlExtractor:
             clean_content_tags=frozenset({"script", "style"}),
         ).clean(text)
 
-        walker = _SpanWalker(len(text.encode("utf-8")))
+        walker = _SpanWalker(len(text.encode("utf-8")), text.encode("utf-8"))
         walker.feed(text)
         walker.close()
 

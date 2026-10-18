@@ -112,16 +112,60 @@ def test_html_structure_extraction_and_spans() -> None:
     source = "<h1>El viaje del lector</h1>\n<p>La lectura rápida presenta palabras al ritmo correcto.</p>\n"
     result = HtmlExtractor().extract(source, content_type=HTML)
     nodes = result.document.nodes
-    assert [node.type for node in nodes] == [NodeType.HEADING, NodeType.PARAGRAPH] or all(
-        node.type == NodeType.PARAGRAPH for node in nodes
-    )
+    # Exact structure: the heading is a heading, the paragraph a paragraph (cleanup P2 item 12 --
+    # the old assertion was an `or all paragraphs` tautology that could never fail on flattening).
+    assert [node.type for node in nodes] == [NodeType.HEADING, NodeType.PARAGRAPH]
     texts = [node.normalized_text for node in nodes]
     assert any("El viaje del lector" in text for text in texts)
     assert any("ritmo correcto" in text for text in texts)
+
+
+def test_html_provenance_spans_and_tokens_point_into_the_original() -> None:
+    """R3-html-token-provenance-unproved (cleanup P2 item 11): the html extractor meets the same
+    provenance contract the markdown golden test pins -- node spans reproduce original_text and
+    token spans carve their words out of the original bytes."""
+    source = "<h1>El viaje del lector</h1>\n<p>La lectura rápida presenta palabras al ritmo correcto.</p>\n"
+    result = HtmlExtractor().extract(source, content_type=HTML)
     raw = source.encode("utf-8")
-    for node in nodes:
-        piece = raw[node.span.start : node.span.end].decode("utf-8")
-        assert piece  # the span covers real source bytes
+    for node in result.document.nodes:
+        assert raw[node.span.start : node.span.end].decode("utf-8") == node.original_text
+    tokens = result.document.tokens
+    assert tokens, "html tokens must exist for playback"
+    for token in tokens:
+        piece = raw[token.span.start : token.span.end].decode("utf-8")
+        assert token.normalized_text.lower() in piece.lower()
+    # A decoded entity keeps honest provenance: its token's span points at the entity bytes the
+    # token stands for in the original, not at the decoded glyph the source never contained.
+    entity_source = "<p>present &aacute; palabras</p>\n"
+    entity_result = HtmlExtractor().extract(entity_source, content_type=HTML)
+    entity_raw = entity_source.encode("utf-8")
+    pairs = {
+        (entity_raw[token.span.start : token.span.end].decode("utf-8"), token.normalized_text)
+        for token in entity_result.document.tokens
+    }
+    assert ("&aacute;", "á") in pairs
+
+
+def test_html_end_tag_width_drift_cannot_shift_provenance() -> None:
+    """R3-endtag-width-drift (cleanup P2 item 14): `</h1 >` consumes its ACTUAL width, not the
+    constructed `</h1>` -- otherwise the cursor and every later provenance offset drift."""
+    source = "<h1>First heading</h1 >\n<p>Second block text.</p>\n"
+    result = HtmlExtractor().extract(source, content_type=HTML)
+    raw = source.encode("utf-8")
+    second = result.document.nodes[-1]
+    start = source.index("Second block text.")
+    assert second.span.start == start
+    assert raw[second.span.start : second.span.end].decode("utf-8") == second.original_text
+
+
+def test_html_block_tags_survive_sanitization() -> None:
+    """R3-walker-vs-sanitizer-divergence (cleanup P2 item 13): the walker decides where a block
+    was, the sanitizer decides what may exist -- a block tag the sanitizer would strip would make
+    provenance diverge from rendered text, so the sets are pinned relative to each other."""
+    from app.adapters.html_extractor import _BLOCK_TAGS, _SANITIZE_TAGS
+
+    unknown = _BLOCK_TAGS - _SANITIZE_TAGS
+    assert unknown == set(), f"block tags the sanitizer would strip: {sorted(unknown)}"
 
 
 def test_html_script_and_style_content_is_never_stored() -> None:
