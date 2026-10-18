@@ -62,6 +62,7 @@ export function buildOfflinePayload(input: {
     language: input.language,
     nodes: input.nodes,
     tokens: input.tokensResponse.tokens as unknown[],
+    version: input.tokensResponse.version,
     downloaded_at: new Date().toISOString(),
   };
 }

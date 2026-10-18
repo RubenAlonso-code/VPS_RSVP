@@ -24,6 +24,7 @@ const VALID = {
   language: "es",
   nodes: [{ type: "paragraph", text: "hola" }],
   tokens: [{ ordinal: 0, text: "hola" }],
+  version: 3,
   downloaded_at: "2026-10-19T00:00:00.000Z",
 };
 
@@ -45,7 +46,7 @@ describe("payload validation", () => {
   });
 
   it("rejects payloads missing any required section", () => {
-    for (const key of ["document_id", "title", "nodes", "tokens", "downloaded_at"] as const) {
+    for (const key of ["document_id", "title", "nodes", "tokens", "version", "downloaded_at"] as const) {
       const broken = { ...VALID };
       delete broken[key];
       expect(() => validatePayload(broken)).toThrow(OfflinePayloadError);
@@ -56,6 +57,13 @@ describe("payload validation", () => {
     expect(() => validatePayload({ ...VALID, document_id: "" })).toThrow(OfflinePayloadError);
     expect(() => validatePayload({ ...VALID, tokens: "no" })).toThrow(OfflinePayloadError);
     expect(() => validatePayload({ ...VALID, nodes: {} })).toThrow(OfflinePayloadError);
+  });
+
+  it("rejects a payload whose version is not a positive safe integer", () => {
+    // Offline playback reuses the version for F3-05 anchor semantics; a bogus version would pin
+    // anchors to nothing.
+    expect(() => validatePayload({ ...VALID, version: 0 })).toThrow(OfflinePayloadError);
+    expect(() => validatePayload({ ...VALID, version: "3" })).toThrow(OfflinePayloadError);
   });
 
   it("sizes a payload in JSON bytes", () => {

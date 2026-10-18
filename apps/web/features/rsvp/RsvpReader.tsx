@@ -21,6 +21,7 @@ import { ReadingEventRecorder } from "@/lib/reading";
 import { ModeSwitch } from "@/features/reading/ModeSwitch";
 import { frameToNodeAnchor, nodeToFrameIndex } from "@/features/reading/mode-sync";
 import { csrfWriteHeaders } from "@/lib/config";
+import { getDownloadedDocument } from "@/lib/offline-store";
 import { SchedulerCore } from "@/workers/scheduler-core";
 
 export interface RsvpReaderProps {
@@ -31,6 +32,26 @@ export interface RsvpReaderProps {
   initialNodeAnchor?: string | null;
   /** The version the anchor was pinned to; a mismatch starts at the top honestly (F3-05). */
   anchorVersion?: number | null;
+}
+
+/**
+ * Validate the wire tokens into engine tokens. Shared by the network path and the offline path
+ * (F6-01): a field that is not what the engine requires is an honest error, not a corrupt plan
+ * (R3-token-cast-no-validation).
+ */
+function parseTimingTokens(tokens: Record<string, unknown>[]): TimingToken[] {
+  return tokens.map((token, index) => {
+    if (typeof token.node_stable_id !== "string" || token.node_stable_id === "") {
+      throw new Error(`El token ${index} no tiene un node_stable_id válido.`);
+    }
+    if (typeof token.ordinal !== "number" || !Number.isSafeInteger(token.ordinal) || token.ordinal < 0) {
+      throw new Error(`El token ${index} no tiene un ordinal válido.`);
+    }
+    if (typeof token.normalized_text !== "string") {
+      throw new Error(`El token ${index} no tiene texto normalizado.`);
+    }
+    return { node_stable_id: token.node_stable_id, ordinal: token.ordinal, normalized_text: token.normalized_text };
+  });
 }
 
 type PlaybackState =
@@ -175,21 +196,8 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
           setPlayback({ kind: "error", message: "El documento no tiene tokens para reproducir." });
           return;
         }
-        // Token payloads are open objects on the wire; the canonical model closes them. A field
-        // that is not what the engine requires is an honest error, not a corrupt plan
-        // (R3-token-cast-no-validation).
-        const tokens: TimingToken[] = response.tokens.map((token, index) => {
-          if (typeof token.node_stable_id !== "string" || token.node_stable_id === "") {
-            throw new Error(`El token ${index} no tiene un node_stable_id válido.`);
-          }
-          if (typeof token.ordinal !== "number" || !Number.isSafeInteger(token.ordinal) || token.ordinal < 0) {
-            throw new Error(`El token ${index} no tiene un ordinal válido.`);
-          }
-          if (typeof token.normalized_text !== "string") {
-            throw new Error(`El token ${index} no tiene texto normalizado.`);
-          }
-          return { node_stable_id: token.node_stable_id, ordinal: token.ordinal, normalized_text: token.normalized_text };
-        });
+        // Token payloads are open objects on the wire; the canonical model closes them.
+        const tokens: TimingToken[] = parseTimingTokens(response.tokens);
         const plan = buildPlan(tokens, { wpm, chunk_size: 1, policy: "orp-v1" });
         planRef.current = plan;
         versionRef.current = response.version;
@@ -205,9 +213,47 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
         }
         setPlayback({ kind: "ready", plan });
       } catch (error) {
-        if (!cancelled) {
-          setPlayback({ kind: "error", message: error instanceof Error ? error.message : "Error desconocido." });
+        if (cancelled) {
+          return;
         }
+        // Offline fallback (F6-01, ADR 0034 D3): a downloaded document reads its stored copy when
+        // the network is unreachable. Without a download, the state stays honest: the real error
+        // plus the way out, never a silent failure (D7).
+        const payload = await getDownloadedDocument(documentId).catch(() => null);
+        if (payload !== null && payload.tokens.length > 0) {
+          try {
+            const plan = buildPlan(parseTimingTokens(payload.tokens as Record<string, unknown>[]), {
+              wpm,
+              chunk_size: 1,
+              policy: "orp-v1",
+            });
+            planRef.current = plan;
+            versionRef.current = payload.version;
+            let offlineStart = 0;
+            if (
+              initialNodeAnchor &&
+              (anchorVersion === undefined || anchorVersion === null || anchorVersion === payload.version)
+            ) {
+              offlineStart = nodeToFrameIndex(plan, initialNodeAnchor);
+            }
+            setStartFrame(offlineStart);
+            if (offlineStart > 0) {
+              setFrameIndex(offlineStart);
+            }
+            setPlayback({ kind: "ready", plan });
+            return;
+          } catch {
+            // A stored payload that no longer parses is an honest error below.
+          }
+        }
+        const original = error instanceof Error ? error.message : "Error desconocido.";
+        setPlayback({
+          kind: "error",
+          message:
+            payload === null
+              ? `${original} Si estás sin conexión, descarga el documento desde la biblioteca para leerlo offline.`
+              : original,
+        });
       }
     })();
     return () => {

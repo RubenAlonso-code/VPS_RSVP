@@ -27,6 +27,8 @@ export interface OfflinePayload {
   nodes: unknown[];
   /** Playback tokens in presentation order (fixed-RSVP playback, F3-03). */
   tokens: unknown[];
+  /** The canonical version the download was taken from (F3-05 anchor semantics offline). */
+  version: number;
   downloaded_at: string;
 }
 
@@ -68,6 +70,13 @@ export function validatePayload(value: unknown): OfflinePayload {
   if (!isNonEmptyString(candidate.downloaded_at)) {
     throw new OfflinePayloadError("download payload needs a downloaded_at timestamp");
   }
+  if (
+    typeof candidate.version !== "number" ||
+    !Number.isSafeInteger(candidate.version) ||
+    candidate.version <= 0
+  ) {
+    throw new OfflinePayloadError("download payload needs a positive version number");
+  }
   const language = candidate.language;
   return {
     document_id: candidate.document_id,
@@ -75,6 +84,7 @@ export function validatePayload(value: unknown): OfflinePayload {
     language: typeof language === "string" ? language : null,
     nodes: candidate.nodes,
     tokens: candidate.tokens,
+    version: candidate.version,
     downloaded_at: candidate.downloaded_at,
   };
 }

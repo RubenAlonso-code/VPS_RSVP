@@ -71,11 +71,18 @@ describe("buildOfflinePayload", () => {
       // The content pages carry the language, not the tokens endpoint.
       language: "es",
       nodes: [NODE],
-      tokensResponse: { document_id: "doc-1", token_count: 1, tokens: [{ ordinal: 0 }] } as unknown as PlaybackTokensResponse,
+      tokensResponse: {
+        document_id: "doc-1",
+        token_count: 1,
+        tokens: [{ ordinal: 0 }],
+        version: 3,
+        version_id: "ver-3",
+      } as unknown as PlaybackTokensResponse,
     });
     expect(payload.document_id).toBe("doc-1");
     expect(payload.title).toBe("Un documento");
     expect(payload.language).toBe("es");
+    expect(payload.version).toBe(3);
     expect(payload.nodes).toEqual([NODE]);
     expect(payload.tokens).toEqual([{ ordinal: 0 }]);
     expect(payload.downloaded_at).toBeTruthy();

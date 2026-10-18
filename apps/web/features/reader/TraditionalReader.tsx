@@ -16,6 +16,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { asCanonicalNodes, contentPage, type CanonicalNode, type ContentPageResponse } from "@/lib/api";
+import { getDownloadedDocument } from "@/lib/offline-store";
 import { CanonicalBlock } from "@/features/reader/CanonicalBlocks";
 import { ModeSwitch } from "@/features/reading/ModeSwitch";
 
@@ -76,10 +77,32 @@ export function TraditionalReader({ baseUrl, documentId, initialAnchor }: Tradit
           };
         });
       } catch (error) {
+        // Offline fallback (F6-01, ADR 0034 D3/D7): a downloaded document renders its stored copy
+        // when the initial load fails — the download always collected every page, so there is
+        // nothing more to load. Without a download the state stays honest: the real error plus
+        // the way out, never a silent failure.
+        if (cursor === undefined) {
+          const payload = await getDownloadedDocument(documentId).catch(() => null);
+          if (payload !== null && payload.nodes.length > 0) {
+            setState({
+              nodes: asCanonicalNodes(payload.nodes),
+              nextCursor: null,
+              hasMore: false,
+              versionId: null,
+              status: "ready",
+              error: null,
+            });
+            return; // finally clears the busy flag
+          }
+        }
+        const original = error instanceof Error ? error.message : "Error desconocido.";
         setState((previous) => ({
           ...previous,
           status: "error",
-          error: error instanceof Error ? error.message : "Error desconocido.",
+          error:
+            cursor === undefined
+              ? `${original} Si estás sin conexión, descarga el documento desde la biblioteca para leerlo offline.`
+              : original,
         }));
       } finally {
         busyRef.current = false;
