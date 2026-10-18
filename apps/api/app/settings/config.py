@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     malware_scan_enabled: bool = False
     malware_scan_binary: str = "clamscan"
     malware_scan_timeout_seconds: float = 60.0
+    # SG-2 R1-signature-freshness: a scan refuses fail-closed when the virus DB is older than
+    # this bound (ADR 0027 posture) — never a silent scan with outdated signatures.
+    malware_signature_max_age_hours: float = 48.0
     upload_max_bytes: int = 52428800
     # Exact-byte dedup at upload completion (package F2-05). Off by default until proven: when on,
     # identical bytes in the same tenant share one stored object through reference counting.

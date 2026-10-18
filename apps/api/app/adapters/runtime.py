@@ -585,6 +585,7 @@ def build_ingestion_service(
             ClamavScanner(
                 binary=_settings.malware_scan_binary,
                 timeout_seconds=_settings.malware_scan_timeout_seconds,
+                max_signature_age_hours=_settings.malware_signature_max_age_hours,
             )
             if _settings.malware_scan_enabled
             else None
