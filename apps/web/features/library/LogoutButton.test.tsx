@@ -8,6 +8,9 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { logout } from "@/lib/api";
+import { wipeOfflineStore } from "@/lib/offline-store";
+
 import { LogoutButton } from "./LogoutButton";
 
 const order: string[] = [];
@@ -50,5 +53,24 @@ describe("LogoutButton", () => {
     render(<LogoutButton />);
     await user.click(screen.getByRole("button", { name: "Salir" }));
     expect(push).toHaveBeenCalledWith("/login");
+  });
+
+  it("surfaces a wipe failure instead of swallowing it: alert, no navigation, usable button", async () => {
+    vi.mocked(wipeOfflineStore).mockRejectedValueOnce(new Error("fallo del almacén"));
+    const user = userEvent.setup();
+    render(<LogoutButton />);
+    await user.click(screen.getByRole("button", { name: "Salir" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("fallo del almacén");
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Salir" })).toBeEnabled();
+  });
+
+  it("surfaces a logout API failure the same way", async () => {
+    vi.mocked(logout).mockRejectedValueOnce(new Error("500 del servidor"));
+    const user = userEvent.setup();
+    render(<LogoutButton />);
+    await user.click(screen.getByRole("button", { name: "Salir" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("500 del servidor");
+    expect(push).not.toHaveBeenCalled();
   });
 });

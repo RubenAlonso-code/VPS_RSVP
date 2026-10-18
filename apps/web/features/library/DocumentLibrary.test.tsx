@@ -7,7 +7,22 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/lib/offline-store", () => {
+  class QuotaExceededError extends Error {}
+  return {
+    QuotaExceededError,
+    listDownloadedIds: vi.fn(async () => new Set(["doc-1"])),
+    deleteDownloadedDocument: vi.fn(async () => {}),
+    wipeOfflineStore: vi.fn(async () => {}),
+    wipeServiceWorkerCaches: vi.fn(async () => {}),
+  };
+});
+vi.mock("@/lib/offline-download", () => ({
+  downloadDocumentForOffline: vi.fn(async () => {}),
+}));
+
 import { DocumentLibrary } from "@/features/library/DocumentLibrary";
+import { deleteDownloadedDocument } from "@/lib/offline-store";
 
 const BASE = "http://api.test";
 
@@ -30,9 +45,23 @@ const LIBRARY = {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.mocked(deleteDownloadedDocument).mockClear();
 });
 
 describe("DocumentLibrary", () => {
+  it("surfaces a failed removal instead of swallowing it, and the mark does not lie", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(LIBRARY), { status: 200 })));
+    vi.mocked(deleteDownloadedDocument).mockRejectedValueOnce(new Error("no se pudo borrar"));
+    const user = userEvent.setup();
+    render(<DocumentLibrary baseUrl={BASE} />);
+
+    expect(await screen.findByText("Informe <Anual>")).toBeInTheDocument();
+    expect(screen.getByText("Disponible offline")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Quitar descarga" }));
+    expect(await screen.findByTestId("remove-error")).toHaveTextContent("no se pudo borrar");
+    expect(screen.getByText("Disponible offline")).toBeInTheDocument();
+  });
+
   it("renders every row newest first as the API ordered it, with links into the reader", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(LIBRARY), { status: 200 })));
     render(<DocumentLibrary baseUrl={BASE} />);

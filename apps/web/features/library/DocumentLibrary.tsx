@@ -59,6 +59,8 @@ export function DocumentLibrary({ baseUrl }: DocumentLibraryProps) {
     setDownloadedIds(new Set(await listDownloadedIds()));
   }, []);
 
+  const [removeError, setRemoveError] = useState<string | null>(null);
+
   useEffect(() => {
     void refresh();
   }, [refresh]);
@@ -89,8 +91,15 @@ export function DocumentLibrary({ baseUrl }: DocumentLibraryProps) {
 
   const handleRemove = useCallback(
     async (documentId: string) => {
-      await deleteDownloadedDocument(documentId);
-      await refreshOfflineIds();
+      setRemoveError(null);
+      try {
+        await deleteDownloadedDocument(documentId);
+        await refreshOfflineIds();
+      } catch (error) {
+        // A failed removal must reach the user (cleanup round 3, P1 item 2): the offline mark
+        // stays for a copy that is still there, and the reason is shown instead of swallowed.
+        setRemoveError(error instanceof Error ? error.message : "No se pudo quitar la descarga.");
+      }
     },
     [refreshOfflineIds],
   );
@@ -122,6 +131,11 @@ export function DocumentLibrary({ baseUrl }: DocumentLibraryProps) {
       {downloadError !== null && (
         <div role="alert" data-testid="download-error">
           <p>{downloadError}</p>
+        </div>
+      )}
+      {removeError !== null && (
+        <div role="alert" data-testid="remove-error">
+          <p>{removeError}</p>
         </div>
       )}
       <ul className="rsvp-library" aria-label="Documentos">

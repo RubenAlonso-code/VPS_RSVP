@@ -15,22 +15,32 @@ import { wipeOfflineStore, wipeServiceWorkerCaches } from "@/lib/offline-store";
 export function LogoutButton() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleLogout = useCallback(async () => {
     setBusy(true);
+    setError(null);
     try {
       await wipeOfflineStore();
       await wipeServiceWorkerCaches();
       await logout("");
       router.push("/login");
+    } catch (err) {
+      // A failed wipe or logout must reach the user (cleanup round 3, P1 item 2): swallowing it
+      // would leave local state unexplained while the session stays open. Navigation stays off —
+      // the session was not cleared.
+      setError(err instanceof Error ? err.message : "Error desconocido.");
     } finally {
       setBusy(false);
     }
   }, [router]);
 
   return (
-    <button type="button" disabled={busy} onClick={() => void handleLogout()}>
-      {busy ? "Saliendo…" : "Salir"}
-    </button>
+    <>
+      {error !== null && <p role="alert">No se pudo completar la salida: {error}</p>}
+      <button type="button" disabled={busy} onClick={() => void handleLogout()}>
+        {busy ? "Saliendo…" : "Salir"}
+      </button>
+    </>
   );
 }
