@@ -257,7 +257,18 @@ def create_app(
     # The deletion service shares the durability switch and the job service. Like ingestion and
     # content, an injected service wins and a composition without DATABASE_URL installs nothing.
     app.state.deletion_service = deletion_service or (
-        build_deletion_service(database_url=settings.database_url, jobs=job_service) if settings.database_url else None
+        build_deletion_service(
+            database_url=settings.database_url,
+            jobs=job_service,
+            storage_endpoint=settings.object_storage_endpoint,
+            storage_region=settings.object_storage_region,
+            storage_bucket=settings.object_storage_bucket,
+            storage_access_key=settings.object_storage_access_key,
+            storage_secret_key=settings.object_storage_secret_key,
+            storage_force_path_style=settings.object_storage_force_path_style,
+        )
+        if settings.database_url
+        else None
     )
 
     # The export service (F5-06) shares the durability switch, the storage switch, and the job
@@ -266,7 +277,11 @@ def create_app(
         build_export_service(
             database_url=settings.database_url,
             storage_endpoint=settings.object_storage_endpoint,
+            storage_region=settings.object_storage_region,
             storage_bucket=settings.object_storage_bucket,
+            storage_access_key=settings.object_storage_access_key,
+            storage_secret_key=settings.object_storage_secret_key,
+            storage_force_path_style=settings.object_storage_force_path_style,
             jobs=job_service,
         )
         if settings.database_url
