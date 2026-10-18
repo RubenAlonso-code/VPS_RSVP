@@ -30,8 +30,8 @@ prose summary in its L4), F4-06×4, SG-2×2, F5-01×3, F5-02×2, F5-03×2, F5-04
    chunks overlapping the span; the whole original is never materialized.
 9. ~~`R1-preview-digest` (F4-06)~~ — **fixed** in `68c2e02`: the same pass re-verifies the
    recorded sha256 incrementally and refuses a mismatch before serving.
-10. `R3-assert-in-production-router` (F4-01) — **fix**: replace the `assert` in
-    `routing_extractor.py` with an explicit check (asserts vanish under `-O`).
+10. ~~`R3-assert-in-production-router` (F4-01)~~ — **fixed** in `832b153`: both routers check the
+    extractor's output explicitly (typed `InvalidValue`); the production assert is gone.
 
 ## Priority P2 — tests, small refactors, docs
 
