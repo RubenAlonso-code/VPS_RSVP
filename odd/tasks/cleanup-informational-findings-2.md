@@ -48,6 +48,7 @@ prose summary in its L4), F4-06×4, SG-2×2, F5-01×3, F5-02×2, F5-03×2, F5-04
     ✅ `465e9eb` — handle_endtag scans the original bytes for the real tag end.
 15. `R2-correction-tail-duplication` (F4-06) — **fix**: extract the persistence tail duplicated
     from `run_ingestion`.
+    ✅ `9c11e0d` — shared `_persist_or_confirm`; no behavior change.
 16. `R2-trial-view-duplication` (F5-01) — **fix**: deduplicate the trial view construction.
 17. `R2-redundant-comprehension-override` (F5-04) — **fix**: remove the redundant override.
 18. `R2-get-run-docstring` (F5-01) — **doc**: fix the `get_run` docstring.
