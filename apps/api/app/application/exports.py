@@ -31,6 +31,7 @@ from app.domain.errors import AuthorizationDenied
 from app.domain.export import (
     EXPORT_TTL_HOURS,
     ActivityExport,
+    ExportAlreadyInFlight,
     ExportExpired,
     ExportStatus,
     InvalidExportState,
@@ -80,9 +81,13 @@ class ExportService:
         """Queue one export of the requesting user's own activity (F5-06 S1).
 
         The request first purges the user's expired packages, then enqueues with the export id as
-        the idempotency key: one row, one job, exactly one bundle per accepted request.
+        the idempotency key: one row, one job, exactly one bundle per accepted request. A user with
+        an export still pending is refused: each accepted request enqueues a full generation job,
+        so without this guard a client could enqueue them without bound (cleanup P1 item 1).
         """
         self._purge_expired_for_user(actor.tenant_id, actor.user_id)
+        if any(row.status is ExportStatus.PENDING for row in self._exports.for_user(actor.tenant_id, actor.user_id)):
+            raise ExportAlreadyInFlight("the user already has an export in flight")
         export = ActivityExport(
             export_id=str(uuid.uuid4()),
             tenant_id=actor.tenant_id,
@@ -111,13 +116,15 @@ class ExportService:
     def run_export(self, *, export_id: str, request_id: str | None = None) -> ActivityExport:
         """The worker entry (F5-06 S2): build the bundle, store it privately, finalize the row.
 
-        A redelivery of an already-finalized export is a no-op, like every dedup guard; a failure
-        records the honest `failed` state before propagating to the job's failure policy.
+        A redelivery of a terminal export (ready, purged) is a no-op, like every dedup guard. A
+        FAILED row re-runs: the job's retry policy must reach real attempts, not "succeed" by
+        echoing the failure back (cleanup P1 item 2). A failure records the honest `failed` state
+        before propagating to the job's failure policy.
         """
         export = self._exports.get(export_id)
         if export is None:
             raise InvalidExportState("export row is missing")
-        if export.status is not ExportStatus.PENDING:
+        if export.status in (ExportStatus.READY, ExportStatus.PURGED):
             return export
         try:
             ready = self._generate(export)

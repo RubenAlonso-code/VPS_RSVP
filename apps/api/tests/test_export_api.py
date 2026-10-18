@@ -333,6 +333,46 @@ class TestRequestAndStatus:
         download = api.http.get(f"/api/v1/exports/{body['export_id']}/download", headers=api.headers)
         assert download.status_code == 409
 
+    def test_second_pending_export_is_refused(self, api: ExportApiHarness) -> None:
+        """R1-unbounded-export-jobs: one in-flight export per user (cleanup P1 item 1)."""
+        first = _request_export(api)
+        second = api.http.post("/api/v1/exports", headers=api.headers)
+        assert second.status_code == 409
+        assert second.json()["error"]["message"] == "the user already has an export in flight"
+        listed = api.http.get("/api/v1/exports", headers=api.headers)
+        assert [row["export_id"] for row in listed.json()] == [first["export_id"]]
+
+    def test_request_is_accepted_again_once_the_first_is_terminal(self, api: ExportApiHarness) -> None:
+        """The guard bounds in-flight work, not lifetime volume: a ready row admits a new one."""
+        first = _request_export(api)
+        _generate(api, first["export_id"])
+        second = _request_export(api)
+        assert second["export_id"] != first["export_id"]
+        assert second["status"] == "pending"
+
+    def test_failed_export_re_runs_on_redelivery(self, api: ExportApiHarness) -> None:
+        """R3-failed-export-retry-noop: a retry redelivery re-runs a failed row (P1 item 2)."""
+        from pytest import MonkeyPatch
+
+        body = _request_export(api)
+        service = api.export_service
+
+        def _failing_generate(export: object) -> object:
+            raise RuntimeError("storage unavailable")
+
+        with MonkeyPatch.context() as patch:
+            patch.setattr(service, "_generate", _failing_generate)
+            with pytest.raises(RuntimeError, match="storage unavailable"):
+                service.run_export(export_id=body["export_id"])
+        row = api.http.get(f"/api/v1/exports/{body['export_id']}", headers=api.headers).json()
+        assert row["status"] == "failed"
+        assert "storage unavailable" in row["last_error"]
+
+        # The job's retry redelivery re-runs the failed export instead of "succeeding" on it.
+        ready = service.run_export(export_id=body["export_id"])
+        assert ready.status.value == "ready"
+        assert ready.sha256_hex is not None
+
 
 class TestExpiry:
     def test_expired_download_answers_410_and_purges(self, api: ExportApiHarness) -> None:

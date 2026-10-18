@@ -90,6 +90,9 @@ def request_export(context: WriterDep, request: Request) -> ExportView:
         export = _export_service(request).request_export(actor=context.actor, request_id=request_id_of(request))
     except AuthorizationDenied:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=_FORBIDDEN_DETAIL) from None
+    except InvalidExportState as exc:
+        # Includes ExportAlreadyInFlight: the user's in-flight export bounds job creation.
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from None
     return _view(export)
 
 

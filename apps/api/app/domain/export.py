@@ -38,6 +38,10 @@ class InvalidExportState(ValueError):
     """A client or worker error: the export is not in the state the operation needs."""
 
 
+class ExportAlreadyInFlight(InvalidExportState):
+    """The user already has a pending export; a new request would enqueue unbounded jobs."""
+
+
 class ExportExpired(ValueError):
     """A client error: the package expired; the row purges lazily and a fresh export can be requested."""
 
