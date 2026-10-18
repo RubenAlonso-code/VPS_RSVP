@@ -105,9 +105,26 @@ prose summary in its L4), F4-06×4, SG-2×2, F5-01×3, F5-02×2, F5-03×2, F5-04
       regardless of its confidence value).
     - ×2 cid-floor calibration notes (`pdf_extractor.py:49` garbage-fraction floor).
     **Reconstructed; mixed P2 (typed errors, deadline) / P3 (calibration docs).**
-26. F4-04 ×2 (review `review-7c97fce10d5eafdb`): never transcribed anywhere — task doc log ends
-    at L4, no memory preserves them. **Unrecoverable without a fresh review of
-    `pdf_extractor.py`; needs your decision: re-review the module or drop the two items.**
+26. F4-04 ×2 (review `review-7c97fce10d5eafdb`): the original two informational findings were
+    never transcribed and the burned lineage left no log. **Resolved by a fresh native re-review
+    of the exact F4-04 candidate** (worktree at `c19a27a`, committed-only base `60f5466`, lenses
+    readability + reliability, tier medium): `review-dd5205e60067db50` APPROVED, authority burned
+    (`consumed 92b71ce5`), no correction offered. The fresh inventory of 7 informational findings
+    supersedes the two lost ones:
+    - `R2-cid-literal-count` (SUGGESTION, `pdf_extractor.py:117-119`) — the cid-marker count is
+      derived from literal occurrences in the stripped line text inside the layout walk.
+    - `R2-deadline-scope` (SUGGESTION, `:70-74`) — the extraction deadline's ownership/scope is
+      unclear at the `_Page`/`_collect_pages` boundary.
+    - `R2-duplicate-block-text` (WARNING, `:203-232`) — `block_text = " ".join(...)` is computed
+      twice per box (char-cap pass and layer-building pass).
+    - `R3-caps-untested` (WARNING, `test_pdf_ingestion.py:96-115`) — no test exercises the
+      max_pages / max_total_chars caps.
+    - `R3-char-cap-excludes-separators` (SUGGESTION, `:201-215`) — the char cap counts block text
+      only; the `\n` separators added to the layer are excluded from the total.
+    - `R3-deadline-per-page-granularity` (WARNING, `:107-131`) — the deadline is re-checked only
+      between pages; one huge page can overrun it.
+    - `R3-furniture-ocr-interaction` (SUGGESTION, `:198-201`) — furniture filtering feeds candidate
+      selection: a page whose kept text is only furniture becomes an OCR candidate.
 27. SG-2 ×2 (malware-scan review; **recovered verbatim from memory 78**):
     - `R1-signature-freshness` — no virus-DB freshness check before scanning.
     - `R3-rescan-on-retry` — the scan runs before the dedup confirmation, so retries rescan.
@@ -123,4 +140,10 @@ prose summary in its L4), F4-06×4, SG-2×2, F5-01×3, F5-02×2, F5-03×2, F5-04
   F4-02/F4-03/F4-05. F4-04's two informational findings were never transcribed and are
   unrecoverable without a fresh module review. F4-02 `R3-002` was found already resolved by P1
   `ba41277`. Classification recorded inline per item.
+- **L3** (2026-10-19) — "F4-04": fresh native re-review of the exact F4-04 candidate
+  (`review-dd5205e60067db50`, worktree at `c19a27a`, committed-only base `60f5466`, readability +
+  reliability): APPROVED with 7 informational findings recorded under item 26; authority burned
+  (`consumed 92b71ce5`); no merge (review never authorizes delivery; the candidate is already on
+  main). Supersedes the two lost findings. Backlog grew 19 → 26 informational items (item 23's
+  F4-02 R3-002 already resolved by P1).
 
