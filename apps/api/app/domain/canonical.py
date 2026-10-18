@@ -591,6 +591,10 @@ class CanonicalVersionRecord:
     document: CanonicalDocument
     original_sha256: str
     created_at: datetime
+    # Derived per-version quality (ADR 0026 D2): persisted with the version from F4-06 on; legacy
+    # rows read back as unknown (None/empty), never a synthesized state.
+    quality_state: str | None = None
+    quality_reasons: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -610,3 +614,7 @@ class CanonicalVersionSummary:
     token_count: int
     original_sha256: str
     created_at: datetime
+    # Derived per-version quality (ADR 0026 D2). Defaults keep legacy rows honest: unknown,
+    # never a synthesized state.
+    quality_state: str | None = None
+    quality_reasons: tuple[str, ...] = ()

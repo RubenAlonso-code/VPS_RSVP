@@ -57,7 +57,9 @@ from app.domain.ingestion import (
     is_binary_content_type,
 )
 from app.domain.jobs import JobStatus, is_retry_eligible
-from app.domain.uploads import Document
+from app.domain.pipeline import PipelineConfig
+from app.domain.quality import derive_quality
+from app.domain.uploads import Document, ObjectReference
 
 _STREAM_CHUNK_SIZE = 1024 * 1024
 
@@ -276,14 +278,7 @@ class IngestionService:
         # Integrity before decode: the bytes on storage must still be the bytes the upload hashed.
         # One pass: collect the chunks (the decode ladder needs the whole sequence) and hash them
         # incrementally, so the object is streamed from storage exactly once.
-        digest = hashlib.sha256()
-        parts: list[bytes] = []
-        for chunk in self._storage.stream_object(bucket=self._bucket, key=reference.key, chunk_size=_STREAM_CHUNK_SIZE):
-            digest.update(chunk)
-            parts.append(chunk)
-        streamed_sha256 = digest.hexdigest()
-        if streamed_sha256 != reference.sha256_hex:
-            raise InvalidValue("stored object no longer matches its recorded digest; refusing to ingest")
+        parts = self._stream_and_verify(reference)
 
         if is_binary_content_type(reference.content_type):
             # Binary containers (DOCX now; EPUB/PDF next) never enter the decode ladder: their bytes
@@ -318,6 +313,7 @@ class IngestionService:
             )
 
         version = (latest.version if latest is not None else 0) + 1
+        quality = derive_quality(result.report)
         self._canonical.save_version(
             document_id,
             document,
@@ -325,12 +321,109 @@ class IngestionService:
             version=version,
             original_sha256=reference.sha256_hex,
             created_at=self._clock.now(),
+            quality_state=quality.state.value,
+            quality_reasons=quality.reasons,
         )
         self._mark_ready(processing, job_id)
         self._audit.record(
             action="run_ingestion",
             outcome="allowed",
             reason=f"canonical version {version} persisted",
+            actor_user_id=None,
+            tenant_id=tenant_id,
+            request_id=request_id,
+            resource_type="document",
+            resource_id=document_id,
+        )
+        return IngestionOutcome(
+            document_id=document_id,
+            version=version,
+            skipped_persisting=False,
+            language=document.language,
+            token_count=len(document.tokens),
+            fallback_latin1=fallback_latin1,
+        )
+
+    def _stream_and_verify(self, reference: ObjectReference) -> list[bytes]:
+        """Stream the stored object once, verifying its digest against the reference (F2-03)."""
+        digest = hashlib.sha256()
+        parts: list[bytes] = []
+        for chunk in self._storage.stream_object(bucket=self._bucket, key=reference.key, chunk_size=_STREAM_CHUNK_SIZE):
+            digest.update(chunk)
+            parts.append(chunk)
+        if digest.hexdigest() != reference.sha256_hex:
+            raise InvalidValue("stored object no longer matches its recorded digest; refusing to ingest")
+        return parts
+
+    def run_language_correction(
+        self, *, tenant_id: str, document_id: str, language: str, request_id: str | None = None
+    ) -> IngestionOutcome:
+        """Re-extract the stored original with a language override and append the next version.
+
+        Correction never mutates an existing version (ADR 0026 D4): the deterministic dedup check
+        confirms the latest version when the corrected output is byte-identical, otherwise the
+        result persists as the next contiguous version. The override extractors are composed here
+        because the language override is per-correction, not per-deployment — a deliberate,
+        documented layering exception for the application layer.
+        """
+        processing = self._processing.get(tenant_id, document_id)
+        if processing is None:
+            raise InvalidValue("ingestion has not been requested for this document")
+        if processing.status is not DocumentProcessingStatus.READY:
+            raise InvalidValue("correction requires a ready document")
+        reference = self._object_references.find_latest_for_document(tenant_id, document_id)
+        if reference is None:
+            raise InvalidValue("document has no completed upload to ingest")
+        parts = self._stream_and_verify(reference)
+        override = PipelineConfig(language_override=language)
+        if is_binary_content_type(reference.content_type):
+            from app.adapters.routing_extractor import BinaryRoutingExtractor
+
+            result = BinaryRoutingExtractor(config=override).extract(
+                b"".join(parts), content_type=reference.content_type
+            )
+            fallback_latin1 = False
+        else:
+            from app.adapters.routing_extractor import RoutingExtractor
+
+            decoded = decode_original(b"".join(parts), processing.declared_charset)
+            result = RoutingExtractor(override).extract(decoded.text, content_type=reference.content_type)
+            fallback_latin1 = decoded.fallback_latin1
+        document = result.document
+
+        latest = self._canonical.latest_version(document_id)
+        if (
+            latest is not None
+            and latest.original_sha256 == reference.sha256_hex
+            and latest.document.to_json_bytes() == document.to_json_bytes()
+        ):
+            # A correction that would produce exactly the latest content confirms it instead of
+            # duplicating: the same never-duplicate contract as ingestion retries (F2-03).
+            return IngestionOutcome(
+                document_id=document_id,
+                version=latest.version,
+                skipped_persisting=True,
+                language=document.language,
+                token_count=len(document.tokens),
+                fallback_latin1=fallback_latin1,
+            )
+
+        version = (latest.version if latest is not None else 0) + 1
+        quality = derive_quality(result.report)
+        self._canonical.save_version(
+            document_id,
+            document,
+            version_id=self._identifiers.new_id(),
+            version=version,
+            original_sha256=reference.sha256_hex,
+            created_at=self._clock.now(),
+            quality_state=quality.state.value,
+            quality_reasons=quality.reasons,
+        )
+        self._audit.record(
+            action="run_language_correction",
+            outcome="allowed",
+            reason=f"canonical version {version} persisted with language override {language}",
             actor_user_id=None,
             tenant_id=tenant_id,
             request_id=request_id,

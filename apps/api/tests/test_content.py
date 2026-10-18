@@ -313,6 +313,12 @@ class FakeCanonicalRepository:
     def get_version(self, document_id: str, version: int) -> CanonicalVersionRecord | None:
         return self._versions.get((document_id, version))
 
+    def get_version_by_id(self, document_id: str, version_id: str) -> CanonicalVersionRecord | None:
+        for record in self._versions.values():
+            if record.id == version_id and record.document_id == document_id:
+                return record
+        return None
+
     def latest_version(self, document_id: str) -> CanonicalVersionRecord | None:
         numbers = [key[1] for key in self._versions if key[0] == document_id]
         return self._versions[(document_id, max(numbers))] if numbers else None

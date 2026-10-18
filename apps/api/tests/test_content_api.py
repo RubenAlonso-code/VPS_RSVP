@@ -16,19 +16,22 @@ Run with: `PYTHONPATH=apps/api .venv/bin/python -m pytest apps/api/tests/test_co
 
 from __future__ import annotations
 
+import hashlib
 import urllib.parse
+import uuid
 from dataclasses import dataclass
 
 import pytest
 from app.adapters.memory.audit import RecordingAuditLog
-from app.adapters.memory.uploads import InMemoryDocumentRepository
+from app.adapters.memory.storage import InMemoryObjectStorage
+from app.adapters.memory.uploads import InMemoryDocumentRepository, InMemoryObjectReferenceRepository
 from app.application.content import ContentService
 from app.domain.canonical import (
     ParagraphNode,
     SourceSpan,
     build_canonical_document,
 )
-from app.domain.uploads import Document
+from app.domain.uploads import Document, ObjectReference
 from app.main import create_app
 from fastapi.testclient import TestClient
 from tests.helpers import BASE_TIME, DEFAULT_PASSWORD, build_harness
@@ -37,6 +40,8 @@ from tests.test_content import FakeCanonicalRepository
 DOCUMENT = "44444444-4444-4444-4444-444444444444"
 PAGE_SIZE = 3
 NODE_COUNT = 8
+BUCKET = "rsvp-private"
+KEY = "previews/unit-original.txt"
 
 
 @dataclass
@@ -51,13 +56,33 @@ class ContentApiHarness:
     stranger_headers: dict[str, str]
 
 
+def _preview_original(nodes: tuple[ParagraphNode, ...]) -> bytes:
+    """An original whose bytes carry each node's text at the exact offset its span points at."""
+    original = bytearray(b"\\x00" * 10_000)
+    for node in nodes:
+        start, end = node.span.start, node.span.end
+        original[start:end] = node.original_text.encode("utf-8")
+    return bytes(original)
+
+
 def build_api() -> ContentApiHarness:
     identity = build_harness()
     documents = InMemoryDocumentRepository()
     canonical = FakeCanonicalRepository()
+    # Source-preview ports (ADR 0026 D3): created empty here and seeded below, once the tenant id
+    # exists — the in-memory repositories are live objects, so later seeds are visible to the app.
+    references = InMemoryObjectReferenceRepository()
+    storage = InMemoryObjectStorage()
     app = create_app(
         identity_service=identity.service,
-        content_service=ContentService(documents=documents, canonical=canonical, audit=RecordingAuditLog()),
+        content_service=ContentService(
+            documents=documents,
+            canonical=canonical,
+            audit=RecordingAuditLog(),
+            object_references=references,
+            storage=storage,
+            bucket=BUCKET,
+        ),
     )
     http = TestClient(app)
 
@@ -86,7 +111,9 @@ def build_api() -> ContentApiHarness:
             type="paragraph",
             stable_id="",
             ordinal=ordinal,
-            span=SourceSpan(start=ordinal * 100, end=ordinal * 100 + 90),
+            # The span wraps exactly the original bytes (F4-06 D3): preview slices by span, so the
+            # fixture keeps the original_text == original[span] invariant the pipeline guarantees.
+            span=SourceSpan(start=ordinal * 100, end=ordinal * 100 + len(f"párrafo {ordinal}".encode())),
             original_text=f"párrafo {ordinal}",
             normalized_text=f"párrafo {ordinal}",
         )
@@ -95,13 +122,39 @@ def build_api() -> ContentApiHarness:
     documents.add(document)
     canonical.add(DOCUMENT, build_canonical_document(language="es", original_length=10_000, nodes=nodes))
 
+    # Source-preview seeding: the stored original the node spans point into, plus the object
+    # reference the preview streams from. The tenant id is known only after registration.
+    original = _preview_original(nodes)
+    storage.put_object(bucket=BUCKET, key=KEY, data=original, content_type="text/plain")
+    references.add(
+        ObjectReference(
+            id=str(uuid.uuid4()),
+            tenant_id=tenant_id,
+            bucket=BUCKET,
+            key=KEY,
+            size_bytes=len(original),
+            content_type="text/plain",
+            sha256_hex=hashlib.sha256(original).hexdigest(),
+            upload_id=str(uuid.uuid4()),
+            document_id=DOCUMENT,
+            created_at=BASE_TIME,
+        )
+    )
+
     session = identity.login(email="owner@example.invalid")
     # A second user in another tenant: the fixed-403 test uses their session.
     identity.register(email="other@example.invalid", display_name="Other", tenant_slug="other-co")
     stranger = identity.login(email="other@example.invalid")
     return ContentApiHarness(
         http=http,
-        service=ContentService(documents=documents, canonical=canonical, audit=RecordingAuditLog()),
+        service=ContentService(
+            documents=documents,
+            canonical=canonical,
+            audit=RecordingAuditLog(),
+            object_references=references,
+            storage=storage,
+            bucket=BUCKET,
+        ),
         documents=documents,
         canonical=canonical,
         headers={"Authorization": f"Bearer {session.id}"},
@@ -112,6 +165,40 @@ def build_api() -> ContentApiHarness:
 @pytest.fixture()
 def api():
     return build_api()
+
+
+def test_preview_returns_the_original_slice_for_a_node(api: ContentApiHarness) -> None:
+    """S3 (ADR 0026 D3): the preview endpoint streams the node's exact original bytes."""
+    record = api.canonical.get_version(DOCUMENT, 1)
+    assert record is not None
+    node = record.document.nodes[0]
+    response = api.http.get(
+        f"/api/v1/documents/{DOCUMENT}/nodes/{node.stable_id}/preview",
+        params={"version_id": record.id},
+        headers=api.headers,
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["text"] == node.original_text
+    assert body["span"] == {"start": node.span.start, "end": node.span.end}
+
+
+def test_preview_refuses_a_stranger_and_an_unknown_node(api: ContentApiHarness) -> None:
+    """The preview denies strangers with the fixed 403 envelope; unknown nodes fail loudly."""
+    record = api.canonical.get_version(DOCUMENT, 1)
+    assert record is not None
+    stranger = api.http.get(
+        f"/api/v1/documents/{DOCUMENT}/nodes/whatever/preview",
+        params={"version_id": record.id},
+        headers=api.stranger_headers,
+    )
+    assert stranger.status_code == 403
+    missing = api.http.get(
+        f"/api/v1/documents/{DOCUMENT}/nodes/no-such-node/preview",
+        params={"version_id": record.id},
+        headers=api.headers,
+    )
+    assert missing.status_code == 422
 
 
 def test_content_page_carries_etag_and_paginates_by_cursor(api: ContentApiHarness) -> None:

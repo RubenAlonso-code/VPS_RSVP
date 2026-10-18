@@ -45,6 +45,7 @@ class JobType(StrEnum):
     DIAGNOSTIC = "diagnostic"
     INGEST_DOCUMENT = "ingest_document"
     DELETE_DOCUMENT = "delete_document"
+    CORRECT_DOCUMENT = "correct_document"
 
 
 class JobStatus(StrEnum):

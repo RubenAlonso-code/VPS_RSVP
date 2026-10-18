@@ -404,12 +404,25 @@ class CanonicalRepository(Protocol):
         version: int,
         original_sha256: str,
         created_at: datetime,
+        quality_state: str | None = None,
+        quality_reasons: tuple[str, ...] = (),
     ) -> CanonicalVersionRecord:
-        """Persist one canonical version with its nodes and tokens, atomically."""
+        """Persist one canonical version with its nodes and tokens, atomically.
+
+        The derived quality state (ADR 0026 D2) travels with the version; older callers that omit
+        it store an honest unknown, which reads back as None/empty.
+        """
         ...
 
     def get_version(self, document_id: str, version: int) -> CanonicalVersionRecord | None:
         """Return the stored version, fully re-validated, or None when it does not exist."""
+
+    def get_version_by_id(self, document_id: str, version_id: str) -> CanonicalVersionRecord | None:
+        """Return the version whose row id is `version_id`, fully re-validated, or None (F4-06 D3).
+
+        The `version_id` is the strong ETag: reads pinned by it must survive later versions being
+        appended, which a version-number lookup cannot promise.
+        """
         ...
 
     def latest_version(self, document_id: str) -> CanonicalVersionRecord | None:

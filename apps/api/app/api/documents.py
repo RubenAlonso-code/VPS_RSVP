@@ -20,8 +20,9 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.errors import request_id_of
-from app.api.schemas import DocumentProcessingResponse, IngestionRequested
+from app.api.schemas import CorrectionAccepted, CorrectionRequest, DocumentProcessingResponse, IngestionRequested
 from app.api.security import ActorDep, WriterDep
+from app.application.corrections import CorrectionService
 from app.application.ingestion import IngestionService
 from app.domain.errors import AuthorizationDenied, InvalidValue
 
@@ -73,6 +74,18 @@ def get_ingestion_service(request: Request) -> IngestionService:
 IngestionServiceDep = Annotated[IngestionService, Depends(get_ingestion_service)]
 
 
+def get_correction_service(request: Request) -> CorrectionService:
+    """Return the process-wide correction service installed on the application state."""
+    service = getattr(request.app.state, "correction_service", None)
+    if service is None:
+        # A missing service is a wiring mistake, not a client error, and stays out of every envelope.
+        raise RuntimeError("no correction service was installed on the application state")
+    return service
+
+
+CorrectionServiceDep = Annotated[CorrectionService, Depends(get_correction_service)]
+
+
 @router.post(
     "/api/v1/documents/{document_id}/ingestion",
     status_code=status.HTTP_202_ACCEPTED,
@@ -102,6 +115,39 @@ def request_ingestion(
         job_id=requested.job_id,
         document_id=requested.document_id,
         status=requested.status.value,
+    )
+
+
+@router.post(
+    "/api/v1/documents/{document_id}/correction",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=CorrectionAccepted,
+    summary="Request a language correction as an idempotent job (ADR 0026 D4)",
+)
+def request_correction(
+    document_id: str,
+    request: Request,
+    context: WriterDep,
+    corrections: CorrectionServiceDep,
+    payload: CorrectionRequest,
+) -> CorrectionAccepted:
+    """Queue the `correct_document` job for the document and language pair.
+
+    Idempotent by construction: the same (document, language) request collapses onto the existing
+    job instead of queueing duplicate work. Execution appends the next immutable canonical version —
+    it never mutates an existing one, so old reading sessions keep reproducible references.
+    """
+    with _domain_errors():
+        requested = corrections.request_language_correction(
+            actor=context.actor,
+            document_id=document_id,
+            language=payload.language,
+            request_id=request_id_of(request),
+        )
+    return CorrectionAccepted(
+        job_id=requested.job_id,
+        document_id=requested.document_id,
+        language=requested.language,
     )
 
 

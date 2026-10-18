@@ -32,7 +32,7 @@ from app.adapters.runtime import build_ingestion_service, build_job_service
 from app.application.ingestion import IngestionService
 from app.application.jobs import JobService
 from app.domain.errors import InvalidJobState, InvalidValue
-from app.domain.jobs import Job, is_retry_eligible
+from app.domain.jobs import Job, JobType, is_retry_eligible
 from app.settings.config import get_settings
 from app.worker import celery_app
 
@@ -174,13 +174,24 @@ def process(self: Task, job_id: str) -> str:
         raise
     try:
         if claimed.tenant_id is None:
-            raise InvalidValue("ingest_document jobs are tenant-owned; a tenantless row is an invariant violation")
-        outcome = ingestion.run_ingestion(
-            document_id=_document_id_of(claimed),
-            tenant_id=claimed.tenant_id,
-            job_id=claimed.id,
-            request_id=correlation_id,
-        )
+            raise InvalidValue("worker jobs are tenant-owned; a tenantless row is an invariant violation")
+        if claimed.job_type is JobType.CORRECT_DOCUMENT:
+            # A correction re-runs the extraction with a language override and appends the next
+            # version (ADR 0026 D4); the failure policy is the same as ingestion's.
+            document_id, language = _correction_target_of(claimed)
+            outcome = ingestion.run_language_correction(
+                document_id=document_id,
+                tenant_id=claimed.tenant_id,
+                language=language,
+                request_id=correlation_id,
+            )
+        else:
+            outcome = ingestion.run_ingestion(
+                document_id=_document_id_of(claimed),
+                tenant_id=claimed.tenant_id,
+                job_id=claimed.id,
+                request_id=correlation_id,
+            )
     except Exception as error:
         _record_failure(ingestion, jobs, claimed, error, correlation_id, queue=delivery_queue)
         return _failure_description(claimed.id, error)
@@ -196,6 +207,22 @@ def process(self: Task, job_id: str) -> str:
         },
     )
     return f"document {outcome.document_id} ready at version {outcome.version}"
+
+
+def _correction_target_of(job: Job) -> tuple[str, str]:
+    """Resolve the (document, language) a correction job points at (ADR 0026 D4).
+
+    The idempotency key (`correct_document:{document_id}:{language}`) is the only place the
+    linkage exists; parsing it is deliberate and bounded. BCP-47 tags never contain a colon, so
+    the split is unambiguous — an unparseable key is an invariant violation, refused loudly.
+    """
+    prefix = "correct_document:"
+    if not job.idempotency_key.startswith(prefix):
+        raise InvalidValue(f"correct_document job {job.id} has an unrecognizable idempotency key")
+    document_id, separator, language = job.idempotency_key[len(prefix) :].partition(":")
+    if not document_id or not separator or not language:
+        raise InvalidValue(f"correct_document job {job.id} has an unrecognizable idempotency key")
+    return document_id, language
 
 
 def _document_id_of(job: Job) -> str:

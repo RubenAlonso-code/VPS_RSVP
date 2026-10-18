@@ -378,6 +378,27 @@ class IngestionRequested(BaseModel):
     status: str = Field(description="Document processing status after the request.", examples=["pending"])
 
 
+class CorrectionRequest(BaseModel):
+    """Payload for requesting a language correction (ADR 0026 D4)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    language: str = Field(
+        description="BCP-47 language tag to re-extract the document with.",
+        examples=["es", "en-US"],
+    )
+
+
+class CorrectionAccepted(BaseModel):
+    """Result of requesting a correction: the idempotent job that will append the next version."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: str = Field(description="Opaque identifier of the correct_document job. Use it to read its status.")
+    document_id: str = Field(description="Opaque identifier of the document being corrected.")
+    language: str = Field(description="The language tag the correction was requested with.")
+
+
 class DocumentProcessingResponse(BaseModel):
     """The authoritative ingestion state of one document, read from PostgreSQL."""
 

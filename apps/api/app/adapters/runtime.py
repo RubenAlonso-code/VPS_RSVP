@@ -52,6 +52,7 @@ from app.adapters.sqlalchemy_repos import (
 )
 from app.adapters.tesseract_ocr_engine import TesseractCliOcrEngine
 from app.application.content import ContentService
+from app.application.corrections import CorrectionService
 from app.application.deletion import DeletionService
 from app.application.documents import DocumentService
 from app.application.identity import IdentityService
@@ -281,13 +282,20 @@ def build_content_service(
     database_url: str = "",
     canonical: CanonicalRepository | None = None,
     audit: LoggingAuditLog | DatabaseAuditLog | RecordingAuditLog | None = None,
+    storage_endpoint: str = "",
+    storage_region: str = "local",
+    storage_bucket: str = "rsvp-private",
+    storage_access_key: str = "",
+    storage_secret_key: str = "",
+    storage_force_path_style: bool = True,
 ) -> ContentService:
     """Compose the content service: durable when `database_url` is set, injected otherwise.
 
-    Content is read-only and storage-free: it needs the documents repository (ownership), the
-    canonical repository (the only durable dependency, with no in-memory half — F2-01), and the
-    audit log. A composition without `database_url` must inject its own canonical repository,
-    exactly like `build_ingestion_service`.
+    Content is read-only, but source preview (ADR 0026 D3) streams the immutable original from
+    object storage, so the composition mirrors `build_ingestion_service`'s storage switch: the S3
+    adapter behind the `ObjectStorage` port when an endpoint is configured, in-memory otherwise.
+    A composition without `database_url` must inject its own canonical repository, exactly like
+    `build_ingestion_service`.
     """
     engine = create_engine(database_url) if database_url else None
     if engine is not None:
@@ -299,6 +307,18 @@ def build_content_service(
             "content service requires database_url or an injected canonical repository; "
             "canonical persistence has no in-memory half (package F2-01)"
         )
+    if storage_endpoint:
+        from app.adapters.s3_storage import S3ObjectStorage
+
+        storage: InMemoryObjectStorage | S3ObjectStorage = S3ObjectStorage(
+            endpoint_url=storage_endpoint,
+            region=storage_region,
+            access_key=storage_access_key,
+            secret_key=storage_secret_key,
+            force_path_style=storage_force_path_style,
+        )
+    else:
+        storage = InMemoryObjectStorage()
     return ContentService(
         documents=SqlAlchemyDocumentRepository(engine) if engine else InMemoryDocumentRepository(),
         canonical=canonical_repo,
@@ -306,6 +326,40 @@ def build_content_service(
             audit
             if audit is not None
             else (DatabaseAuditLog(engine, Uuid4IdGenerator(), SystemClock()) if engine else LoggingAuditLog())
+        ),
+        object_references=(
+            SqlAlchemyObjectReferenceRepository(engine) if engine else InMemoryObjectReferenceRepository()
+        ),
+        storage=storage,
+        bucket=storage_bucket,
+    )
+
+
+def build_correction_service(
+    *,
+    database_url: str = "",
+    audit: LoggingAuditLog | DatabaseAuditLog | RecordingAuditLog | None = None,
+    clock: FixedClock | SystemClock | None = None,
+    jobs: JobService | None = None,
+) -> CorrectionService:
+    """Compose the correction service (ADR 0026 D4): idempotent job requests over shared job state.
+
+    The correction request is only an enqueue: execution runs through the same ingestion service
+    the worker owns. The job service is injected when available — the worker composition already
+    owns one, and sharing it keeps job state authority in exactly one object per process.
+    """
+    resolved_clock = clock or SystemClock()
+    resolved_jobs = (
+        jobs if jobs is not None else build_job_service(database_url=database_url, audit=audit, clock=resolved_clock)
+    )
+    engine = create_engine(database_url) if database_url else None
+    return CorrectionService(
+        jobs=resolved_jobs,
+        documents=SqlAlchemyDocumentRepository(engine) if engine else InMemoryDocumentRepository(),
+        audit=(
+            audit
+            if audit is not None
+            else (DatabaseAuditLog(engine, Uuid4IdGenerator(), resolved_clock) if engine else LoggingAuditLog())
         ),
     )
 

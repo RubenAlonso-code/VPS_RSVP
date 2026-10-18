@@ -31,6 +31,8 @@ from app.adapters.memory.uploads import (
     InMemoryObjectReferenceRepository,
 )
 from app.adapters.routing_extractor import BinaryRoutingExtractor, RoutingExtractor
+from app.application.content import ContentService
+from app.application.corrections import CorrectionService
 from app.application.ingestion import IngestionService
 from app.application.jobs import JobService
 from app.application.ports import Clock, IdGenerator
@@ -108,6 +110,8 @@ class RecordingCanonicalRepository:
         version: int,
         original_sha256: str,
         created_at: datetime,
+        quality_state: str | None = None,
+        quality_reasons: tuple[str, ...] = (),
     ) -> CanonicalVersionRecord:
         if (document_id, version) in self._versions:
             raise ValueError(f"version {version} of document {document_id} already exists")
@@ -118,6 +122,8 @@ class RecordingCanonicalRepository:
             document=document,
             original_sha256=original_sha256,
             created_at=created_at,
+            quality_state=quality_state,
+            quality_reasons=quality_reasons,
         )
         self._versions[(document_id, version)] = record
         self.saved.append((document_id, version, original_sha256))
@@ -125,6 +131,16 @@ class RecordingCanonicalRepository:
 
     def get_version(self, document_id: str, version: int) -> CanonicalVersionRecord | None:
         return self._versions.get((document_id, version))
+
+    def get_version_by_id(self, document_id: str, version_id: str) -> CanonicalVersionRecord | None:
+        try:
+            uuid.UUID(version_id)
+        except ValueError:
+            return None
+        for record in self._versions.values():
+            if record.id == version_id and record.document_id == document_id:
+                return record
+        return None
 
     def latest_version(self, document_id: str) -> CanonicalVersionRecord | None:
         versions = [key[1] for key in self._versions if key[0] == document_id]
@@ -186,6 +202,21 @@ class IngestionWorld:
     def reseed_object(self, data: bytes) -> None:
         """Replace the stored object with new bytes, as a second upload would: new key, newest reference."""
         self.reseed_object_with_type(data, "text/plain")
+
+    def content_service(self) -> ContentService:
+        """A content service wired to the world's adapters, including source-preview storage."""
+        return ContentService(
+            documents=self.documents,
+            canonical=self.canonical,  # type: ignore[arg-type] - the recording fake implements the port
+            audit=self.audit,  # type: ignore[arg-type] - the recording fake implements the port
+            object_references=self.references,
+            storage=self.storage,
+            bucket=BUCKET,
+        )
+
+    def correction_service(self) -> CorrectionService:
+        """A correction service wired to the world's job queue and document repository."""
+        return CorrectionService(jobs=self.jobs, documents=self.documents, audit=self.audit)  # type: ignore[arg-type] - the recording fake implements the port
 
     def reseed_object_with_type(self, data: bytes, content_type: str) -> None:
         """Replace the stored object with new bytes of a declared type: new key, newest reference."""

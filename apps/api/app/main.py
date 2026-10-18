@@ -20,6 +20,7 @@ from fastapi import FastAPI
 
 from app.adapters.runtime import (
     build_content_service,
+    build_correction_service,
     build_deletion_service,
     build_document_service,
     build_identity_service,
@@ -41,6 +42,7 @@ from app.api.reading import router as reading_router
 from app.api.schemas import ErrorEnvelope
 from app.api.uploads import router as uploads_router
 from app.application.content import ContentService
+from app.application.corrections import CorrectionService
 from app.application.deletion import DeletionService
 from app.application.documents import DocumentService
 from app.application.identity import IdentityService
@@ -81,6 +83,7 @@ def create_app(
     progress_bus: JobProgressBus | None = None,
     ingestion_service: IngestionService | None = None,
     content_service: ContentService | None = None,
+    correction_service: CorrectionService | None = None,
     document_service: DocumentService | None = None,
     deletion_service: DeletionService | None = None,
     reading_service: ReadingService | None = None,
@@ -182,6 +185,15 @@ def create_app(
     # An injected service wins, exactly like the other injectable services.
     app.state.content_service = content_service or (
         build_content_service(database_url=settings.database_url) if settings.database_url else None
+    )
+
+    # The correction service only enqueues `correct_document` jobs (ADR 0026 D4); execution runs
+    # through the ingestion service the worker owns. It shares the durability switch; an injected
+    # service wins, exactly like the other injectable services.
+    app.state.correction_service = correction_service or (
+        build_correction_service(database_url=settings.database_url, jobs=job_service)
+        if settings.database_url
+        else None
     )
 
     # The document library service is read-only and shares the durability switch (F3-01); an injected

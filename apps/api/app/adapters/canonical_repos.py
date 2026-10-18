@@ -87,6 +87,10 @@ class DocumentVersionRow(Base):
     token_count: Mapped[int] = mapped_column(Integer())
     original_sha256: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Derived per-version quality (ADR 0026 D2): nullable because versions stored before F4-06
+    # carry an honest unknown, never a synthesized state.
+    quality_state: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    quality_reasons: Mapped[list[str] | None] = mapped_column(sa.JSON, nullable=True)
 
 
 class CanonicalNodeRow(Base):
@@ -269,6 +273,8 @@ class SqlAlchemyCanonicalRepository:
         version: int,
         original_sha256: str,
         created_at: datetime,
+        quality_state: str | None = None,
+        quality_reasons: tuple[str, ...] = (),
     ) -> CanonicalVersionRecord:
         if version < 1:
             raise ValueError("canonical version numbers start at 1")
@@ -330,6 +336,8 @@ class SqlAlchemyCanonicalRepository:
                     token_count=len(document.tokens),
                     original_sha256=original_sha256,
                     created_at=created_at,
+                    quality_state=quality_state,
+                    quality_reasons=list(quality_reasons) if quality_reasons else None,
                 )
             )
             try:
@@ -367,6 +375,8 @@ class SqlAlchemyCanonicalRepository:
             document=document,
             original_sha256=original_sha256,
             created_at=created_at,
+            quality_state=quality_state,
+            quality_reasons=quality_reasons,
         )
 
     def get_version(self, document_id: str, version: int) -> CanonicalVersionRecord | None:
@@ -380,6 +390,19 @@ class SqlAlchemyCanonicalRepository:
             if version_row is None:
                 # A version of another document is indistinguishable from a missing version here; the
                 # use case denies both with the same error, as with documents and uploads.
+                return None
+            return self._load_record(session, version_row)
+
+    def get_version_by_id(self, document_id: str, version_id: str) -> CanonicalVersionRecord | None:
+        """Return the version pinned by its row id, fully re-validated, or None (ADR 0026 D3)."""
+        with SqlSession(self._engine) as session:
+            version_row = session.scalar(
+                select(DocumentVersionRow).where(
+                    DocumentVersionRow.document_id == _as_uuid(document_id),
+                    DocumentVersionRow.id == _as_uuid(version_id),
+                )
+            )
+            if version_row is None:
                 return None
             return self._load_record(session, version_row)
 
@@ -460,6 +483,8 @@ class SqlAlchemyCanonicalRepository:
                 token_count=row.token_count,
                 original_sha256=row.original_sha256,
                 created_at=row.created_at,
+                quality_state=row.quality_state,
+                quality_reasons=tuple(row.quality_reasons or ()),
             )
 
     def latest_version_number(self, document_id: str) -> int | None:
@@ -647,4 +672,6 @@ class SqlAlchemyCanonicalRepository:
             document=document,
             original_sha256=version_row.original_sha256,
             created_at=version_row.created_at,
+            quality_state=version_row.quality_state,
+            quality_reasons=tuple(version_row.quality_reasons or ()),
         )

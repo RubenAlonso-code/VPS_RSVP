@@ -13,11 +13,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from app.adapters.memory.audit import RecordingAuditLog
+from app.adapters.memory.identity import FixedClock
+from app.adapters.memory.jobs import InMemoryJobPublisher, InMemoryJobRepository
 from app.adapters.memory.uploads import (
     InMemoryDocumentProcessingRepository,
     InMemoryDocumentRepository,
 )
+from app.adapters.runtime import Uuid4IdGenerator
+from app.application.corrections import CorrectionService
 from app.application.documents import DocumentService
+from app.application.jobs import JobService
 from app.domain.ingestion import DocumentProcessing, DocumentProcessingStatus
 from app.domain.uploads import Document
 from app.main import create_app
@@ -45,9 +50,21 @@ def build_api() -> LibraryApiHarness:
     identity = build_harness()
     documents = InMemoryDocumentRepository()
     processing = InMemoryDocumentProcessingRepository()
+    corrections = CorrectionService(
+        jobs=JobService(
+            jobs=InMemoryJobRepository(),
+            publisher=InMemoryJobPublisher(),
+            identifiers=Uuid4IdGenerator(),
+            clock=FixedClock(start=BASE_TIME),
+            audit=RecordingAuditLog(),
+        ),
+        documents=documents,
+        audit=RecordingAuditLog(),
+    )
     app = create_app(
         identity_service=identity.service,
         document_service=DocumentService(documents=documents, processing=processing, audit=RecordingAuditLog()),
+        correction_service=corrections,
     )
     http = TestClient(app)
 
@@ -98,6 +115,32 @@ def build_api() -> LibraryApiHarness:
         tenant_id=tenant_id,
         user_id=user_id,
     )
+
+
+def test_correction_requests_collapse_onto_one_job() -> None:
+    """S4 (ADR 0026 D4): the same (document, language) pair returns the same job, never a duplicate."""
+    api = build_api()
+    first = api.http.post(f"/api/v1/documents/{FIRST}/correction", json={"language": "es"}, headers=api.headers)
+    assert first.status_code == 202, first.text
+    second = api.http.post(f"/api/v1/documents/{FIRST}/correction", json={"language": "es"}, headers=api.headers)
+    assert second.status_code == 202
+    body = second.json()
+    assert body["job_id"] == first.json()["job_id"]
+    assert body["language"] == "es"
+    assert body["document_id"] == FIRST
+
+
+def test_correction_refuses_a_stranger_and_an_absurd_language() -> None:
+    """Denials are the fixed 403 envelope; language validation precedes any job creation."""
+    api = build_api()
+    stranger = api.http.post(
+        f"/api/v1/documents/{FIRST}/correction", json={"language": "es"}, headers=api.stranger_headers
+    )
+    assert stranger.status_code == 403
+    absurd = api.http.post(
+        f"/api/v1/documents/{FIRST}/correction", json={"language": "not a tag!"}, headers=api.headers
+    )
+    assert absurd.status_code == 422
 
 
 def test_the_library_lists_the_owners_documents_newest_first() -> None:

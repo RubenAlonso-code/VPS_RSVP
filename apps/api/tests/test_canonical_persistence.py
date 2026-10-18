@@ -214,6 +214,32 @@ class CanonicalPersistenceTest(unittest.TestCase):
         assert record is not None
         self.assertEqual(record.version, len(self.originals))
 
+    def test_quality_round_trips_and_legacy_reads_as_unknown(self) -> None:
+        """F4-06 D2: quality travels with the version; pre-F4-06 rows read back as honest unknown."""
+        assert self.repository is not None
+        version_id = str(uuid.uuid4())
+        self.repository.save_version(
+            self.document_id,
+            self.originals["minimal"],
+            version_id=version_id,
+            version=3,
+            original_sha256="b" * 64,
+            created_at=BASE_TIME,
+            quality_state="partial",
+            quality_reasons=("ocr_pages_skipped",),
+        )
+        stored = self._read(3)
+        self.assertEqual(stored.quality_state, "partial")
+        self.assertEqual(stored.quality_reasons, ("ocr_pages_skipped",))
+        by_id = self.repository.get_version_by_id(self.document_id, version_id)
+        self.assertIsNotNone(by_id)
+        self.assertEqual(by_id.quality_state, "partial")
+        self.assertEqual(by_id.quality_reasons, ("ocr_pages_skipped",))
+        # Versions saved without quality kwargs (migration order 0001..0008) read as unknown.
+        legacy = self._read(1)
+        self.assertIsNone(legacy.quality_state)
+        self.assertEqual(legacy.quality_reasons, ())
+
     def test_unknown_version_and_unknown_document_read_as_none(self) -> None:
         assert self.repository is not None
         self.assertIsNone(self.repository.get_version(self.document_id, 99))

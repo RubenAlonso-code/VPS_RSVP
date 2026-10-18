@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 from app.api.errors import request_id_of
 from app.api.schemas import CanonicalNodePayload
 from app.api.security import ActorDep
-from app.application.content import ContentService
+from app.application.content import ContentService, NodePreview
 from app.domain.canonical import CanonicalToken
 from app.domain.errors import AuthorizationDenied, InvalidValue
 
@@ -306,6 +306,39 @@ def export_document(
             "Content-Disposition": f"attachment; filename=\"{exported.filename}\"; filename*=UTF-8''{quoted}",
         },
     )
+
+
+@router.get(
+    "/api/v1/documents/{document_id}/nodes/{node_stable_id}/preview",
+    summary="Preview a node's original source slice (ADR 0026 D3)",
+)
+def preview_node_source(
+    document_id: str,
+    node_stable_id: str,
+    request: Request,
+    context: ActorDep,
+    content: ContentServiceDep,
+    version_id: str = Query(..., description="The immutable version row id (strong ETag) to preview against."),
+) -> NodePreview:
+    """Return the original bytes behind one node of one immutable version.
+
+    Read-only provenance: the read pins the version by its row id, so a later correction appending
+    a new version never changes what this endpoint returns. The stored original is streamed once
+    and sliced by the node's span — never a live mutable object.
+    """
+    try:
+        preview = content.preview_node(
+            actor=context.actor,
+            document_id=document_id,
+            version_id=version_id,
+            node_stable_id=node_stable_id,
+            request_id=request_id_of(request),
+        )
+    except AuthorizationDenied:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=_FORBIDDEN_DETAIL) from None
+    except InvalidValue as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from None
+    return preview
 
 
 __all__ = ["ContentPageResponse", "TokenRangeResponse", "get_content_service", "router"]

@@ -25,9 +25,15 @@ import binascii
 import json
 from dataclasses import dataclass
 
-from app.application.ports import AuditLog, CanonicalRepository, DocumentRepository
+from app.application.ports import (
+    AuditLog,
+    CanonicalRepository,
+    DocumentRepository,
+    ObjectReferenceRepository,
+    ObjectStorage,
+)
 from app.domain.authorization import Actor
-from app.domain.canonical import CanonicalNode, CanonicalToken
+from app.domain.canonical import CanonicalNode, CanonicalToken, SourceSpan, iter_nodes
 from app.domain.errors import AuthorizationDenied, InvalidValue
 from app.domain.markdown_export import export_markdown, safe_content_filename
 from app.domain.uploads import Document
@@ -35,6 +41,19 @@ from app.domain.uploads import Document
 DEFAULT_PAGE_SIZE = 20
 MAX_PAGE_SIZE = 100
 _CURSOR_PREFIX = "cur1."
+_PREVIEW_CHUNK_SIZE = 64 * 1024
+
+
+@dataclass(frozen=True, slots=True)
+class NodePreview:
+    """One node's original slice (ADR 0026 D3): read-only provenance for a canonical node."""
+
+    document_id: str
+    version_id: str
+    node_stable_id: str
+    text: str
+    span: SourceSpan
+    source_bbox: object | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,6 +67,9 @@ class ContentManifest:
     language: str
     node_count: int
     token_count: int
+    # Derived per-version quality (ADR 0026 D2): unknown for pre-F4-06 rows.
+    quality_state: str | None = None
+    quality_reasons: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,10 +132,18 @@ class ContentService:
         documents: DocumentRepository,
         canonical: CanonicalRepository,
         audit: AuditLog,
+        object_references: ObjectReferenceRepository | None = None,
+        storage: ObjectStorage | None = None,
+        bucket: str = "rsvp-private",
     ) -> None:
         self._documents = documents
         self._canonical = canonical
         self._audit = audit
+        # Source-preview dependencies (ADR 0026 D3): the preview fetches the immutable original
+        # from object storage and slices it, so it needs the reference and storage ports.
+        self._object_references = object_references
+        self._storage = storage
+        self._bucket = bucket
 
     # ------------------------------------------------------------------ internal
 
@@ -155,6 +185,8 @@ class ContentService:
                 language=summary.language,
                 node_count=summary.node_count,
                 token_count=summary.token_count,
+                quality_state=summary.quality_state,
+                quality_reasons=summary.quality_reasons,
             ),
             version,
         )
@@ -168,6 +200,58 @@ class ContentService:
         self._owned_document(actor, document_id, request_id=request_id, action="read_content")
         manifest, _version = self._resolve_version(document_id, requested_version)
         return manifest
+
+    def preview_node(
+        self,
+        *,
+        actor: Actor,
+        document_id: str,
+        version_id: str,
+        node_stable_id: str,
+        request_id: str | None = None,
+    ) -> NodePreview:
+        """Return one node's original slice (ADR 0026 D3): read-only provenance, audit-logged.
+
+        The read pins the immutable version row by its id (the strong ETag), locates the node in
+        the re-validated canonical tree, and slices the stored original — never a live mutable
+        object. A span outside the stored original is an error, not a clamp.
+        """
+        self._owned_document(actor, document_id, request_id=request_id, action="preview_node")
+        if self._object_references is None or self._storage is None:
+            raise InvalidValue("source preview is not available in this deployment")
+        record = self._canonical.get_version_by_id(document_id, version_id)
+        if record is None:
+            raise InvalidValue(f"document {document_id} has no version {version_id}")
+        node = next((n for n in iter_nodes(record.document.nodes) if n.stable_id == node_stable_id), None)
+        if node is None:
+            raise InvalidValue(f"version {version_id} has no node {node_stable_id}")
+        reference = self._object_references.find_latest_for_document(actor.tenant_id, document_id)
+        if reference is None:
+            raise InvalidValue("document has no stored original to preview")
+        original = b"".join(
+            self._storage.stream_object(bucket=self._bucket, key=reference.key, chunk_size=_PREVIEW_CHUNK_SIZE)
+        )
+        start, end = node.span.start, node.span.end
+        if start < 0 or end > len(original) or start > end:
+            raise InvalidValue("node span is outside the stored original")
+        self._audit.record(
+            action="preview_node",
+            outcome="allowed",
+            reason=f"node {node_stable_id} of version {version_id} previewed",
+            actor_user_id=actor.user_id,
+            tenant_id=actor.tenant_id,
+            request_id=request_id,
+            resource_type="document",
+            resource_id=document_id,
+        )
+        return NodePreview(
+            document_id=document_id,
+            version_id=version_id,
+            node_stable_id=node_stable_id,
+            text=original[start:end].decode("utf-8"),
+            span=SourceSpan(start=start, end=end),
+            source_bbox=getattr(node, "source_bbox", None),
+        )
 
     def read_page(
         self,

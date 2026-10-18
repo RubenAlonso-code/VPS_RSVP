@@ -492,6 +492,8 @@ class _RecordingCanonical:
         version: int,
         original_sha256: str,
         created_at: object,
+        quality_state: str | None = None,
+        quality_reasons: tuple[str, ...] = (),
     ) -> CanonicalVersionRecord:
         record = CanonicalVersionRecord(
             id=version_id,
@@ -500,6 +502,8 @@ class _RecordingCanonical:
             document=document,  # type: ignore[arg-type] - the service passes a validated document
             original_sha256=original_sha256,
             created_at=created_at,  # type: ignore[arg-type]
+            quality_state=quality_state,
+            quality_reasons=quality_reasons,
         )
         self._versions[(document_id, version)] = record
         self.saved.append((document_id, version, original_sha256))
