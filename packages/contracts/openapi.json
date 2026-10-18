@@ -41,6 +41,241 @@
         "title": "AccountCreated",
         "type": "object"
       },
+      "ActivityDeletionReportView": {
+        "additionalProperties": false,
+        "description": "What the user's activity wipe removed: per-area counts, per ADR 0033 D6.",
+        "properties": {
+          "attempts_deleted": {
+            "title": "Attempts Deleted",
+            "type": "integer"
+          },
+          "calibration_rows_deleted": {
+            "title": "Calibration Rows Deleted",
+            "type": "integer"
+          },
+          "documents": {
+            "title": "Documents",
+            "type": "integer"
+          },
+          "reading_rows_deleted": {
+            "title": "Reading Rows Deleted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "documents",
+          "reading_rows_deleted",
+          "attempts_deleted",
+          "calibration_rows_deleted"
+        ],
+        "title": "ActivityDeletionReportView",
+        "type": "object"
+      },
+      "AnswerKeyView": {
+        "additionalProperties": false,
+        "description": "The kind-specific rubric; only the fields the kind needs are set.",
+        "properties": {
+          "accepted": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "pairs": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pairs"
+          },
+          "sequence": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sequence"
+          }
+        },
+        "title": "AnswerKeyView",
+        "type": "object"
+      },
+      "AppealRequest": {
+        "additionalProperties": false,
+        "description": "Why the learner disputes an attempt; the score stands, reliability does not.",
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "AppealRequest",
+        "type": "object"
+      },
+      "AttemptAnswerView": {
+        "additionalProperties": false,
+        "description": "The client's submission, in the same shape vocabulary as the rubric.",
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "pairs": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pairs"
+          },
+          "sequence": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sequence"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "title": "AttemptAnswerView",
+        "type": "object"
+      },
+      "AttemptView": {
+        "additionalProperties": false,
+        "description": "One scored attempt with the rules it was scored under and its appeal state.",
+        "properties": {
+          "appeal_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appeal Reason"
+          },
+          "attempt_id": {
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "correct": {
+            "title": "Correct",
+            "type": "boolean"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "question_id": {
+            "title": "Question Id",
+            "type": "string"
+          },
+          "question_quality": {
+            "title": "Question Quality",
+            "type": "string"
+          },
+          "scoring_version": {
+            "title": "Scoring Version",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "question_id",
+          "correct",
+          "scoring_version",
+          "question_quality",
+          "status",
+          "appeal_reason",
+          "confidence",
+          "created_at"
+        ],
+        "title": "AttemptView",
+        "type": "object"
+      },
       "CanonicalNodePayload": {
         "additionalProperties": true,
         "description": "One canonical node as stored, in the content API's payloads (package F2-04).\n\nThe model's own JSON shape — type, stable id, span, texts, and the type-specific variant fields\nthe node carries — passed through validated, so the client sees exactly what the domain sees.",
@@ -229,6 +464,54 @@
         "title": "ContentPageResponse",
         "type": "object"
       },
+      "CorrectionAccepted": {
+        "additionalProperties": false,
+        "description": "Result of requesting a correction: the idempotent job that will append the next version.",
+        "properties": {
+          "document_id": {
+            "description": "Opaque identifier of the document being corrected.",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "job_id": {
+            "description": "Opaque identifier of the correct_document job. Use it to read its status.",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "language": {
+            "description": "The language tag the correction was requested with.",
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "document_id",
+          "language"
+        ],
+        "title": "CorrectionAccepted",
+        "type": "object"
+      },
+      "CorrectionRequest": {
+        "additionalProperties": false,
+        "description": "Payload for requesting a language correction (ADR 0026 D4).",
+        "properties": {
+          "language": {
+            "description": "BCP-47 language tag to re-extract the document with.",
+            "examples": [
+              "es",
+              "en-US"
+            ],
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "language"
+        ],
+        "title": "CorrectionRequest",
+        "type": "object"
+      },
       "CreateDocumentRequest": {
         "additionalProperties": false,
         "description": "Creation of a document: metadata only, its original bytes arrive by upload.",
@@ -247,6 +530,147 @@
           "title"
         ],
         "title": "CreateDocumentRequest",
+        "type": "object"
+      },
+      "CreatePlanRequest": {
+        "additionalProperties": false,
+        "description": "Conservative goals: bounded session length, optional evidence-checked speed target.",
+        "properties": {
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Language for the calibration guardrail.",
+            "title": "Language"
+          },
+          "mode": {
+            "description": "'study', 'speed', 'comprehension', or 'learning'.",
+            "title": "Mode",
+            "type": "string"
+          },
+          "reminder_enabled": {
+            "default": false,
+            "title": "Reminder Enabled",
+            "type": "boolean"
+          },
+          "reminder_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "HH:MM, stored; no scheduler in v1.",
+            "title": "Reminder Time"
+          },
+          "session_minutes": {
+            "maximum": 120.0,
+            "minimum": 5.0,
+            "title": "Session Minutes",
+            "type": "integer"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "target_wpm": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Speed mode only.",
+            "title": "Target Wpm"
+          },
+          "timezone": {
+            "description": "IANA timezone; planned dates are local days.",
+            "title": "Timezone",
+            "type": "string"
+          },
+          "weekly_sessions": {
+            "maximum": 7.0,
+            "minimum": 1.0,
+            "title": "Weekly Sessions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mode",
+          "weekly_sessions",
+          "session_minutes",
+          "timezone"
+        ],
+        "title": "CreatePlanRequest",
+        "type": "object"
+      },
+      "CreateQuestionRequest": {
+        "additionalProperties": false,
+        "description": "A curator act: the rubric shape must match the kind, and `reviewed` is explicit.",
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/AnswerKeyView"
+          },
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/EvidenceView"
+          },
+          "kind": {
+            "description": "'multiple_choice', 'ordering', 'matching', or 'short_answer'.",
+            "title": "Kind",
+            "type": "string"
+          },
+          "prompt": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          },
+          "quality": {
+            "description": "'draft', 'reviewed', or 'retired'.",
+            "title": "Quality",
+            "type": "string"
+          },
+          "version": {
+            "description": "The canonical version the evidence spans belong to.",
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "prompt",
+          "version",
+          "evidence",
+          "answer",
+          "quality"
+        ],
+        "title": "CreateQuestionRequest",
         "type": "object"
       },
       "DeletionReportResponse": {
@@ -421,6 +845,54 @@
         "title": "DeletionStatusResponse",
         "type": "object"
       },
+      "DeviceBreakdown": {
+        "additionalProperties": false,
+        "description": "Per-device counts — the only numbers ever combined across device clocks.",
+        "properties": {
+          "device_id": {
+            "title": "Device Id",
+            "type": "string"
+          },
+          "event_count": {
+            "title": "Event Count",
+            "type": "integer"
+          },
+          "session_count": {
+            "title": "Session Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "device_id",
+          "session_count",
+          "event_count"
+        ],
+        "title": "DeviceBreakdown",
+        "type": "object"
+      },
+      "DictionaryView": {
+        "additionalProperties": false,
+        "description": "The versioned vocabulary behind every insights number.",
+        "properties": {
+          "computation_version": {
+            "title": "Computation Version",
+            "type": "string"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/MetricSpecView"
+            },
+            "title": "Metrics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "computation_version",
+          "metrics"
+        ],
+        "title": "DictionaryView",
+        "type": "object"
+      },
       "DocumentCreated": {
         "additionalProperties": false,
         "description": "Result of a successful document creation.",
@@ -453,6 +925,101 @@
           "created_at"
         ],
         "title": "DocumentCreated",
+        "type": "object"
+      },
+      "DocumentInsights": {
+        "additionalProperties": false,
+        "description": "The versioned, raw-measure snapshot of one document's reading activity.",
+        "properties": {
+          "by_device": {
+            "items": {
+              "$ref": "#/components/schemas/DeviceBreakdown"
+            },
+            "title": "By Device",
+            "type": "array"
+          },
+          "by_mode": {
+            "items": {
+              "$ref": "#/components/schemas/ModeBreakdown"
+            },
+            "title": "By Mode",
+            "type": "array"
+          },
+          "computation_version": {
+            "default": "insights-aggregates-v1",
+            "title": "Computation Version",
+            "type": "string"
+          },
+          "difficulty": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Honest absence: unknown difficulty stays None.",
+            "title": "Difficulty"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          },
+          "event_count": {
+            "title": "Event Count",
+            "type": "integer"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MetricValue"
+            },
+            "title": "Metrics",
+            "type": "object"
+          },
+          "missing": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "pause_count": {
+            "title": "Pause Count",
+            "type": "integer"
+          },
+          "rewind_count": {
+            "title": "Rewind Count",
+            "type": "integer"
+          },
+          "session_count": {
+            "title": "Session Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "document_id",
+          "session_count",
+          "event_count",
+          "pause_count",
+          "rewind_count",
+          "metrics",
+          "by_mode",
+          "by_device"
+        ],
+        "title": "DocumentInsights",
         "type": "object"
       },
       "DocumentListModel": {
@@ -594,6 +1161,84 @@
           "processing_status"
         ],
         "title": "DocumentSummaryModel",
+        "type": "object"
+      },
+      "EditPlanRequest": {
+        "additionalProperties": false,
+        "description": "Goal edit or lifecycle move; omitted fields are left untouched.",
+        "properties": {
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "reminder_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reminder Enabled"
+          },
+          "reminder_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reminder Time"
+          },
+          "session_minutes": {
+            "anyOf": [
+              {
+                "maximum": 120.0,
+                "minimum": 5.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Minutes"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "'paused' or 'active' (resume).",
+            "title": "Status"
+          },
+          "target_wpm": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Wpm"
+          }
+        },
+        "title": "EditPlanRequest",
         "type": "object"
       },
       "EnqueueJobRequest": {
@@ -771,6 +1416,123 @@
           "late"
         ],
         "title": "EventBatchResult",
+        "type": "object"
+      },
+      "EvidenceView": {
+        "additionalProperties": false,
+        "description": "The question's evidence anchor: one node and a half-open byte span into the original.",
+        "properties": {
+          "node_stable_id": {
+            "title": "Node Stable Id",
+            "type": "string"
+          },
+          "span_end": {
+            "minimum": 0.0,
+            "title": "Span End",
+            "type": "integer"
+          },
+          "span_start": {
+            "minimum": 0.0,
+            "title": "Span Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "node_stable_id",
+          "span_start",
+          "span_end"
+        ],
+        "title": "EvidenceView",
+        "type": "object"
+      },
+      "ExportView": {
+        "additionalProperties": false,
+        "description": "One export's honest record: the row outlives the object and names its state.",
+        "properties": {
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "export_id": {
+            "title": "Export Id",
+            "type": "string"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "requested_at": {
+            "title": "Requested At",
+            "type": "string"
+          },
+          "schema_version": {
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "sha256_hex": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sha256 Hex"
+          },
+          "size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Bytes"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "export_id",
+          "status",
+          "schema_version",
+          "requested_at",
+          "completed_at",
+          "expires_at",
+          "sha256_hex",
+          "size_bytes",
+          "last_error"
+        ],
+        "title": "ExportView",
         "type": "object"
       },
       "HealthStatus": {
@@ -1001,6 +1763,51 @@
         "title": "JobStatusResponse",
         "type": "object"
       },
+      "LanguageOverview": {
+        "additionalProperties": false,
+        "description": "One language's roll-up: pooled measures, never cross-user comparisons.",
+        "properties": {
+          "active_minutes": {
+            "$ref": "#/components/schemas/MetricValue"
+          },
+          "comprehension_ratio": {
+            "$ref": "#/components/schemas/MetricValue"
+          },
+          "document_count": {
+            "title": "Document Count",
+            "type": "integer"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None when no canonical version names a language.",
+            "title": "Language"
+          },
+          "session_count": {
+            "title": "Session Count",
+            "type": "integer"
+          },
+          "tokens_per_minute": {
+            "$ref": "#/components/schemas/MetricValue"
+          }
+        },
+        "required": [
+          "language",
+          "document_count",
+          "session_count",
+          "tokens_per_minute",
+          "comprehension_ratio",
+          "active_minutes"
+        ],
+        "title": "LanguageOverview",
+        "type": "object"
+      },
       "LoginRequest": {
         "additionalProperties": false,
         "description": "Verification of credentials, starting a session.",
@@ -1059,6 +1866,260 @@
         "title": "MeResponse",
         "type": "object"
       },
+      "MetricSpecView": {
+        "additionalProperties": false,
+        "description": "One dictionary entry: what the metric is, where it comes from, and its caveats.",
+        "properties": {
+          "caveat": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caveat"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "unit",
+          "source"
+        ],
+        "title": "MetricSpecView",
+        "type": "object"
+      },
+      "MetricValue": {
+        "additionalProperties": false,
+        "description": "One sampled measure with its honesty flags: missing data is `None`, never a zero.",
+        "properties": {
+          "insufficient_sample": {
+            "default": false,
+            "title": "Insufficient Sample",
+            "type": "boolean"
+          },
+          "sample_count": {
+            "title": "Sample Count",
+            "type": "integer"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "sample_count"
+        ],
+        "title": "MetricValue",
+        "type": "object"
+      },
+      "ModeBreakdown": {
+        "additionalProperties": false,
+        "description": "Per-mode counts and time math; each mode's speed comes only from its own sessions.",
+        "properties": {
+          "active_minutes": {
+            "$ref": "#/components/schemas/MetricValue"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "session_count": {
+            "title": "Session Count",
+            "type": "integer"
+          },
+          "tokens_per_minute": {
+            "$ref": "#/components/schemas/MetricValue"
+          }
+        },
+        "required": [
+          "mode",
+          "session_count",
+          "tokens_per_minute",
+          "active_minutes"
+        ],
+        "title": "ModeBreakdown",
+        "type": "object"
+      },
+      "ModeOverview": {
+        "additionalProperties": false,
+        "description": "One mode's roll-up across the user's documents.",
+        "properties": {
+          "document_count": {
+            "title": "Document Count",
+            "type": "integer"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "session_count": {
+            "title": "Session Count",
+            "type": "integer"
+          },
+          "tokens_per_minute": {
+            "$ref": "#/components/schemas/MetricValue"
+          }
+        },
+        "required": [
+          "mode",
+          "document_count",
+          "session_count",
+          "tokens_per_minute"
+        ],
+        "title": "ModeOverview",
+        "type": "object"
+      },
+      "ModeProfileView": {
+        "additionalProperties": false,
+        "description": "A mode's descriptive default; the vocabulary has no enforcement field.",
+        "properties": {
+          "default_session_minutes": {
+            "title": "Default Session Minutes",
+            "type": "integer"
+          },
+          "intent": {
+            "title": "Intent",
+            "type": "string"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "supports_target_wpm": {
+            "title": "Supports Target Wpm",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mode",
+          "intent",
+          "default_session_minutes",
+          "supports_target_wpm"
+        ],
+        "title": "ModeProfileView",
+        "type": "object"
+      },
+      "NodePreview": {
+        "description": "One node's original slice (ADR 0026 D3): read-only provenance for a canonical node.",
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          },
+          "node_stable_id": {
+            "title": "Node Stable Id",
+            "type": "string"
+          },
+          "source_bbox": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Bbox"
+          },
+          "span": {
+            "$ref": "#/components/schemas/SourceSpan"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "version_id": {
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "version_id",
+          "node_stable_id",
+          "text",
+          "span"
+        ],
+        "title": "NodePreview",
+        "type": "object"
+      },
+      "OverviewInsights": {
+        "additionalProperties": false,
+        "description": "The per-user roll-up across documents: same honesty rules as a document snapshot.",
+        "properties": {
+          "by_language": {
+            "items": {
+              "$ref": "#/components/schemas/LanguageOverview"
+            },
+            "title": "By Language",
+            "type": "array"
+          },
+          "by_mode": {
+            "items": {
+              "$ref": "#/components/schemas/ModeOverview"
+            },
+            "title": "By Mode",
+            "type": "array"
+          },
+          "computation_version": {
+            "default": "insights-aggregates-v1",
+            "title": "Computation Version",
+            "type": "string"
+          },
+          "document_count": {
+            "title": "Document Count",
+            "type": "integer"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MetricValue"
+            },
+            "title": "Metrics",
+            "type": "object"
+          },
+          "missing": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "session_count": {
+            "title": "Session Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "document_count",
+          "session_count",
+          "metrics",
+          "by_language",
+          "by_mode"
+        ],
+        "title": "OverviewInsights",
+        "type": "object"
+      },
       "PartStored": {
         "additionalProperties": false,
         "description": "Result of the server-proxied part PUT: the ETag the completion call must report (F3-06).",
@@ -1085,6 +2146,242 @@
           "size_bytes"
         ],
         "title": "PartStored",
+        "type": "object"
+      },
+      "PassageSetView": {
+        "additionalProperties": false,
+        "description": "The passage set for a language, with the honest fallback flag.",
+        "properties": {
+          "fallback": {
+            "description": "True when the language has no set and English was returned.",
+            "title": "Fallback",
+            "type": "boolean"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "passages": {
+            "items": {
+              "$ref": "#/components/schemas/PassageView"
+            },
+            "title": "Passages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "language",
+          "fallback",
+          "passages"
+        ],
+        "title": "PassageSetView",
+        "type": "object"
+      },
+      "PassageView": {
+        "additionalProperties": false,
+        "description": "One synthetic calibration passage the client renders for a trial.",
+        "properties": {
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "passage_id": {
+            "title": "Passage Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "passage_id",
+          "language",
+          "title",
+          "text"
+        ],
+        "title": "PassageView",
+        "type": "object"
+      },
+      "PlanCreated": {
+        "additionalProperties": false,
+        "description": "A new plan with its full materialized slot horizon.",
+        "properties": {
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "reminder_enabled": {
+            "title": "Reminder Enabled",
+            "type": "boolean"
+          },
+          "reminder_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reminder Time"
+          },
+          "session_minutes": {
+            "title": "Session Minutes",
+            "type": "integer"
+          },
+          "slot_count": {
+            "title": "Slot Count",
+            "type": "integer"
+          },
+          "start_date": {
+            "title": "Start Date",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "target_wpm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Wpm"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "weekly_sessions": {
+            "title": "Weekly Sessions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "plan_id",
+          "mode",
+          "weekly_sessions",
+          "session_minutes",
+          "target_wpm",
+          "language",
+          "timezone",
+          "reminder_enabled",
+          "reminder_time",
+          "status",
+          "start_date",
+          "slot_count"
+        ],
+        "title": "PlanCreated",
+        "type": "object"
+      },
+      "PlanView": {
+        "additionalProperties": false,
+        "description": "The plan's current goals and lifecycle state.",
+        "properties": {
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "reminder_enabled": {
+            "title": "Reminder Enabled",
+            "type": "boolean"
+          },
+          "reminder_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reminder Time"
+          },
+          "session_minutes": {
+            "title": "Session Minutes",
+            "type": "integer"
+          },
+          "start_date": {
+            "title": "Start Date",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "target_wpm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Wpm"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "weekly_sessions": {
+            "title": "Weekly Sessions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "plan_id",
+          "mode",
+          "weekly_sessions",
+          "session_minutes",
+          "target_wpm",
+          "language",
+          "timezone",
+          "reminder_enabled",
+          "reminder_time",
+          "status",
+          "start_date"
+        ],
+        "title": "PlanView",
         "type": "object"
       },
       "PlaybackTokensResponse": {
@@ -1263,6 +2560,173 @@
         "title": "PresignedPart",
         "type": "object"
       },
+      "ProfileView": {
+        "additionalProperties": false,
+        "description": "The derived guidance: a range with recorded evidence, or an honest refusal.",
+        "properties": {
+          "computed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed At"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "first_trial_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Trial At"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "last_trial_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Trial At"
+          },
+          "policy_version": {
+            "default": "calibration-v1",
+            "title": "Policy Version",
+            "type": "string"
+          },
+          "recommended_high": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended High"
+          },
+          "recommended_low": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Low"
+          },
+          "status": {
+            "description": "'active', 'insufficient', 'skipped', or 'stale' (recalibration trigger).",
+            "title": "Status",
+            "type": "string"
+          },
+          "trials_count": {
+            "title": "Trials Count",
+            "type": "integer"
+          },
+          "usable_count": {
+            "title": "Usable Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "language",
+          "domain",
+          "status",
+          "recommended_low",
+          "recommended_high",
+          "trials_count",
+          "usable_count",
+          "first_trial_at",
+          "last_trial_at",
+          "computed_at"
+        ],
+        "title": "ProfileView",
+        "type": "object"
+      },
+      "QuestionView": {
+        "additionalProperties": false,
+        "description": "One question with its evidence anchor, quality, and rubric.",
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/AnswerKeyView"
+          },
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/EvidenceView"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "quality": {
+            "title": "Quality",
+            "type": "string"
+          },
+          "question_id": {
+            "title": "Question Id",
+            "type": "string"
+          },
+          "scoring_version": {
+            "title": "Scoring Version",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "question_id",
+          "document_id",
+          "version",
+          "kind",
+          "prompt",
+          "choices",
+          "answer",
+          "evidence",
+          "quality",
+          "scoring_version",
+          "created_at"
+        ],
+        "title": "QuestionView",
+        "type": "object"
+      },
       "RegisterRequest": {
         "additionalProperties": false,
         "description": "Registration of a new tenant and its first user.",
@@ -1399,6 +2863,111 @@
         "title": "ReissuedPartUrls",
         "type": "object"
       },
+      "RunCreated": {
+        "additionalProperties": false,
+        "description": "A new protocol run with its assigned (seeded, reproducible) trial order.",
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "policy_version": {
+            "title": "Policy Version",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "trial_wpm": {
+            "description": "One target WPM per trial, in assigned order.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Trial Wpm",
+            "type": "array"
+          }
+        },
+        "required": [
+          "run_id",
+          "language",
+          "domain",
+          "trial_wpm",
+          "status",
+          "policy_version",
+          "created_at"
+        ],
+        "title": "RunCreated",
+        "type": "object"
+      },
+      "RunView": {
+        "additionalProperties": false,
+        "description": "A run with its assigned order, recorded trials, and current protocol state.",
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "policy_version": {
+            "title": "Policy Version",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "trial_wpm": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Trial Wpm",
+            "type": "array"
+          },
+          "trials": {
+            "items": {
+              "$ref": "#/components/schemas/TrialView"
+            },
+            "title": "Trials",
+            "type": "array"
+          }
+        },
+        "required": [
+          "run_id",
+          "language",
+          "domain",
+          "trial_wpm",
+          "status",
+          "policy_version",
+          "created_at",
+          "trials"
+        ],
+        "title": "RunView",
+        "type": "object"
+      },
       "SessionCreated": {
         "additionalProperties": false,
         "description": "The registered session, echoed with the server view.",
@@ -1475,6 +3044,108 @@
         "title": "SessionStarted",
         "type": "object"
       },
+      "SlotView": {
+        "additionalProperties": false,
+        "description": "One day slot; a missed slot stays planned — that is the whole punishment.",
+        "properties": {
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "completed_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed Date"
+          },
+          "day_index": {
+            "title": "Day Index",
+            "type": "integer"
+          },
+          "planned_date": {
+            "title": "Planned Date",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day_index",
+          "planned_date",
+          "status",
+          "completed_at",
+          "completed_date"
+        ],
+        "title": "SlotView",
+        "type": "object"
+      },
+      "SourceSpan": {
+        "additionalProperties": false,
+        "description": "A half-open `[start, end)` range of UTF-8 byte offsets into the immutable original.\n\nSpans are first-class (scope decision 4): every node and token points back at the exact bytes it\ncame from, so any derived view can be audited against the original without trusting the pipeline.",
+        "properties": {
+          "end": {
+            "minimum": 0.0,
+            "title": "End",
+            "type": "integer"
+          },
+          "start": {
+            "minimum": 0.0,
+            "title": "Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "SourceSpan",
+        "type": "object"
+      },
+      "StartRunRequest": {
+        "additionalProperties": false,
+        "description": "The scope to calibrate: a BCP-47 language and an optional domain label.",
+        "properties": {
+          "domain": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Content domain label.",
+            "title": "Domain"
+          },
+          "language": {
+            "description": "BCP-47 language tag.",
+            "maxLength": 35,
+            "minLength": 2,
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "language"
+        ],
+        "title": "StartRunRequest",
+        "type": "object"
+      },
       "StartUploadRequest": {
         "additionalProperties": false,
         "description": "Start of a resumable multipart upload for one document.\n\n`expected_size_bytes` is the caller's declaration, used to pre-issue one part URL per part and to\nreject over-quota uploads before any byte moves. It is a claim, not a control: the assembled size\nis checked against the quota again at completion.",
@@ -1500,6 +3171,90 @@
           "expected_size_bytes"
         ],
         "title": "StartUploadRequest",
+        "type": "object"
+      },
+      "SubmitAttemptRequest": {
+        "additionalProperties": false,
+        "description": "One answer submission; the server scores it and reports correctness.",
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/AttemptAnswerView"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Raw self-report signal.",
+            "title": "Confidence"
+          }
+        },
+        "required": [
+          "answer"
+        ],
+        "title": "SubmitAttemptRequest",
+        "type": "object"
+      },
+      "SubmitTrialRequest": {
+        "additionalProperties": false,
+        "description": "One trial's raw signals, submitted against its assigned index.",
+        "properties": {
+          "comprehension": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Comprehension",
+            "type": "integer"
+          },
+          "confidence": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "integer"
+          },
+          "effective_wpm": {
+            "exclusiveMinimum": 0.0,
+            "title": "Effective Wpm",
+            "type": "integer"
+          },
+          "effort": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Effort",
+            "type": "integer"
+          },
+          "fatigue": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Fatigue",
+            "type": "integer"
+          },
+          "target_wpm": {
+            "exclusiveMinimum": 0.0,
+            "title": "Target Wpm",
+            "type": "integer"
+          },
+          "trial_index": {
+            "minimum": 0.0,
+            "title": "Trial Index",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "trial_index",
+          "target_wpm",
+          "effective_wpm",
+          "comprehension",
+          "confidence",
+          "effort",
+          "fatigue"
+        ],
+        "title": "SubmitTrialRequest",
         "type": "object"
       },
       "SummaryResponse": {
@@ -1609,6 +3364,56 @@
           "tokens"
         ],
         "title": "TokenRangeResponse",
+        "type": "object"
+      },
+      "TrialView": {
+        "additionalProperties": false,
+        "description": "One recorded trial's raw signals.",
+        "properties": {
+          "comprehension": {
+            "title": "Comprehension",
+            "type": "integer"
+          },
+          "confidence": {
+            "title": "Confidence",
+            "type": "integer"
+          },
+          "effective_wpm": {
+            "title": "Effective Wpm",
+            "type": "integer"
+          },
+          "effort": {
+            "title": "Effort",
+            "type": "integer"
+          },
+          "fatigue": {
+            "title": "Fatigue",
+            "type": "integer"
+          },
+          "recorded_at": {
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "target_wpm": {
+            "title": "Target Wpm",
+            "type": "integer"
+          },
+          "trial_index": {
+            "title": "Trial Index",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "trial_index",
+          "target_wpm",
+          "effective_wpm",
+          "comprehension",
+          "confidence",
+          "effort",
+          "fatigue",
+          "recorded_at"
+        ],
+        "title": "TrialView",
         "type": "object"
       },
       "UploadCompleted": {
@@ -1986,6 +3791,397 @@
         ]
       }
     },
+    "/api/v1/calibration/passages": {
+      "get": {
+        "description": "Platform passages for calibration trials; unsupported languages get the English fallback.",
+        "operationId": "get_passages_api_v1_calibration_passages_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "language",
+            "required": true,
+            "schema": {
+              "title": "Language",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassageSetView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "The synthetic passage set for a language"
+      }
+    },
+    "/api/v1/calibration/profile": {
+      "delete": {
+        "description": "Forget the profile and the run history for this scope.",
+        "operationId": "reset_profile_api_v1_calibration_profile_delete",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "domain",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Domain"
+            }
+          },
+          {
+            "in": "query",
+            "name": "language",
+            "required": true,
+            "schema": {
+              "title": "Language",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Reset calibration for a scope"
+      },
+      "get": {
+        "description": "The scope's guidance with read-time staleness, or 404 when none exists (honest empty).",
+        "operationId": "get_profile_api_v1_calibration_profile_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "domain",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Domain"
+            }
+          },
+          {
+            "in": "query",
+            "name": "language",
+            "required": true,
+            "schema": {
+              "title": "Language",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Read the calibration profile"
+      }
+    },
+    "/api/v1/calibration/profile/skip": {
+      "post": {
+        "description": "A skipped profile carries no evidence, is never stale, and the UI must not nag.",
+        "operationId": "skip_profile_api_v1_calibration_profile_skip_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Decline calibration for a scope"
+      }
+    },
+    "/api/v1/calibration/runs": {
+      "post": {
+        "description": "Start (or restart, superseding any active run) the protocol for one scope.",
+        "operationId": "start_run_api_v1_calibration_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Start a calibration run"
+      }
+    },
+    "/api/v1/calibration/runs/{run_id}": {
+      "get": {
+        "description": "The run with its assigned order and recorded trials; foreign runs are 403, not 404.",
+        "operationId": "get_run_api_v1_calibration_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Inspect a calibration run"
+      }
+    },
+    "/api/v1/calibration/runs/{run_id}/abandon": {
+      "post": {
+        "description": "Abandoned calibration produces no profile; this is a normal outcome, not an error.",
+        "operationId": "abandon_run_api_v1_calibration_runs__run_id__abandon_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Abandon a calibration run"
+      }
+    },
+    "/api/v1/calibration/runs/{run_id}/complete": {
+      "post": {
+        "description": "Every trial must be recorded; the derivation is a range or an honest refusal.",
+        "operationId": "complete_run_api_v1_calibration_runs__run_id__complete_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Complete the protocol and derive the profile"
+      }
+    },
+    "/api/v1/calibration/runs/{run_id}/trials": {
+      "post": {
+        "description": "The trial must match its assigned speed and index; duplicates are a client error.",
+        "operationId": "submit_trial_api_v1_calibration_runs__run_id__trials_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitTrialRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Submit one trial result"
+      }
+    },
     "/api/v1/documents": {
       "get": {
         "description": "The library: every document the actor owns in the tenant, newest first.\n\nAnother user's documents in the same tenant are invisible, indistinguishably from an empty\nlibrary — the fixed-denial rule applied to a list.",
@@ -2260,6 +4456,59 @@
         ]
       }
     },
+    "/api/v1/documents/{document_id}/correction": {
+      "post": {
+        "description": "Queue the `correct_document` job for the document and language pair.\n\nIdempotent by construction: the same (document, language) request collapses onto the existing\njob instead of queueing duplicate work. Execution appends the next immutable canonical version —\nit never mutates an existing one, so old reading sessions keep reproducible references.",
+        "operationId": "request_correction_api_v1_documents__document_id__correction_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Request a language correction as an idempotent job (ADR 0026 D4)",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
     "/api/v1/documents/{document_id}/deletion": {
       "get": {
         "description": "Return the authoritative deletion state; works after the document itself is gone.",
@@ -2399,6 +4648,109 @@
         ]
       }
     },
+    "/api/v1/documents/{document_id}/insights": {
+      "get": {
+        "description": "Owner-scoped and versioned; missing data is named, never imputed.",
+        "operationId": "document_insights_api_v1_documents__document_id__insights_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentInsights"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Raw measures for one document"
+      }
+    },
+    "/api/v1/documents/{document_id}/nodes/{node_stable_id}/preview": {
+      "get": {
+        "description": "Return the original bytes behind one node of one immutable version.\n\nRead-only provenance: the read pins the version by its row id, so a later correction appending\na new version never changes what this endpoint returns. The stored original is streamed once\nand sliced by the node's span — never a live mutable object.",
+        "operationId": "preview_node_source_api_v1_documents__document_id__nodes__node_stable_id__preview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "node_stable_id",
+            "required": true,
+            "schema": {
+              "title": "Node Stable Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The immutable version row id (strong ETag) to preview against.",
+            "in": "query",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "description": "The immutable version row id (strong ETag) to preview against.",
+              "title": "Version Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NodePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Preview a node's original source slice (ADR 0026 D3)",
+        "tags": [
+          "content"
+        ]
+      }
+    },
     "/api/v1/documents/{document_id}/processing": {
       "get": {
         "description": "Return the authoritative processing state; 422 when ingestion has never been requested.",
@@ -2440,6 +4792,313 @@
         "tags": [
           "documents"
         ]
+      }
+    },
+    "/api/v1/documents/{document_id}/questions": {
+      "get": {
+        "description": "Reviewed questions whose evidence matches the version; drafts and stale questions stay out.",
+        "operationId": "list_servable_api_v1_documents__document_id__questions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/QuestionView"
+                  },
+                  "title": "Response List Servable Api V1 Documents  Document Id  Questions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "List servable questions"
+      },
+      "post": {
+        "description": "Curator act over owned evidence; `reviewed` quality is explicit, never implied.",
+        "operationId": "create_question_api_v1_documents__document_id__questions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateQuestionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Create an assessment question"
+      }
+    },
+    "/api/v1/documents/{document_id}/questions/attempts": {
+      "get": {
+        "description": "The attempt history, including appealed attempts with their exclusion status visible.",
+        "operationId": "list_attempts_api_v1_documents__document_id__questions_attempts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AttemptView"
+                  },
+                  "title": "Response List Attempts Api V1 Documents  Document Id  Questions Attempts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "List the owner's attempts"
+      }
+    },
+    "/api/v1/documents/{document_id}/questions/attempts/{attempt_id}/appeal": {
+      "post": {
+        "description": "One appeal per attempt; the score stands, reliable aggregates exclude the row.",
+        "operationId": "appeal_attempt_api_v1_documents__document_id__questions_attempts__attempt_id__appeal_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppealRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Appeal an attempt"
+      }
+    },
+    "/api/v1/documents/{document_id}/questions/drafts": {
+      "get": {
+        "description": "The owner's rehearsal and curation view; these never count as reliable evidence.",
+        "operationId": "list_drafts_api_v1_documents__document_id__questions_drafts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/QuestionView"
+                  },
+                  "title": "Response List Drafts Api V1 Documents  Document Id  Questions Drafts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "List draft and retired questions"
+      }
+    },
+    "/api/v1/documents/{document_id}/questions/{question_id}/attempts": {
+      "post": {
+        "description": "Server-side scoring only; unsupported open answers are refused, never approximated.",
+        "operationId": "submit_attempt_api_v1_documents__document_id__questions__question_id__attempts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "title": "Question Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitAttemptRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Submit an answer and receive the deterministic score"
       }
     },
     "/api/v1/documents/{document_id}/reading/events": {
@@ -2836,6 +5495,202 @@
         ]
       }
     },
+    "/api/v1/exports": {
+      "get": {
+        "description": "The user's own exports, newest first.",
+        "operationId": "list_exports_api_v1_exports_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExportView"
+                  },
+                  "title": "Response List Exports Api V1 Exports Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "List the user's exports"
+      },
+      "post": {
+        "description": "The generation is asynchronous: the row starts `pending` and the worker finalizes it.",
+        "operationId": "request_export_api_v1_exports_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Request an activity export"
+      }
+    },
+    "/api/v1/exports/{export_id}": {
+      "get": {
+        "description": "Owner-scoped; the row names its state even after the object is gone.",
+        "operationId": "export_status_api_v1_exports__export_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "title": "Export Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "One export's status"
+      }
+    },
+    "/api/v1/exports/{export_id}/download": {
+      "get": {
+        "description": "Streams the JSON bundle; 409 while not ready, 410 after expiry (with a lazy purge).",
+        "operationId": "download_export_api_v1_exports__export_id__download_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "title": "Export Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Download the export bundle"
+      }
+    },
+    "/api/v1/insights/dictionary": {
+      "get": {
+        "description": "Every metric's name, unit, source, and caveats — served, not folklore.",
+        "operationId": "metric_dictionary_api_v1_insights_dictionary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DictionaryView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "The metric dictionary"
+      }
+    },
+    "/api/v1/insights/overview": {
+      "get": {
+        "description": "Per-user roll-up by language and mode; cross-user comparison is absent by design.",
+        "operationId": "insights_overview_api_v1_insights_overview_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverviewInsights"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Roll-up across the user's documents"
+      }
+    },
     "/api/v1/jobs": {
       "post": {
         "description": "Queues a diagnostic job owned by the calling user's tenant and returns its identifier and status. Supply an idempotency key to make retries collapse onto one job; without one, a key is derived from the request's correlation id. A duplicate enqueue returns the existing job (200), not a second one.",
@@ -2966,6 +5821,366 @@
         "tags": [
           "jobs"
         ]
+      }
+    },
+    "/api/v1/me/activity": {
+      "delete": {
+        "description": "Removes reading rows, attempts, and calibration evidence; insights rebuild empty.",
+        "operationId": "delete_activity_api_v1_me_activity_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityDeletionReportView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Wipe the user's activity and analytics"
+      }
+    },
+    "/api/v1/training/plans": {
+      "post": {
+        "description": "Supersedes any active plan (archived, never deleted); slots materialize for the horizon.",
+        "operationId": "create_plan_api_v1_training_plans_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Create a training plan"
+      }
+    },
+    "/api/v1/training/plans/active": {
+      "get": {
+        "description": "The single active plan, or 404 when none exists (honest empty).",
+        "operationId": "active_plan_api_v1_training_plans_active_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "The user's active plan"
+      }
+    },
+    "/api/v1/training/plans/{plan_id}": {
+      "delete": {
+        "description": "Terminal reset: history stays readable, nothing stays active.",
+        "operationId": "archive_plan_api_v1_training_plans__plan_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Archive a training plan"
+      },
+      "patch": {
+        "description": "Goal edits re-run the speed guardrail; archived plans are immutable.\n\nOnly the fields the client actually sent reach the service (``exclude_unset``): an omitted\nreminder is not the same as explicitly clearing one.",
+        "operationId": "edit_plan_api_v1_training_plans__plan_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditPlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Edit goals or lifecycle state"
+      }
+    },
+    "/api/v1/training/plans/{plan_id}/sessions": {
+      "get": {
+        "description": "Every slot in day order, whatever its status.",
+        "operationId": "list_sessions_api_v1_training_plans__plan_id__sessions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SlotView"
+                  },
+                  "title": "Response List Sessions Api V1 Training Plans  Plan Id  Sessions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "List the plan's day slots"
+      }
+    },
+    "/api/v1/training/plans/{plan_id}/sessions/{day_index}/complete": {
+      "post": {
+        "description": "The completion day is the plan timezone's local day; only planned slots complete.",
+        "operationId": "complete_session_api_v1_training_plans__plan_id__sessions__day_index__complete_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "day_index",
+            "required": true,
+            "schema": {
+              "title": "Day Index",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlotView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Complete one planned session"
+      }
+    },
+    "/api/v1/training/plans/{plan_id}/sessions/{day_index}/skip": {
+      "post": {
+        "description": "An explicit choice, never a penalty; only planned slots skip.",
+        "operationId": "skip_session_api_v1_training_plans__plan_id__sessions__day_index__skip_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "day_index",
+            "required": true,
+            "schema": {
+              "title": "Day Index",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlotView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Skip one planned session"
+      }
+    },
+    "/api/v1/training/profile": {
+      "get": {
+        "description": "Static, descriptive defaults — reading them needs no ownership.",
+        "operationId": "mode_profiles_api_v1_training_profile_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ModeProfileView"
+                  },
+                  "title": "Response Mode Profiles Api V1 Training Profile Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "The declared mode profiles"
       }
     },
     "/api/v1/uploads/{upload_id}": {
