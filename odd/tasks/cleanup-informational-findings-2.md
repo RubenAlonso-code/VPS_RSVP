@@ -17,8 +17,9 @@ prose summary in its L4), F4-06×4, SG-2×2, F5-01×3, F5-02×2, F5-03×2, F5-04
    (ready, purged) no-op on redelivery; a failed row re-runs.
 3. ~~`R3-skip-overwrites-active-profile` (F5-01)~~ — **fixed** in `ed6240f`: a skip refuses while
    an active profile exists (422); reset remains the explicit deletion path.
-4. `R3-language-edit-skips-guardrail` (F5-03) — **fix**: editing a plan's language re-applies the
-   speed guardrail instead of skipping it.
+4. ~~`R3-language-edit-skips-guardrail` (F5-03)~~ — **fixed** in `ae7f9c8`: a language edit
+   re-checks the retained target against the new scope's calibration; the guard runs once with
+   the effective values.
 5. `R3-attempt-lacks-question-version` (F5-02) — **fix**: record the question version on the
    attempt so scoring stays reproducible across bank edits.
 6. `R1-deadline-read-loop` (F4-02) — **fix**: archive-safety read loop respects its deadline.
@@ -44,8 +45,9 @@ prose summary in its L4), F4-06×4, SG-2×2, F5-01×3, F5-02×2, F5-03×2, F5-04
 17. `R2-redundant-comprehension-override` (F5-04) — **fix**: remove the redundant override.
 18. `R2-get-run-docstring` (F5-01) — **doc**: fix the `get_run` docstring.
 19. `R2-test-helper-annotation` (F5-02) — **doc**: correct the test helper's annotation.
-20. `R2-double-guardrail-on-language-and-target` (F5-03) — **doc**: the double guardrail is
-    deliberate; document it.
+20. ~~`R2-double-guardrail-on-language-and-target` (F5-03)~~ — **fixed** in `ae7f9c8` (by the
+    same refactor as item 4): the guard now runs once with the effective values, so the double
+    validation no longer exists.
 21. `R3-language-pinned-to-version-1` (F5-04) — **doc**: insights language resolves from canonical
     version 1 by design (ADR 0031); document at the site.
 22. `R3-language-registry-gap` (F4-06) — **fix/doc**: shape-valid language missing from the
