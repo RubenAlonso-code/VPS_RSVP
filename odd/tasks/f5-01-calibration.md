@@ -41,3 +41,9 @@ counterbalanced protocol. ADR: `docs/decisions/0028-calibration-sessions-profile
 - **L1** (2026-10-18) — "Siguiente fase": user authorized Phase 3 (VS3, F5-01..F5-06), starting with
   F5-01. ADR 0028 written (D1 bounded domain, D2 protocol v1, D3 range-or-refusal, D4 state machine,
   D5 skip/staleness/reset, D6 persistence + API).
+- **L2** (2026-10-18) — F5-01 closed end-to-end: commit `3886ff2` (14 files, +2081 lines), native
+  review `review-7478902a0f865b53` (tier medium, readability + reliability, 2 reviewer slots)
+  **APPROVED sin bloqueantes**; 2 hallazgos informativos (R2-get-run-docstring,
+  R2-trial-view-duplication; R3-skip-overwrites-active-profile), authority burned
+  (`consumed_revision sha256:58c5bc39...`), merge FF → main `3886ff2` + push. Gates: 661 passed /
+  44 skipped, ruff, mypy 92 files. Backlog: 33 informativos.
