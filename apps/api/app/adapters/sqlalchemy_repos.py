@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import date, datetime
 from typing import cast
 
 from sqlalchemy import (
@@ -28,6 +28,7 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     Engine,
     ForeignKey,
@@ -84,6 +85,13 @@ from app.domain.reading import (
     ReadingSession,
     ReadingSummary,
     TokenPosition,
+)
+from app.domain.training import (
+    PlanStatus,
+    SlotStatus,
+    TrainingMode,
+    TrainingPlan,
+    TrainingSlot,
 )
 from app.domain.uploads import (
     Document,
@@ -1774,3 +1782,143 @@ class SqlAlchemyAssessmentRepository:
             appeal_reason=row.appeal_reason,
             created_at=row.created_at,
         )
+
+
+class TrainingPlanRow(Base):
+    """The `training_plans` table: one practice plan; exactly one active per user (ADR 0030)."""
+
+    __tablename__ = "training_plans"
+
+    plan_id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    mode: Mapped[str] = mapped_column(String(16))
+    weekly_sessions: Mapped[int] = mapped_column(Integer())
+    session_minutes: Mapped[int] = mapped_column(Integer())
+    target_wpm: Mapped[int | None] = mapped_column(Integer())
+    language: Mapped[str | None] = mapped_column(String(35))
+    timezone: Mapped[str] = mapped_column(String(64))
+    reminder_enabled: Mapped[bool] = mapped_column(Boolean(), server_default=text("false"))
+    reminder_time: Mapped[str | None] = mapped_column(String(5))
+    status: Mapped[str] = mapped_column(String(16))
+    start_date: Mapped[date] = mapped_column(Date())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class TrainingSlotRow(Base):
+    """The `training_sessions` table: one day slot; a missed one simply stays planned."""
+
+    __tablename__ = "training_sessions"
+
+    plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("training_plans.plan_id"), primary_key=True)
+    day_index: Mapped[int] = mapped_column(Integer(), primary_key=True)
+    planned_date: Mapped[date] = mapped_column(Date())
+    status: Mapped[str] = mapped_column(String(16), server_default=text("'planned'"))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    completed_date: Mapped[date | None] = mapped_column(Date())
+
+
+class SqlAlchemyTrainingRepository:
+    """The durable training store: per-user plans and their `(plan_id, day_index)` slots."""
+
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    @staticmethod
+    def _to_plan(row: TrainingPlanRow) -> TrainingPlan:
+        return TrainingPlan(
+            plan_id=str(row.plan_id),
+            tenant_id=str(row.tenant_id),
+            user_id=str(row.user_id),
+            mode=TrainingMode(row.mode),
+            weekly_sessions=row.weekly_sessions,
+            session_minutes=row.session_minutes,
+            target_wpm=row.target_wpm,
+            language=row.language,
+            timezone=row.timezone,
+            reminder_enabled=row.reminder_enabled,
+            reminder_time=row.reminder_time,
+            status=PlanStatus(row.status),
+            start_date=row.start_date,
+            created_at=row.created_at,
+            updated_at=row.updated_at,
+        )
+
+    @staticmethod
+    def _to_slot(row: TrainingSlotRow) -> TrainingSlot:
+        return TrainingSlot(
+            plan_id=str(row.plan_id),
+            day_index=row.day_index,
+            planned_date=row.planned_date,
+            status=SlotStatus(row.status),
+            completed_at=row.completed_at,
+            completed_date=row.completed_date,
+        )
+
+    def save_plan(self, plan: TrainingPlan) -> None:
+        with SqlSession(self._engine) as sql:
+            sql.merge(
+                TrainingPlanRow(
+                    plan_id=uuid.UUID(plan.plan_id),
+                    tenant_id=uuid.UUID(plan.tenant_id),
+                    user_id=uuid.UUID(plan.user_id),
+                    mode=plan.mode.value,
+                    weekly_sessions=plan.weekly_sessions,
+                    session_minutes=plan.session_minutes,
+                    target_wpm=plan.target_wpm,
+                    language=plan.language,
+                    timezone=plan.timezone,
+                    reminder_enabled=plan.reminder_enabled,
+                    reminder_time=plan.reminder_time,
+                    status=plan.status.value,
+                    start_date=plan.start_date,
+                    created_at=plan.created_at,
+                    updated_at=plan.updated_at,
+                )
+            )
+            sql.commit()
+
+    def get_plan(self, plan_id: str) -> TrainingPlan | None:
+        with SqlSession(self._engine) as sql:
+            row = sql.get(TrainingPlanRow, uuid.UUID(plan_id))
+            return self._to_plan(row) if row is not None else None
+
+    def active_plan_of(self, *, tenant_id: str, user_id: str) -> TrainingPlan | None:
+        with SqlSession(self._engine) as sql:
+            row = sql.scalars(
+                select(TrainingPlanRow).where(
+                    TrainingPlanRow.tenant_id == uuid.UUID(tenant_id),
+                    TrainingPlanRow.user_id == uuid.UUID(user_id),
+                    TrainingPlanRow.status == PlanStatus.ACTIVE.value,
+                )
+            ).first()
+            return self._to_plan(row) if row is not None else None
+
+    def save_slot(self, slot: TrainingSlot) -> None:
+        with SqlSession(self._engine) as sql:
+            sql.merge(
+                TrainingSlotRow(
+                    plan_id=uuid.UUID(slot.plan_id),
+                    day_index=slot.day_index,
+                    planned_date=slot.planned_date,
+                    status=slot.status.value,
+                    completed_at=slot.completed_at,
+                    completed_date=slot.completed_date,
+                )
+            )
+            sql.commit()
+
+    def get_slot(self, plan_id: str, day_index: int) -> TrainingSlot | None:
+        with SqlSession(self._engine) as sql:
+            row = sql.get(TrainingSlotRow, (uuid.UUID(plan_id), day_index))
+            return self._to_slot(row) if row is not None else None
+
+    def slots_of_plan(self, plan_id: str) -> list[TrainingSlot]:
+        with SqlSession(self._engine) as sql:
+            rows = sql.scalars(
+                select(TrainingSlotRow)
+                .where(TrainingSlotRow.plan_id == uuid.UUID(plan_id))
+                .order_by(TrainingSlotRow.day_index)
+            ).all()
+            return [self._to_slot(row) for row in rows]

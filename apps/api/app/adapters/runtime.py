@@ -29,6 +29,7 @@ from app.adapters.memory.jobs import InMemoryJobPublisher, InMemoryJobRepository
 from app.adapters.memory.progress import InMemoryJobProgressBus
 from app.adapters.memory.reading import InMemoryReadingRepository
 from app.adapters.memory.storage import InMemoryObjectStorage
+from app.adapters.memory.training import InMemoryTrainingRepository
 from app.adapters.memory.uploads import (
     InMemoryDocumentDeletionRepository,
     InMemoryDocumentProcessingRepository,
@@ -52,6 +53,7 @@ from app.adapters.sqlalchemy_repos import (
     SqlAlchemyReadingRepository,
     SqlAlchemySessionRepository,
     SqlAlchemyTenantRepository,
+    SqlAlchemyTrainingRepository,
     SqlAlchemyUploadRepository,
     SqlAlchemyUserRepository,
 )
@@ -73,8 +75,10 @@ from app.application.ports import (
     JobProgressBus,
     JobPublisher,
     ReadingRepository,
+    TrainingRepository,
 )
 from app.application.reading import ReadingService
+from app.application.training import TrainingService
 from app.application.uploads import (
     DEFAULT_PRESIGN_TTL,
     DEFAULT_STREAM_CHUNK_SIZE,
@@ -639,6 +643,36 @@ def build_assessment_service(
         assessments=assessments
         if assessments is not None
         else (SqlAlchemyAssessmentRepository(engine) if engine else InMemoryAssessmentRepository()),
+        audit=(
+            audit
+            if audit is not None
+            else (DatabaseAuditLog(engine, Uuid4IdGenerator(), SystemClock()) if engine else LoggingAuditLog())
+        ),
+    )
+
+
+def build_training_service(
+    *,
+    database_url: str = "",
+    audit: LoggingAuditLog | DatabaseAuditLog | RecordingAuditLog | None = None,
+    plans: TrainingRepository | None = None,
+    calibrations: CalibrationRepository | None = None,
+) -> TrainingService:
+    """Compose the training service (F5-03): durable when `database_url` is set, in-memory otherwise.
+
+    The calibration store is wired with the same durability switch: the speed guardrail (ADR 0030 D5)
+    reads its evidence from the user's calibration profile when one exists.
+    """
+    engine = create_engine(database_url) if database_url else None
+    return TrainingService(
+        plans=plans
+        if plans is not None
+        else (SqlAlchemyTrainingRepository(engine) if engine else InMemoryTrainingRepository()),
+        calibrations=(
+            calibrations
+            if calibrations is not None
+            else (SqlAlchemyCalibrationRepository(engine) if engine else InMemoryCalibrationRepository())
+        ),
         audit=(
             audit
             if audit is not None

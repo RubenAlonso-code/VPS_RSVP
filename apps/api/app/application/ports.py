@@ -42,6 +42,10 @@ from app.domain.reading import (
     ReadingSession,
     ReadingSummary,
 )
+from app.domain.training import (
+    TrainingPlan,
+    TrainingSlot,
+)
 from app.domain.uploads import CommittedPart, Document, ObjectReference, StoredObjectInfo, Upload
 
 
@@ -730,4 +734,36 @@ class AssessmentRepository(Protocol):
 
     def delete_for_document(self, tenant_id: str, document_id: str) -> int:
         """Remove every question and attempt of one document; return the count."""
+        ...
+
+
+class TrainingRepository(Protocol):
+    """The training store (F5-03, ADR 0030): one active plan per user and its day slots.
+
+    Implementations must honor the same keys as the SQL schema: plan id PK, `(plan_id, day_index)`
+    unique for slots, and `active_plan_of` resolving the user's single active plan.
+    """
+
+    def save_plan(self, plan: TrainingPlan) -> None:
+        """Insert or replace the plan (status transitions are updates, not new rows)."""
+        ...
+
+    def get_plan(self, plan_id: str) -> TrainingPlan | None:
+        """Return the plan, or None when it does not exist (callers scope-check ownership)."""
+        ...
+
+    def active_plan_of(self, *, tenant_id: str, user_id: str) -> TrainingPlan | None:
+        """The user's active plan, or None; creation supersedes by archiving this one."""
+        ...
+
+    def save_slot(self, slot: TrainingSlot) -> None:
+        """Insert or replace one slot (transitions update the row, never its identity)."""
+        ...
+
+    def get_slot(self, plan_id: str, day_index: int) -> TrainingSlot | None:
+        """Return one slot, or None when the plan has no such day index."""
+        ...
+
+    def slots_of_plan(self, plan_id: str) -> list[TrainingSlot]:
+        """The plan's slots in day-index order."""
         ...
