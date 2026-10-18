@@ -8,6 +8,7 @@
 "use client";
 
 import { DocumentLibrary } from "@/features/library/DocumentLibrary";
+import { LogoutButton } from "@/features/library/LogoutButton";
 import { UploadForm } from "@/features/library/UploadForm";
 import { API_BASE_URL } from "@/lib/config";
 
@@ -18,6 +19,9 @@ export default function LibraryPage() {
         <h1>Biblioteca</h1>
         <nav aria-label="Cuenta">
           <a href="/login">Entrar</a>
+          {/* F6-01 (ADR 0034 D6): the exit wipes the offline store and the SW caches before the
+              idempotent logout API call — local downloads never outlive the session. */}
+          <LogoutButton />
         </nav>
       </header>
       <DocumentLibrary baseUrl={API_BASE_URL} />
