@@ -14,6 +14,10 @@ from collections.abc import Iterator, Sequence
 from datetime import datetime
 from typing import Protocol
 
+from app.domain.assessment import (
+    AssessmentAttempt,
+    AssessmentQuestion,
+)
 from app.domain.calibration import (
     CalibrationProfile,
     CalibrationRun,
@@ -689,4 +693,41 @@ class CalibrationRepository(Protocol):
 
     def delete_profile(self, *, tenant_id: str, user_id: str, language: str, domain: str) -> bool:
         """Remove the scope's profile; True when a row went away."""
+        ...
+
+
+class AssessmentRepository(Protocol):
+    """The assessment store (F5-02, ADR 0029): curated questions and server-scored attempts.
+
+    Implementations must honor the same keys as the SQL schema: question id PK, attempt id PK,
+    per-document question lists, and per-user attempt lists; `delete_for_document` removes every
+    assessment row of one document so the deletion sweep (F2-05) never trips a foreign key.
+    """
+
+    def save_question(self, question: AssessmentQuestion) -> None:
+        """Insert the question; the id is server-minted so an insert never collides."""
+        ...
+
+    def get_question(self, question_id: str) -> AssessmentQuestion | None:
+        """Return the question, or None when it does not exist."""
+        ...
+
+    def questions_for_document(self, document_id: str) -> list[AssessmentQuestion]:
+        """Every question of one document, regardless of quality or version (callers filter)."""
+        ...
+
+    def save_attempt(self, attempt: AssessmentAttempt) -> None:
+        """Insert the attempt; re-appeals update the row's status, never its score."""
+        ...
+
+    def get_attempt(self, attempt_id: str) -> AssessmentAttempt | None:
+        """Return the attempt, or None when it does not exist."""
+        ...
+
+    def attempts_for_document(self, document_id: str, user_id: str) -> list[AssessmentAttempt]:
+        """One user's attempts on one document, in creation order."""
+        ...
+
+    def delete_for_document(self, tenant_id: str, document_id: str) -> int:
+        """Remove every question and attempt of one document; return the count."""
         ...

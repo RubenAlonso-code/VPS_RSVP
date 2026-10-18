@@ -27,6 +27,7 @@ from dataclasses import dataclass, replace
 
 from app.application.jobs import JobService
 from app.application.ports import (
+    AssessmentRepository,
     AuditLog,
     CanonicalRepository,
     Clock,
@@ -69,6 +70,7 @@ class DeletionService:
         processing: DocumentProcessingRepository,
         canonical: CanonicalRepository,
         reading: ReadingRepository,
+        assessments: AssessmentRepository | None = None,
         deletions: DocumentDeletionRepository,
         storage: ObjectStorage,
         jobs: JobService,
@@ -83,6 +85,9 @@ class DeletionService:
         self._processing = processing
         self._canonical = canonical
         self._reading = reading
+        # Assessment rows (F5-02) reference the document; when no repository is wired the sweep skips
+        # them (composition default None keeps older constructions working).
+        self._assessments = assessments
         self._deletions = deletions
         self._storage = storage
         self._jobs = jobs
@@ -255,6 +260,10 @@ class DeletionService:
             # Reading rows (sessions, events, positions) reference the document; they go before the
             # document row or the FK refuses the delete (caught by the F3-06 E2E journey).
             reading_rows_deleted = self._reading.delete_for_document(tenant_id, document_id)
+            # Assessment rows (questions, attempts) reference the document; same FK rule as reading.
+            assessment_rows_deleted = (
+                self._assessments.delete_for_document(tenant_id, document_id) if self._assessments is not None else 0
+            )
             self._documents.delete(tenant_id, document_id)
 
             report = DeletionReport(
@@ -263,6 +272,7 @@ class DeletionService:
                 references_deleted=len(removed),
                 uploads_deleted=uploads_deleted,
                 reading_rows_deleted=reading_rows_deleted,
+                assessment_rows_deleted=assessment_rows_deleted,
                 objects_deleted=objects_deleted,
                 objects_deferred=objects_deferred,
                 backups_pending=True,

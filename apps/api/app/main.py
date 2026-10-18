@@ -19,6 +19,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 
 from app.adapters.runtime import (
+    build_assessment_service,
     build_calibration_service,
     build_content_service,
     build_correction_service,
@@ -30,6 +31,7 @@ from app.adapters.runtime import (
     build_reading_service,
     build_upload_service,
 )
+from app.api.assessment import router as assessment_router
 from app.api.auth import router as auth_router
 from app.api.calibration import router as calibration_router
 from app.api.content import router as content_router
@@ -43,6 +45,7 @@ from app.api.progress import router as progress_router
 from app.api.reading import router as reading_router
 from app.api.schemas import ErrorEnvelope
 from app.api.uploads import router as uploads_router
+from app.application.assessment import AssessmentService
 from app.application.calibration import CalibrationService
 from app.application.content import ContentService
 from app.application.corrections import CorrectionService
@@ -91,6 +94,7 @@ def create_app(
     deletion_service: DeletionService | None = None,
     reading_service: ReadingService | None = None,
     calibration_service: CalibrationService | None = None,
+    assessment_service: AssessmentService | None = None,
 ) -> FastAPI:
     """Build the API application.
 
@@ -121,6 +125,7 @@ def create_app(
     app.include_router(progress_router)
     app.include_router(reading_router)
     app.include_router(calibration_router)
+    app.include_router(assessment_router)
     # Durable when DATABASE_URL is set (Compose always sets it); in-memory otherwise, so unit tests
     # and offline development need no database. See app/adapters/runtime.py and ADR 0011.
     app.state.identity_service = identity_service or build_identity_service(database_url=settings.database_url)
@@ -215,6 +220,11 @@ def create_app(
     # The calibration service shares the durability switch (F5-01); an injected service wins.
     app.state.calibration_service = calibration_service or (
         build_calibration_service(database_url=settings.database_url) if settings.database_url else None
+    )
+
+    # The assessment service shares the durability switch (F5-02); an injected service wins.
+    app.state.assessment_service = assessment_service or (
+        build_assessment_service(database_url=settings.database_url) if settings.database_url else None
     )
 
     # The deletion service shares the durability switch and the job service. Like ingestion and

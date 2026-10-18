@@ -47,6 +47,16 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.orm import Session as SqlSession
 
+from app.domain.assessment import (
+    AnswerKey,
+    AssessmentAttempt,
+    AssessmentQuestion,
+    AttemptAnswer,
+    AttemptStatus,
+    EvidenceAnchor,
+    QuestionKind,
+    QuestionQuality,
+)
 from app.domain.calibration import (
     CalibrationProfile,
     CalibrationRun,
@@ -1583,3 +1593,184 @@ class SqlAlchemyCalibrationRepository:
             sql.delete(row)
             sql.commit()
             return True
+
+
+class AssessmentQuestionRow(Base):
+    """The `assessment_questions` table: one curated question pinned to one version's evidence."""
+
+    __tablename__ = "assessment_questions"
+
+    question_id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), index=True)
+    document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("documents.id"), index=True)
+    owner_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    version: Mapped[int] = mapped_column(Integer())
+    kind: Mapped[str] = mapped_column(String(32))
+    prompt: Mapped[str] = mapped_column(Text())
+    choices: Mapped[list[str]] = mapped_column(JSON(), server_default=text("'[]'"))
+    answer: Mapped[dict] = mapped_column(JSON())
+    evidence_node_stable_id: Mapped[str] = mapped_column(String(64))
+    evidence_span_start: Mapped[int] = mapped_column(Integer())
+    evidence_span_end: Mapped[int] = mapped_column(Integer())
+    quality: Mapped[str] = mapped_column(String(16))
+    scoring_version: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class AssessmentAttemptRow(Base):
+    """The `assessment_attempts` table: one server-scored answer with its rules."""
+
+    __tablename__ = "assessment_attempts"
+
+    attempt_id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), index=True)
+    document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("documents.id"), index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    question_id: Mapped[uuid.UUID] = mapped_column(Uuid())
+    answer: Mapped[dict] = mapped_column(JSON())
+    confidence: Mapped[int | None] = mapped_column(Integer())
+    correct: Mapped[bool] = mapped_column(Boolean())
+    scoring_version: Mapped[str] = mapped_column(String(32))
+    question_quality: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(16), server_default=text("'scored'"))
+    appeal_reason: Mapped[str | None] = mapped_column(Text())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class SqlAlchemyAssessmentRepository:
+    """The durable assessment store: document-scoped questions, per-user scored attempts."""
+
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    @staticmethod
+    def _to_question(row: AssessmentQuestionRow) -> AssessmentQuestion:
+        return AssessmentQuestion(
+            question_id=str(row.question_id),
+            tenant_id=str(row.tenant_id),
+            document_id=str(row.document_id),
+            owner_user_id=str(row.owner_user_id),
+            version=row.version,
+            kind=QuestionKind(row.kind),
+            prompt=row.prompt,
+            choices=tuple(row.choices),
+            answer=AnswerKey(**row.answer),
+            evidence=EvidenceAnchor(
+                node_stable_id=row.evidence_node_stable_id,
+                span_start=row.evidence_span_start,
+                span_end=row.evidence_span_end,
+            ),
+            quality=QuestionQuality(row.quality),
+            scoring_version=row.scoring_version,
+            created_at=row.created_at,
+        )
+
+    def save_question(self, question: AssessmentQuestion) -> None:
+        with SqlSession(self._engine) as sql:
+            sql.merge(
+                AssessmentQuestionRow(
+                    question_id=uuid.UUID(question.question_id),
+                    tenant_id=uuid.UUID(question.tenant_id),
+                    document_id=uuid.UUID(question.document_id),
+                    owner_user_id=uuid.UUID(question.owner_user_id),
+                    version=question.version,
+                    kind=question.kind.value,
+                    prompt=question.prompt,
+                    choices=list(question.choices),
+                    answer=question.answer.model_dump(mode="json", exclude_none=True),
+                    evidence_node_stable_id=question.evidence.node_stable_id,
+                    evidence_span_start=question.evidence.span_start,
+                    evidence_span_end=question.evidence.span_end,
+                    quality=question.quality.value,
+                    scoring_version=question.scoring_version,
+                    created_at=question.created_at,
+                )
+            )
+            sql.commit()
+
+    def get_question(self, question_id: str) -> AssessmentQuestion | None:
+        with SqlSession(self._engine) as sql:
+            row = sql.get(AssessmentQuestionRow, uuid.UUID(question_id))
+            return self._to_question(row) if row is not None else None
+
+    def questions_for_document(self, document_id: str) -> list[AssessmentQuestion]:
+        with SqlSession(self._engine) as sql:
+            rows = sql.scalars(
+                select(AssessmentQuestionRow)
+                .where(AssessmentQuestionRow.document_id == uuid.UUID(document_id))
+                .order_by(AssessmentQuestionRow.created_at)
+            ).all()
+            return [self._to_question(row) for row in rows]
+
+    def save_attempt(self, attempt: AssessmentAttempt) -> None:
+        with SqlSession(self._engine) as sql:
+            sql.merge(
+                AssessmentAttemptRow(
+                    attempt_id=uuid.UUID(attempt.attempt_id),
+                    tenant_id=uuid.UUID(attempt.tenant_id),
+                    document_id=uuid.UUID(attempt.document_id),
+                    user_id=uuid.UUID(attempt.user_id),
+                    question_id=uuid.UUID(attempt.question_id),
+                    answer=attempt.answer.model_dump(mode="json", exclude_none=True),
+                    confidence=attempt.confidence,
+                    correct=attempt.correct,
+                    scoring_version=attempt.scoring_version,
+                    question_quality=attempt.question_quality.value,
+                    status=attempt.status.value,
+                    appeal_reason=attempt.appeal_reason,
+                    created_at=attempt.created_at,
+                )
+            )
+            sql.commit()
+
+    def get_attempt(self, attempt_id: str) -> AssessmentAttempt | None:
+        with SqlSession(self._engine) as sql:
+            row = sql.get(AssessmentAttemptRow, uuid.UUID(attempt_id))
+            return self._to_attempt(row) if row is not None else None
+
+    def attempts_for_document(self, document_id: str, user_id: str) -> list[AssessmentAttempt]:
+        with SqlSession(self._engine) as sql:
+            rows = sql.scalars(
+                select(AssessmentAttemptRow)
+                .where(
+                    AssessmentAttemptRow.document_id == uuid.UUID(document_id),
+                    AssessmentAttemptRow.user_id == uuid.UUID(user_id),
+                )
+                .order_by(AssessmentAttemptRow.created_at)
+            ).all()
+            return [self._to_attempt(row) for row in rows]
+
+    def delete_for_document(self, tenant_id: str, document_id: str) -> int:
+        with SqlSession(self._engine) as sql:
+            attempts_removed = sql.execute(
+                delete(AssessmentAttemptRow).where(
+                    AssessmentAttemptRow.tenant_id == uuid.UUID(tenant_id),
+                    AssessmentAttemptRow.document_id == uuid.UUID(document_id),
+                )
+            )
+            questions_removed = sql.execute(
+                delete(AssessmentQuestionRow).where(
+                    AssessmentQuestionRow.tenant_id == uuid.UUID(tenant_id),
+                    AssessmentQuestionRow.document_id == uuid.UUID(document_id),
+                )
+            )
+            sql.commit()
+            return int(cast(CursorResult, attempts_removed).rowcount + cast(CursorResult, questions_removed).rowcount)
+
+    @staticmethod
+    def _to_attempt(row: AssessmentAttemptRow) -> AssessmentAttempt:
+        return AssessmentAttempt(
+            attempt_id=str(row.attempt_id),
+            tenant_id=str(row.tenant_id),
+            document_id=str(row.document_id),
+            user_id=str(row.user_id),
+            question_id=str(row.question_id),
+            answer=AttemptAnswer(**row.answer),
+            confidence=row.confidence,
+            correct=row.correct,
+            scoring_version=row.scoring_version,
+            question_quality=QuestionQuality(row.question_quality),
+            status=AttemptStatus(row.status),
+            appeal_reason=row.appeal_reason,
+            created_at=row.created_at,
+        )

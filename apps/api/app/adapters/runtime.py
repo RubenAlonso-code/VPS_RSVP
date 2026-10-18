@@ -15,6 +15,7 @@ from sqlalchemy import create_engine
 
 from app.adapters.canonical_repos import SqlAlchemyCanonicalRepository
 from app.adapters.clamav_scanner import ClamavScanner
+from app.adapters.memory.assessment import InMemoryAssessmentRepository
 from app.adapters.memory.audit import RecordingAuditLog
 from app.adapters.memory.calibration import InMemoryCalibrationRepository
 from app.adapters.memory.identity import (
@@ -40,6 +41,7 @@ from app.adapters.ocr_engine import OcrOptions
 from app.adapters.routing_extractor import BinaryRoutingExtractor, RoutingExtractor
 from app.adapters.security.passwords import Pbkdf2PasswordHasher
 from app.adapters.sqlalchemy_repos import (
+    SqlAlchemyAssessmentRepository,
     SqlAlchemyCalibrationRepository,
     SqlAlchemyCredentialRepository,
     SqlAlchemyDocumentDeletionRepository,
@@ -54,6 +56,7 @@ from app.adapters.sqlalchemy_repos import (
     SqlAlchemyUserRepository,
 )
 from app.adapters.tesseract_ocr_engine import TesseractCliOcrEngine
+from app.application.assessment import AssessmentService
 from app.application.calibration import CalibrationService
 from app.application.content import ContentService
 from app.application.corrections import CorrectionService
@@ -63,6 +66,7 @@ from app.application.identity import IdentityService
 from app.application.ingestion import IngestionService
 from app.application.jobs import DEFAULT_MAX_ATTEMPTS, JobService
 from app.application.ports import (
+    AssessmentRepository,
     CalibrationRepository,
     CanonicalRepository,
     DocumentDeletionRepository,
@@ -456,6 +460,7 @@ def build_deletion_service(
         processing=SqlAlchemyDocumentProcessingRepository(engine) if engine else InMemoryDocumentProcessingRepository(),
         canonical=canonical_repo,
         reading=SqlAlchemyReadingRepository(engine) if engine else InMemoryReadingRepository(),
+        assessments=(SqlAlchemyAssessmentRepository(engine) if engine else InMemoryAssessmentRepository()),
         deletions=deletions
         if deletions is not None
         else (SqlAlchemyDocumentDeletionRepository(engine) if engine else InMemoryDocumentDeletionRepository()),
@@ -613,6 +618,27 @@ def build_calibration_service(
         calibrations=calibrations
         if calibrations is not None
         else (SqlAlchemyCalibrationRepository(engine) if engine else InMemoryCalibrationRepository()),
+        audit=(
+            audit
+            if audit is not None
+            else (DatabaseAuditLog(engine, Uuid4IdGenerator(), SystemClock()) if engine else LoggingAuditLog())
+        ),
+    )
+
+
+def build_assessment_service(
+    *,
+    database_url: str = "",
+    audit: LoggingAuditLog | DatabaseAuditLog | RecordingAuditLog | None = None,
+    assessments: AssessmentRepository | None = None,
+) -> AssessmentService:
+    """Compose the assessment service (F5-02): durable when `database_url` is set, in-memory otherwise."""
+    engine = create_engine(database_url) if database_url else None
+    return AssessmentService(
+        documents=SqlAlchemyDocumentRepository(engine) if engine else InMemoryDocumentRepository(),
+        assessments=assessments
+        if assessments is not None
+        else (SqlAlchemyAssessmentRepository(engine) if engine else InMemoryAssessmentRepository()),
         audit=(
             audit
             if audit is not None
