@@ -49,46 +49,75 @@ below: P1 9, P2 19, P3 8.
 
 7. **`R3-caps-untested`** (F4-04) `test_pdf_ingestion.py:96-115` — **fix** (test): no test
    exercises max_pages / max_total_chars caps. RED-first cap tests.
+   ✅ `a4ad4e8` — RED-first cap tests (total-chars had none; teeth proven by mutation check)
+
 8. **`R3-deadline-per-page-granularity`** (F4-04 `:107-131`) + **F4-05 deadline overrun ×2**
    (`pdf_extractor.py::_run_ocr_pass`) — **fix** (one family): the budget is only checked between
    pages; one huge page can overrun it. Decide the enforcement granularity (chunked checks) and
    test it.
+   ✅ `63130db` — per-page (parser atomicity) and per-candidate granularity pinned at both sites + single-page deadline test; the OCR-side skip was already tested
+
 9. **`R3-tsv-parsing-limits`** (F4-05 ×2) `tesseract_ocr_engine.py:106-135` — **fix**: TSV parse
    robustness, and zero-confidence words excluded from the mean at `:133` skew reported confidence
    upward. Pin the parse contract with tests; include (or explicitly record) excluded words.
+   ✅ `e84c0f2` — every emitted word counts in the page mean (zero confidence included); parse contract pinned (12 columns, level 5, numeric confidence — violating rows drop whole)
+
 10. **`R3-confidence-does-not-gate-merge`** (F4-05 ×2) `pdf_extractor.py` — **fix/decision**: OCR
     text replaces regardless of its confidence. Define the confidence gate (or record why the
     merge ignores it) with a test.
+   ✅ `65857fa` — decision recorded: the replace-merge ignores confidence deliberately (candidate pages have no usable native fallback; confidence surfaces downstream via report.ocr_min_confidence), pinned by test
+
 11. **`R2-duplicate-block-text`** (F4-04) `pdf_extractor.py:203-232` — **fix** (refactor):
     `block_text = " ".join(...)` computed twice per box (char-cap pass and layer-building pass).
+   ✅ `075b117` — block text computed once, paired with its box strictly
+
 12. **`R3-char-cap-excludes-separators`** (F4-04) `:201-215` — **fix or doc**: the cap counts
     block text only; the `\n` separators added to the layer are excluded from the total.
+   ✅ `a4ad4e8` — decision: the cap counts block text only; layer separators are scaffolding — documented at the site and pinned through the public interface
+
 13. **`R3-furniture-ocr-interaction`** (F4-04) `:198-201` — **fix/decision**: furniture filtering
     feeds candidate selection; a page whose kept text is only furniture becomes an OCR candidate.
+   ✅ `075b117` — decision: furniture-only pages stay OCR candidates (furniture is a text-layer classification; the OCR pass bounds the cost) — recorded and pinned by test
+
 14. **`R3-nested-table-degradation`** (F4-02) `docx_extractor.py:139-146` — **fix/decision**:
     nested-table rows silently degrade (cells join with " · "), cell structure lost with no
     record. Decide the surface (marker in the node text or metadata) and pin with a test.
+   ✅ `743207f` — nested rows keep degrading by design but each one increments report.nested_table_rows_degraded (additive, threaded through build_document_from_blocks)
+
 15. **`R3-broken-chapter-silent`** (F4-03) `epub_extractor.py:326-332` — **fix**: a broken chapter
     (InvalidValue) is silently appended to `unsupported` and the book continues; partial content
     is only visible in the unsupported list. Surface it as a distinct outcome.
+   ✅ `0ea9909` — refused chapters count in report.broken_chapters instead of vanishing into unsupported
+
 16. **`R2-endrow-convention-duplication`** (F4-03) `epub_extractor.py:236-242` — **fix**
     (refactor): `_end_row` duplicates the DOCX nested-table convention verbatim; extract the
     shared helper.
+   ✅ `8a0ceb7` — end_table_row in app/adapters/table_rows.py owns the shared convention; no behavior change (63 tests green)
+
 17. **`R2-anchor-duplication`** (F6-01) `RsvpReader.tsx:233-247` — **fix** (refactor): the
     anchor-restoration logic (version match + nodeToFrameIndex + setStartFrame) is duplicated
     between the network and offline paths.
+   ✅ `1822c31` — restoreAnchor owns the F3-05 anchor restoration for both load paths
+
 18. **`R2-opaque-logout-arg` + `R3-logout-empty-arg`** (F6-01) `LogoutButton.tsx:19-20` — **fix**
     (tiny): `logout("")` passes an opaque empty base URL; pass `API_BASE_URL`.
+   ✅ `1822c31` — logout(API_BASE_URL): the same-origin base named instead of an opaque empty string
+
 19. **`R3-download-partial-silent`** (F6-01) `offline-download.ts:36-42` — **fix**: a failure
     mid-cursor-walk propagates but the library shows a generic message; distinguish the cause.
+   ✅ `6145d87` — mid-walk content failures wrap in ContentWalkError (MaxContentPagesError passes through unwrapped) and DocumentLibrary surfaces its message
+
 20. **`R3-rescan-on-retry`** (SG-2) — **fix/decision**: the scan runs before the dedup
     confirmation, so retries rescan. Reorder (scan after confirmation) or make the scan idempotent
     per upload.
+   ✅ `193ad33` — bytes already persisted (same original_sha256) skip the rescan on a crash replay; fresh bytes always scan (ADR 0027 D4 unchanged)
+
 21. **`R2-offline-hint-condition`** (F6-01) `RsvpReader.tsx:252-257` — **fix** (refactor, small):
     the offline guidance suffix is appended on a payload-presence condition that is easy to
     misread; name it.
 
 ## Priority P3 — docs and accepts
+   ✅ `1822c31` — the offline guidance condition is named: offlineWithoutStoredCopy
 
 22. **`R3-doctype-message-precision`** (F4-02) `docx_extractor.py:80-84` — **doc**: DOCTYPE
     refusal via raw byte-scan is fine as a gate; the finding was about the message's precision.
@@ -138,4 +167,13 @@ so triage starts from the locations below. None blocks the merge.
 
 (R3-001, reliability CRITICAL at `lib/sync-store.ts:71-96`, was refuted by the refuter and is
 not an open item. Count: 27 + 10 = **37 open**.)
+- **L3** (2026-10-19) — "P2": user picked P2. All nineteen P2 findings (items 7-21) processed on
+  `feature/cleanup-round3-p2`, each behavior change RED-first: caps tests + separator-accounting
+  decision (`a4ad4e8`), deadline granularity pinned (`63130db`), block-text refactor + furniture
+  decision (`075b117`), TSV confidence mean + parse contract (`e84c0f2`), replace-merge confidence
+  decision (`65857fa`), nested-table report count (`743207f`), broken-chapter outcome + shared row
+  helper (`0ea9909`, `8a0ceb7`), web refactors (`1822c31`), download walk phase (`6145d87`),
+  crash-replay rescan skip (`193ad33`). Gates: `make ci` green (`5d6d9f5` autofix of test
+  formatting). Count: 36 - 9 (P1) - 19 (P2) = **8 open from round 3** (P3), plus the 10 F6-02
+  advisories = **18 open**.
 
