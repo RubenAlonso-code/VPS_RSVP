@@ -75,6 +75,31 @@ describe("RsvpReader", () => {
     });
   });
 
+  describe("sentence navigation (F8-01 S5)", () => {
+    // Fixture: "hola mundo, qué tal." | "todo bien?" -> sentences start at frames 0 and 4.
+    it("ArrowRight jumps to the next sentence's start", async () => {
+      await renderReadyReader();
+      const container = screen.getByTestId("rsvp-playback");
+      await act(async () => {
+        fireEvent.keyDown(container, { key: "ArrowRight" });
+      });
+      // "todo" starts the second sentence.
+      expect(screen.getByTestId("rsvp-frame").textContent).toContain("todo");
+    });
+
+    it("ArrowLeft returns to the current sentence's start, then to the previous one", async () => {
+      await renderReadyReader();
+      const container = screen.getByTestId("rsvp-playback");
+      await act(async () => {
+        fireEvent.keyDown(container, { key: "ArrowRight" }); // frame 4: "todo"
+      });
+      await act(async () => {
+        fireEvent.keyDown(container, { key: "ArrowLeft" }); // sentence start (offset 0 -> previous)
+      });
+      expect(screen.getByTestId("rsvp-frame").textContent).toContain("hola");
+    });
+  });
+
   it("reports an honest error for a document whose token list is empty", async () => {
     const { playbackTokens } = await import("@/lib/api");
     (playbackTokens as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
@@ -107,9 +132,10 @@ describe("RsvpReader", () => {
     expect(put).toBeDefined();
     const body = JSON.parse(String(put?.[1].body));
     expect(body.mode).toBe("rsvp");
-    // +10 clamps to the last frame: n2's third token.
+    // Sentence semantics (F8-01, ADR 0041 D5): ArrowRight lands on the next sentence's start —
+    // frame 4, n2's "todo" (ordinal 1; n2's ordinal 0 is "tal.", the sentence-ending token).
     expect(body.node_stable_id).toBe("n2");
-    expect(body.token_ordinal).toBe(2);
+    expect(body.token_ordinal).toBe(1);
     expect(body.version).toBe(1);
     vi.unstubAllGlobals();
   });
@@ -185,8 +211,9 @@ describe("RsvpReader", () => {
     await act(async () => {
       fireEvent.keyDown(container, { key: "ArrowRight" });
     });
-    // Seek is clamped to the plan: 6 tokens make 6 frames, so +10 lands on the last one.
-    expect(frameNumber()).toBe(6);
+    // Sentence semantics (F8-01, ADR 0041 D5): ArrowRight lands on the next sentence's start —
+    // frame 4 ("todo"), so the 1-based frame number is 5.
+    expect(frameNumber()).toBe(5);
   });
 
   it("a remapped key drives playback and the old key stops matching (F6-03 S1)", async () => {

@@ -34,6 +34,7 @@ import { ReadingPreferences } from "@/features/reader/ReadingPreferences";
 import { ThemeToggle } from "@/features/reader/ThemeToggle";
 import { t, type MessageKey } from "@/lib/i18n-core";
 import { isRtlLanguage } from "@/lib/reading-direction";
+import { nextSentenceFrame, previousSentenceFrame } from "@/lib/sentences";
 import { useUiLocale } from "@/lib/ui-locale";
 import { ReadingEventRecorder } from "@/lib/reading";
 import { ModeSwitch } from "@/features/reading/ModeSwitch";
@@ -477,9 +478,13 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
     [frameIndex, playing, send],
   );
 
-  // Space toggles; arrows seek. Bound on the container so the page never scrolls by accident.
+  // Space toggles; arrows move by sentence. Bound on the container so the page never scrolls.
   const onKeyDown = useCallback(
     (event: React.KeyboardEvent) => {
+      const plan = planRef.current;
+      if (plan === null) {
+        return; // no plan yet: nothing to navigate
+      }
       const action = actionForKey(event.key, keymap);
       if (action === null) {
         return;
@@ -492,9 +497,10 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
           start(frameIndex || startFrame);
         }
       } else if (action === "seek-forward") {
-        seek(frameIndex + 10);
+        // Sentence semantics (F8-01, ADR 0041 D5): the directional actions move by sentence.
+        seek(nextSentenceFrame(plan, frameIndex));
       } else {
-        seek(frameIndex - 10);
+        seek(previousSentenceFrame(plan, frameIndex));
       }
     },
     [frameIndex, keymap, pause, playing, seek, start, startFrame],
@@ -601,7 +607,7 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
         <button type="button" onClick={() => seek(0)} aria-label={t(locale, "reader.start")}>
           ⏮
         </button>
-        <button type="button" onClick={() => seek(frameIndex - 10)} aria-label={t(locale, "reader.back10")}>
+        <button type="button" onClick={() => seek(previousSentenceFrame(plan, frameIndex))} aria-label={t(locale, "reader.prevSentence")}>
           ◀◀
         </button>
         <button
@@ -612,7 +618,7 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
         >
           {playing ? "⏸" : "▶"}
         </button>
-        <button type="button" onClick={() => seek(frameIndex + 10)} aria-label={t(locale, "reader.forward10")}>
+        <button type="button" onClick={() => seek(nextSentenceFrame(plan, frameIndex))} aria-label={t(locale, "reader.nextSentence")}>
           ▶▶
         </button>
         <label>
