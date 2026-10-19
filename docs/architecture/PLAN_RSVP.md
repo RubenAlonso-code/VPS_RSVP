@@ -622,7 +622,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Automated rules plus keyboard, screen reader, 200%/400% zoom, reduced-motion, and high-contrast manual checks.
 - **Risks/notes:** Automated accessibility scores are insufficient; representative user evaluation is a pilot gate.
 
-## [ ] F6-04 — Add localization and language-aware processing policy
+## [x] F6-04 — Add localization and language-aware processing policy
 
 - **Objective:** Separate localized UI from language-specific tokenization/calibration.
 - **Prerequisites:** F2-02, F5-01, F6-03.
