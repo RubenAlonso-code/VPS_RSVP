@@ -612,7 +612,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Long disconnect; reordered batches; two devices; service-worker update during pending sync.
 - **Risks/notes:** Append-only events and mutable annotations require different conflict policies.
 
-## [ ] F6-03 — Complete accessibility foundation
+## [x] F6-03 — Complete accessibility foundation
 
 - **Objective:** Keep traditional reading first-class and make timed reading controllable.
 - **Prerequisites:** F3-01, F3-03.
