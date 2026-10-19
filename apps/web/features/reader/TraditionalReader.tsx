@@ -19,6 +19,7 @@ import { asCanonicalNodes, contentPage, type CanonicalNode, type ContentPageResp
 import { getDownloadedDocument } from "@/lib/offline-store";
 import { CanonicalBlock } from "@/features/reader/CanonicalBlocks";
 import { ModeSwitch } from "@/features/reading/ModeSwitch";
+import { ThemeToggle } from "@/features/reader/ThemeToggle";
 import { ReadingPreferences } from "@/features/reader/ReadingPreferences";
 import {
   loadContrast,
@@ -331,6 +332,7 @@ export function TraditionalReader({ baseUrl, documentId, initialAnchor }: Tradit
           saveFontScale(value);
         }}
       />
+      <ThemeToggle />
       <span data-testid="position-anchor" data-anchor={anchor ?? ""} hidden />
     </article>
   );

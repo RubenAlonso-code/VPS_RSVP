@@ -31,6 +31,7 @@ import {
   type FontScale,
 } from "@/lib/reader-prefs";
 import { ReadingPreferences } from "@/features/reader/ReadingPreferences";
+import { ThemeToggle } from "@/features/reader/ThemeToggle";
 import { t, type MessageKey } from "@/lib/i18n-core";
 import { isRtlLanguage } from "@/lib/reading-direction";
 import { useUiLocale } from "@/lib/ui-locale";
@@ -624,6 +625,7 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
         onContrastChange={handleContrastChange}
         onScaleChange={handleScaleChange}
       />
+      <ThemeToggle />
       <input
         type="range"
         min={0}

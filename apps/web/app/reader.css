@@ -3,7 +3,82 @@
  *
  * Deliberately plain: the design system package arrives later; these rules only give the reading
  * view its accessible default appearance (order, focus visibility, placeholders).
+ *
+ * Theme system (F8-01, ADR 0041 D7): the maqueta's palette is the reader's variable system.
+ * `prefers-color-scheme` decides by default; an explicit `data-theme` on the document element
+ * (set by ThemeToggle, persisted under `rsvp-theme`) wins until cleared.
  */
+
+:root {
+  --rsvp-bg: #f6f4ef;
+  --rsvp-surface: #ffffff;
+  --rsvp-ink: #1c1b19;
+  --rsvp-muted: #6b6862;
+  --rsvp-faint: #cfcac0;
+  --rsvp-line: #e4e0d6;
+  --rsvp-track: #e6e2d9;
+  --rsvp-pivot: #cf3426;
+  --rsvp-accent: #2f5bd3;
+  --rsvp-accent-ink: #ffffff;
+  --rsvp-hl: #fde9c4;
+  --rsvp-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.06);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --rsvp-bg: #131311;
+    --rsvp-surface: #1c1b19;
+    --rsvp-ink: #ecebe5;
+    --rsvp-muted: #9a968d;
+    --rsvp-faint: #4a4741;
+    --rsvp-line: #2b2a26;
+    --rsvp-track: #2d2c28;
+    --rsvp-pivot: #ff6a58;
+    --rsvp-accent: #86a2ff;
+    --rsvp-accent-ink: #0e1122;
+    --rsvp-hl: #4a3a17;
+    --rsvp-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --rsvp-bg: #131311;
+  --rsvp-surface: #1c1b19;
+  --rsvp-ink: #ecebe5;
+  --rsvp-muted: #9a968d;
+  --rsvp-faint: #4a4741;
+  --rsvp-line: #2b2a26;
+  --rsvp-track: #2d2c28;
+  --rsvp-pivot: #ff6a58;
+  --rsvp-accent: #86a2ff;
+  --rsvp-accent-ink: #0e1122;
+  --rsvp-hl: #4a3a17;
+  --rsvp-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
+  color-scheme: dark;
+}
+
+body {
+  background: var(--rsvp-bg);
+  color: var(--rsvp-ink);
+}
+
+.rsvp-theme-toggle {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--rsvp-line);
+  background: var(--rsvp-surface);
+  color: inherit;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.rsvp-theme-toggle:hover {
+  border-color: var(--rsvp-faint);
+}
 
 .rsvp-page {
   max-width: 46rem;
@@ -25,7 +100,7 @@
 }
 
 .rsvp-library-row {
-  border-bottom: 1px solid #ddd;
+  border-bottom: 1px solid var(--rsvp-line);
 }
 
 .rsvp-library-link {
@@ -39,7 +114,7 @@
 
 .rsvp-library-link:hover,
 .rsvp-library-link:focus-visible {
-  background: #f4f4f5;
+  background: var(--rsvp-hl);
 }
 
 .rsvp-library-title {

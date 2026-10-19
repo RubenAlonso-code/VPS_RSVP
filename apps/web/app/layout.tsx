@@ -27,7 +27,17 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="es">
+    <html lang="es" suppressHydrationWarning>
+      <head>
+        {/* Theme pre-paint (F8-01, ADR 0041 D7): a stored choice is applied before first paint so
+            the page never flashes the wrong scheme. No stored choice: the CSS media query rules. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{var t=localStorage.getItem('rsvp-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}",
+          }}
+        />
+      </head>
       <body>
         <UiLocaleProvider>
           {children}
