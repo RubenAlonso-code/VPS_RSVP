@@ -121,14 +121,24 @@ below: P1 9, P2 19, P3 8.
 
 22. **`R3-doctype-message-precision`** (F4-02) `docx_extractor.py:80-84` — **doc**: DOCTYPE
     refusal via raw byte-scan is fine as a gate; the finding was about the message's precision.
+   ✅ `5e57be5` — the conservative pre-parse byte-scan keeps its posture; the message now says what was seen (a DOCTYPE byte sequence) instead of "declares"
+
 23. **`R3-test-inline-imports`** (F4-03) `test_epub_ingestion.py:44-52` — **accept/doc**: long
     inline import block instead of shared helpers; style-level.
+   ✅ `e0e2f12` — accepted: each integration test file stays self-contained; the choice is recorded at the import block with the extract-only-if-duplicated rule
+
 24. **`R3-cid-floor-calibration-notes`** (F4-05 ×2) `pdf_extractor.py:49` — **doc**: document the
     garbage-fraction floor calibration rationale at the site.
+   ✅ `f558949` — the numeric calibration (garbage ~1.0, stray glyph ~0.08, floor 0.5) now lives in ADR 0025 D5 too; cid_fraction's docstring points at the constant's rationale
+
 25. **`R2-cid-literal-count`** (F4-04) `:117-119` — **fix** (refactor, small): the cid-marker
     count derives from literal occurrences in the stripped line text inside the layout walk.
+   ✅ `d2d5946` — the count derives from the stripped line text (the layer's own text) via _count_cid_rendering; pdfminer's trailing newline no longer inflates usable_chars
+
 26. **`R2-deadline-scope`** (F4-04) `:70-74` — **doc/refactor**: the extraction deadline's
     ownership/scope is unclear at the `_Page`/`_collect_pages` boundary; name the owner.
+   ✅ `19e52bf` — ownership named at both sites: extract computes the one container-wide budget; _collect_pages only enforces it at page boundaries; _Page records none
+
 27. **`R3-offline-version-anchor`** (F6-01) `TraditionalReader.tsx:86-99` — **doc/decision**: the
     offline render leaves versionId null, so `?at=` anchors cannot pin a version offline; either
     document the limitation or store the version with the payload.
@@ -176,4 +186,11 @@ not an open item. Count: 27 + 10 = **37 open**.)
   crash-replay rescan skip (`193ad33`). Gates: `make ci` green (`5d6d9f5` autofix of test
   formatting). Count: 36 - 9 (P1) - 19 (P2) = **8 open from round 3** (P3), plus the 10 F6-02
   advisories = **18 open**.
+   ✅ `f0e9c36` — fixed rather than documented: the payload carries version_id, the validator normalizes pre-field payloads to null, and TraditionalReader's offline fallback pins anchors against it
+- **L4** (2026-10-19) — "P3": user picked P3. All eight P3 findings (items 22-27; finding 24
+  counted twice) processed on `feature/cleanup-round3-p3`: two docs on the PDF extractor
+  (`f558949`, `19e52bf`), one on the DOCX message (`5e57be5`), one accepted-and-recorded test
+  style (`e0e2f12`), one small refactor of the cid count (`d2d5946`), and one real fix — offline
+  payloads now carry version_id so `?at=` anchors pin offline (`f0e9c36`). Gates: `make ci`
+  green. Count: 18 - 8 = **10 open** (the F6-02 native-review advisories only).
 
