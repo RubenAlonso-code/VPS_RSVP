@@ -312,8 +312,18 @@ def _tsv_row(level: str, block: int, par: int, line: int, conf: str, word: str) 
 def _tsv_bytes(rows: list[str]) -> bytes:
     header = "\t".join(
         [
-            "level", "page_num", "block_num", "par_num", "line_num",
-            "left", "top", "width", "height", "extra", "conf", "text",
+            "level",
+            "page_num",
+            "block_num",
+            "par_num",
+            "line_num",
+            "left",
+            "top",
+            "width",
+            "height",
+            "extra",
+            "conf",
+            "text",
         ]
     )
     return ("\n".join([header, *rows]) + "\n").encode()
