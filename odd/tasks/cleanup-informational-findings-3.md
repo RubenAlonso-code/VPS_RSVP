@@ -193,4 +193,7 @@ not an open item. Count: 27 + 10 = **37 open**.)
   style (`e0e2f12`), one small refactor of the cid count (`d2d5946`), and one real fix — offline
   payloads now carry version_id so `?at=` anchors pin offline (`f0e9c36`). Gates: `make ci`
   green. Count: 18 - 8 = **10 open** (the F6-02 native-review advisories only).
+- **L5** (2026-10-19) — "F6-02 Los 10 avisos": the ten F6-02 advisories closed in
+  `cleanup-informational-findings-4.md` (commits `53ad65e`, `5c6813b`, `3ad9d18`).
+  Count: 10 - 10 = **0 open** — the informational backlog is empty.
 
