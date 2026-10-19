@@ -236,6 +236,10 @@ class PdfExtractor:
 
         # Candidates (F4-04 D7): pages with no kept native text or whose reading is mostly glyph
         # soup. This list is the audit trail; the OCR pass below may read, fail, or skip each one.
+        # Furniture-only pages are deliberately candidates too (round-3 finding 13 decision):
+        # furniture is a text-layer classification, and the raster page behind a furniture-only
+        # text layer may still hold real content; the OCR pass bounds the cost (budget, deadline,
+        # explicit skip accounting). Pinned by test_furniture_only_pages_are_ocr_candidates.
         ocr_candidates = [
             page.index for page in pages if not kept_by_page[page.index] or page.cid_fraction > _CID_RATIO_FLOOR
         ]
@@ -271,15 +275,13 @@ class PdfExtractor:
             # The cap counts block text only: the newline separators appended between layer
             # blocks are layout scaffolding, not content (round-3 finding 12 decision; pinned by
             # test_char_cap_counts_block_text_not_layer_separators).
-            for box in kept_boxes:
-                block_text = " ".join(line.text for line in box)
-                total_chars += len(block_text)
+            block_texts = [" ".join(line.text for line in box) for box in kept_boxes]
+            total_chars += sum(len(text) for text in block_texts)
             if total_chars > self._limits.max_total_chars:
                 raise InvalidValue(
                     f"archive rejected: extracted characters exceed the cap of {self._limits.max_total_chars}"
                 )
-            for box in kept_boxes:
-                block_text = " ".join(line.text for line in box)
+            for box, block_text in zip(kept_boxes, block_texts, strict=True):
                 start = layer_bytes
                 byte_length = len(block_text.encode("utf-8"))
                 layer_parts.append(block_text)

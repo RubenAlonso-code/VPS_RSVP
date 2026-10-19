@@ -173,6 +173,21 @@ def test_char_cap_counts_block_text_not_layer_separators() -> None:
     assert PdfExtractor(limits=PdfLimits(max_total_chars=total)).extract(VALID_PDF).document is not None
 
 
+def test_furniture_only_pages_are_ocr_candidates() -> None:
+    """Decision for finding 13 (round 3): furniture is a text-layer classification; a page whose
+    native text is entirely furniture keeps OCR candidacy — the raster page behind it may hold
+    real content, and the OCR pass bounds the cost (budget, deadline, skip accounting)."""
+    furniture_pdf = _pdf(
+        [
+            [(FURNITURE_TEXT, 11.0)],
+            [(FURNITURE_TEXT, 11.0)],
+        ]
+    )
+    result = PdfExtractor().extract(furniture_pdf)
+    assert result.document.nodes == ()
+    assert result.report.ocr_candidate_pages == (1, 2)
+
+
 def test_binary_router_passes_configured_pdf_limits_to_the_pdf_route() -> None:
     """The router configures the PDF adapter like its siblings: a caller's PdfLimits is honored,
     not silently dropped in favor of adapter defaults (review finding R2/R3, F4-04)."""
