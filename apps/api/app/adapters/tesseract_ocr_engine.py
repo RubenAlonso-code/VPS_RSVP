@@ -132,7 +132,10 @@ class TesseractCliOcrEngine:
                 continue
             if confidence < 0.0:
                 confidence = 0.0
-            if confidence > 0.0 and word.strip():
+            # Finding 9 (round 3): every non-empty emitted word is content, so its confidence
+            # belongs in the page mean — a zero-confidence word excluded from the mean skews the
+            # reported confidence upward while its text is still used.
+            if word.strip():
                 confidences.append(confidence / 100.0)
             key = (int(block), int(par), int(line))
             if key != current_key:

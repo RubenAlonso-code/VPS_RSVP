@@ -22,6 +22,7 @@ Run with: `PYTHONPATH=apps/api .venv/bin/python -m pytest apps/api/tests/test_oc
 from __future__ import annotations
 
 import shutil
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -284,3 +285,65 @@ def test_report_fields_are_additive_for_older_callers() -> None:
 def _unused(*args: Any, **kwargs: Any) -> None:  # pragma: no cover - typing helper only
     """Placeholder keeping OcrEngine imported for isinstance checks in future adapters."""
     _ = (OcrEngine, args, kwargs)
+
+
+# ------------------------------------------------------------------------ TSV parse contract
+
+
+def _tsv_row(level: str, block: int, par: int, line: int, conf: str, word: str) -> str:
+    """One 12-column TSV data row: conf at index 10, the word at index 11."""
+    return f"{level}\t1\t{block}\t{par}\t{line}\t0\t0\t10\t10\t0\t{conf}\t{word}"
+
+
+def _tsv_bytes(rows: list[str]) -> bytes:
+    header = "\t".join(
+        [
+            "level", "page_num", "block_num", "par_num", "line_num",
+            "left", "top", "width", "height", "extra", "conf", "text",
+        ]
+    )
+    return ("\n".join([header, *rows]) + "\n").encode()
+
+
+def _stubbed_tsv_engine(monkeypatch: pytest.MonkeyPatch, rows: list[str]) -> TesseractCliOcrEngine:
+    monkeypatch.setattr(shutil, "which", lambda name: "/usr/bin/tesseract")
+    monkeypatch.setattr(
+        tesseract_ocr_engine.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(stdout=_tsv_bytes(rows)),
+    )
+    return TesseractCliOcrEngine()
+
+
+def test_zero_confidence_words_count_in_the_page_mean(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Finding 9 (round 3): a word the engine emitted with zero confidence is still content;
+    excluding it from the mean skews the page confidence upward. The mean covers every
+    non-empty emitted word, zero confidence included."""
+    engine = _stubbed_tsv_engine(
+        monkeypatch,
+        [
+            _tsv_row("5", 1, 1, 1, "80.0", "hola"),
+            _tsv_row("5", 1, 1, 1, "0.0", "mundo"),
+        ],
+    )
+    reading = engine.recognize_page(b"fake png", "eng")
+    assert reading.text == "hola mundo"
+    assert reading.confidence == pytest.approx(0.4)
+
+
+def test_tsv_rows_violating_the_parse_contract_are_skipped_whole(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Finding 9 (round 3): a row is usable only at word level 5 with 12 columns and a numeric
+    confidence; violating rows are dropped whole — words included, never half-parsed."""
+    bad_eleven_columns = "\t".join(["5", "1", "1", "1", "1", "0", "0", "10", "10", "0", "70.0"])
+    engine = _stubbed_tsv_engine(
+        monkeypatch,
+        [
+            bad_eleven_columns,
+            _tsv_row("4", 1, 1, 1, "70.0", "nolevel"),
+            _tsv_row("5", 1, 1, 1, "not-a-number", "mala"),
+            _tsv_row("5", 1, 1, 1, "90.0", "buena"),
+        ],
+    )
+    reading = engine.recognize_page(b"fake png", "eng")
+    assert reading.text == "buena"
+    assert reading.confidence == pytest.approx(0.9)
