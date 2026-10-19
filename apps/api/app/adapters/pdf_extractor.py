@@ -104,9 +104,11 @@ class _Page:
 def _collect_pages(data: bytes, limits: PdfLimits, deadline: float) -> list[_Page]:
     """Walk the PDF layout, page by page, under the page cap and the wall-clock deadline.
 
-    Enforcement granularity (round-3 finding 8 decision): the page. pdfminer parses a page
-    atomically, so within-page interruption is not available; the per-boundary check is the
-    contract (pinned by test_deadline_trips_even_for_a_single_page).
+    Deadline ownership (round-3 finding 26): the caller — `extract` — computes the one
+    container-wide budget; this function only enforces it at page boundaries, and `_Page`
+    records no deadline of its own. Enforcement granularity (round-3 finding 8 decision): the
+    page. pdfminer parses a page atomically, so within-page interruption is not available; the
+    per-boundary check is the contract (pinned by test_deadline_trips_even_for_a_single_page).
     """
     pages: list[_Page] = []
     laparams = LAParams(line_margin=0.3, char_margin=2.0, word_margin=0.1, boxes_flow=None)
@@ -236,6 +238,8 @@ class PdfExtractor:
         if normalized != PDF_CONTENT_TYPE:
             raise InvalidValue(f"content type {content_type!r} is not the PDF media type")
         deadline = time.monotonic() + self._limits.deadline_seconds
+        # extract owns the container-wide extraction budget (round-3 finding 26): _collect_pages
+        # enforces it at page boundaries; nothing downstream re-derives it.
         pages = _collect_pages(data, self._limits, deadline)
 
         all_sizes = [line.size for page in pages for line in page.lines]
