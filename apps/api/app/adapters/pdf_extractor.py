@@ -140,8 +140,9 @@ def _collect_pages(data: bytes, limits: PdfLimits, deadline: float) -> list[_Pag
                     box.append(
                         _Line(text=text, size=size, x0=line.bbox[0], y0=line.bbox[1], x1=line.bbox[2], y1=line.bbox[3])
                     )
-                    page.usable_chars += len(_CID_PATTERN.sub("", raw))
-                    page.cid_markers += len(_CID_PATTERN.findall(raw))
+                    usable, markers = _count_cid_rendering(text)
+                    page.usable_chars += usable
+                    page.cid_markers += markers
                 if box:
                     page.boxes.append(box)
             pages.append(page)
@@ -154,6 +155,17 @@ def _collect_pages(data: bytes, limits: PdfLimits, deadline: float) -> list[_Pag
 
 # Unmapped-glyph rendering, shared by the quality metric and its counters.
 _CID_PATTERN = re.compile(r"\(cid:\d+\)")
+
+
+def _count_cid_rendering(text: str) -> tuple[int, int]:
+    """One line's (usable_chars, cid_markers) contribution (round-3 finding 25).
+
+    The metric derives from literal `(cid:N)` occurrences in the line's stripped text - the same
+    text the layer keeps, without pdfminer's trailing newline inflating the usable count. Any
+    literal look-alike in real content counts as a marker too: the accepted conservatism of the
+    metric (ADR 0025).
+    """
+    return len(_CID_PATTERN.sub("", text)), len(_CID_PATTERN.findall(text))
 
 
 def _furniture_texts(pages: list[_Page]) -> frozenset[str]:
