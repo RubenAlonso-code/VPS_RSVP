@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { logout } from "@/lib/api";
 import { wipeOfflineStore } from "@/lib/offline-store";
+import { wipeSyncStore } from "@/lib/sync-store";
 
 import { LogoutButton } from "./LogoutButton";
 
@@ -30,6 +31,12 @@ vi.mock("@/lib/api", () => ({
   }),
 }));
 
+vi.mock("@/lib/sync-store", () => ({
+  wipeSyncStore: vi.fn(async () => {
+    order.push("sync-store");
+  }),
+}));
+
 const push = vi.fn();
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push }),
@@ -41,11 +48,11 @@ describe("LogoutButton", () => {
     push.mockClear();
   });
 
-  it("wipes the offline store, then the SW caches, then calls the logout API", async () => {
+  it("wipes the offline store, then the sync queue, then the SW caches, then calls the logout API", async () => {
     const user = userEvent.setup();
     render(<LogoutButton />);
     await user.click(screen.getByRole("button", { name: "Salir" }));
-    expect(order).toEqual(["offline-store", "sw-caches", "api-logout"]);
+    expect(order).toEqual(["offline-store", "sync-store", "sw-caches", "api-logout"]);
   });
 
   it("navigates to the login page after the wipe completes", async () => {

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { FLUSH_BACKOFF_MS, ReadingEventRecorder } from "./reading";
+import { FLUSH_BACKOFF_MS, ReadingEventRecorder, type ReadingRecorderOptions } from "./reading";
 
 const DOCUMENT = "doc-1";
 const SESSION = "session-1";
@@ -20,7 +20,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function recorder(postBatch: (documentId: string, body: unknown) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>, overrides = {}) {
+function recorder(postBatch: (documentId: string, body: unknown) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>, overrides: Partial<ReadingRecorderOptions> = {}) {
   return new ReadingEventRecorder({
     documentId: DOCUMENT,
     sessionId: SESSION,
@@ -82,6 +82,32 @@ describe("ReadingEventRecorder", () => {
     await vi.advanceTimersByTimeAsync(FLUSH_BACKOFF_MS);
     await vi.waitFor(() => expect(calls).toHaveLength(2));
     expect(calls[1].body.events.map((e) => e.id)).toEqual(calls[0].body.events.map((e) => e.id));
+  });
+
+  it("hands a retryably-failed batch to the durable capture (F6-02): a reload cannot lose it", async () => {
+    const captured: string[][] = [];
+    const r = recorder(async () => ({ ok: false, status: 503, json: async () => ({}) }), {
+      batchSize: 2,
+      onDurableCapture: (events) => captured.push(events.map((e) => e.id)),
+    });
+    r.record("playback_started");
+    r.record("playback_paused");
+    await vi.waitFor(() => expect(captured).toHaveLength(1));
+    expect(captured[0]).toHaveLength(2);
+    r.dispose();
+  });
+
+  it("does not durably capture a 4xx contract error: those are dropped on purpose", async () => {
+    const captured: string[][] = [];
+    const r = recorder(async () => ({ ok: false, status: 422, json: async () => ({}) }), {
+      batchSize: 2,
+      onDurableCapture: (events) => captured.push(events.map((e) => e.id)),
+    });
+    r.record("playback_started");
+    r.record("playback_paused");
+    await vi.advanceTimersByTimeAsync(FLUSH_BACKOFF_MS);
+    expect(captured).toEqual([]);
+    r.dispose();
   });
 
   it("dispose cancels a scheduled retry: no flush fires afterwards", async () => {

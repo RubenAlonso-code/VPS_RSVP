@@ -22,7 +22,10 @@ import { ReadingEventRecorder } from "@/lib/reading";
 import { ModeSwitch } from "@/features/reading/ModeSwitch";
 import { frameToNodeAnchor, nodeToFrameIndex } from "@/features/reading/mode-sync";
 import { csrfWriteHeaders } from "@/lib/config";
+import { ensureDeviceId } from "@/lib/device";
 import { getDownloadedDocument } from "@/lib/offline-store";
+import { persistPositionResilient } from "@/lib/position-persist";
+import { enqueueSyncMutation } from "@/lib/sync-store";
 import { SchedulerCore } from "@/workers/scheduler-core";
 
 export interface RsvpReaderProps {
@@ -288,10 +291,27 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
     if (playback.kind !== "ready") {
       return;
     }
+    const sessionId = crypto.randomUUID();
     const recorder = new ReadingEventRecorder({
       documentId,
-      sessionId: crypto.randomUUID(),
+      sessionId,
       deviceId: ensureDeviceId(),
+      // F6-02 (ADR 0035 D2): a retryably-failed batch is captured durably, keyed by each
+      // event's own id — the server dedups on it, so the in-memory retry and the queue drain
+      // can both deliver without duplicating (S2).
+      onDurableCapture: (events) => {
+        void (async () => {
+          for (const event of events) {
+            await enqueueSyncMutation({
+              client_mutation_id: event.id,
+              device_id: ensureDeviceId(),
+              kind: "reading-event",
+              payload: { document_id: documentId, session_id: sessionId, event } as unknown as Record<string, unknown>,
+              created_at: event.occurred_at,
+            });
+          }
+        })();
+      },
     });
     recorderRef.current = recorder;
     const onHide = () => void recorder.flush();
@@ -315,7 +335,9 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
     trackEndedRef.current = () => trackEvent("playback_ended");
   });
 
-  // Persist the resumable position (F3-04): best-effort, never blocks playback.
+  // Persist the resumable position (F3-04): best-effort, never blocks playback. A failed PUT is
+  // captured durably (F6-02): the sync loop replays it on reconnect, so an offline moment never
+  // loses the position.
   const persistPosition = useCallback(
     (index: number) => {
       const plan = planRef.current;
@@ -326,18 +348,33 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
       if (anchor === null) {
         return;
       }
-      void fetch(`/api/v1/documents/${encodeURIComponent(documentId)}/reading/position`, {
-        method: "PUT",
-        headers: csrfWriteHeaders({ "Content-Type": "application/json" }),
-        credentials: "include",
-        body: JSON.stringify({
-          device_id: ensureDeviceId(),
-          version: versionRef.current ?? 1,
-          node_stable_id: anchor,
-          token_ordinal: plan.frames[Math.min(index, plan.frames.length - 1)].tokens[0].ordinal,
-          mode: "rsvp",
-        }),
-      }).catch(() => undefined);
+      void persistPositionResilient(
+        {
+          documentId,
+          body: {
+            device_id: ensureDeviceId(),
+            version: versionRef.current ?? 1,
+            node_stable_id: anchor,
+            token_ordinal: plan.frames[Math.min(index, plan.frames.length - 1)].tokens[0].ordinal,
+            mode: "rsvp",
+          },
+        },
+        {
+          post: async (body) => {
+            const response = await fetch(`/api/v1/documents/${encodeURIComponent(documentId)}/reading/position`, {
+              method: "PUT",
+              headers: csrfWriteHeaders({ "Content-Type": "application/json" }),
+              credentials: "include",
+              body: JSON.stringify(body),
+            });
+            if (!response.ok) {
+              throw new Error(`position persist failed (${response.status})`);
+            }
+          },
+          enqueue: enqueueSyncMutation,
+          newId: () => crypto.randomUUID(),
+        },
+      ).catch(() => undefined); // playback is never blocked by persistence (F3-04)
     },
     [documentId],
   );
@@ -531,24 +568,4 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
       />
     </div>
   );
-}
-
-/** A stable per-device identifier in localStorage; opaque to the server (F3-04). Storage can be
- * unavailable (private mode, disabled): an in-memory fallback keeps the session working, with the
- * honest cost that the identity does not survive a reload (review advisory localstorage-guard). */
-let memoryDeviceId: string | null = null;
-export function ensureDeviceId(): string {
-  const key = "rsvp.device_id";
-  try {
-    const existing = localStorage.getItem(key);
-    if (existing !== null) {
-      return existing;
-    }
-    const created = crypto.randomUUID();
-    localStorage.setItem(key, created);
-    return created;
-  } catch {
-    memoryDeviceId ??= crypto.randomUUID();
-    return memoryDeviceId;
-  }
 }

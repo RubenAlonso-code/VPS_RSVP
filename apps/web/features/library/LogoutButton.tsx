@@ -5,6 +5,7 @@ import { useCallback, useState } from "react";
 
 import { logout } from "@/lib/api";
 import { wipeOfflineStore, wipeServiceWorkerCaches } from "@/lib/offline-store";
+import { wipeSyncStore } from "@/lib/sync-store";
 
 /**
  * The account exit (F6-01, ADR 0034 D6): sign out wipes local state before clearing the session —
@@ -22,6 +23,7 @@ export function LogoutButton() {
     setError(null);
     try {
       await wipeOfflineStore();
+      await wipeSyncStore(); // the pending-mutation queue is local state too (F6-01 D6, F6-02)
       await wipeServiceWorkerCaches();
       await logout("");
       router.push("/login");

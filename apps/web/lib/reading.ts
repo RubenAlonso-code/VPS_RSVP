@@ -39,6 +39,10 @@ export interface ReadingRecorderOptions {
   flushIntervalMs?: number;
   /** Injected for tests; defaults to `fetch` against the same origin. */
   postBatch?: (documentId: string, body: unknown) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
+  /** Called with the batch's events when a flush fails retryably (F6-02, ADR 0035 D2): the wiring
+   * enqueues them durably so a reload or a service-worker update cannot lose them. Not called for
+   * 4xx contract errors, which are dropped on purpose. */
+  onDurableCapture?: (events: QueuedEvent[]) => void;
   /** Injected clock for tests. */
   now?: () => number;
 }
@@ -120,13 +124,16 @@ export class ReadingEventRecorder {
         this.buffer = this.buffer.filter((event) => !done.has(event.id));
         this.retryDelay = FLUSH_BACKOFF_MS;
       } else if (response.status >= 500 || response.status === 0) {
-        // Transport/server failure: keep everything, back off, retry.
+        // Transport/server failure: keep everything, back off, retry — and hand the events to the
+        // durable capture so an unload during a long disconnect cannot lose them (F6-02).
+        this.options.onDurableCapture?.(batch);
         this.scheduleRetry();
       } else {
         // A 4xx is a real contract error: dropping avoids an endless retry of a bad batch.
         this.buffer = [];
       }
     } catch {
+      this.options.onDurableCapture?.(batch);
       this.scheduleRetry();
     } finally {
       this.flushing = false;
