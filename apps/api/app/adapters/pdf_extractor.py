@@ -263,6 +263,9 @@ class PdfExtractor:
                 )
                 continue
             kept_boxes = kept_by_page[page.index]
+            # The cap counts block text only: the newline separators appended between layer
+            # blocks are layout scaffolding, not content (round-3 finding 12 decision; pinned by
+            # test_char_cap_counts_block_text_not_layer_separators).
             for box in kept_boxes:
                 block_text = " ".join(line.text for line in box)
                 total_chars += len(block_text)

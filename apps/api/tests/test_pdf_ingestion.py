@@ -148,6 +148,23 @@ def test_page_cap_is_enforced() -> None:
         PdfExtractor(limits=PdfLimits(max_pages=1)).extract(VALID_PDF)
 
 
+def test_total_chars_cap_is_enforced() -> None:
+    """A container whose extracted characters exceed the cap is refused (finding 7, round 3)."""
+    with pytest.raises(InvalidValue, match="extracted characters exceed the cap"):
+        PdfExtractor(limits=PdfLimits(max_total_chars=50)).extract(VALID_PDF)
+
+
+def test_char_cap_counts_block_text_not_layer_separators() -> None:
+    """Decision for finding 12 (round 3): the cap bounds the sum of block texts; the newline
+    separators the extractor appends between layer blocks are layout scaffolding, not content,
+    so they are not counted. A cap exactly equal to the block-text total must be accepted — it
+    would be refused if separators were part of the accounting."""
+    document = PdfExtractor().extract(VALID_PDF).document
+    total = sum(len(node.original_text) for node in document.nodes)
+    assert total > 0
+    assert PdfExtractor(limits=PdfLimits(max_total_chars=total)).extract(VALID_PDF).document is not None
+
+
 def test_binary_router_passes_configured_pdf_limits_to_the_pdf_route() -> None:
     """The router configures the PDF adapter like its siblings: a caller's PdfLimits is honored,
     not silently dropped in favor of adapter defaults (review finding R2/R3, F4-04)."""
