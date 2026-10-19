@@ -134,4 +134,24 @@ describe("SyncLoop", () => {
     expect(unsubscribeOnline).toHaveBeenCalled();
     expect(cancelInterval).toHaveBeenCalled();
   });
+
+  it("a rejecting confirm never wedges the loop: syncing resets (S7)", async () => {
+    // A storage failure between drain and confirm must not leave `syncing` stuck true — the
+    // queue is durable and the next trigger retries, so the loop must always settle.
+    const onStateChange = vi.fn();
+    const loop = new SyncLoop(
+      deps({
+        loadQueue: vi.fn(async () => [queued("mut-1")]),
+        send: vi.fn(async () => ({ ok: true }) as SyncSendOutcome),
+        confirm: vi.fn(async () => {
+          throw new Error("indexedDB write failed");
+        }),
+        onStateChange,
+      }),
+    );
+    loop.start();
+    await flushMicrotasks();
+    const finalState = onStateChange.mock.calls.at(-1)![0];
+    expect(finalState.syncing).toBe(false);
+  });
 });

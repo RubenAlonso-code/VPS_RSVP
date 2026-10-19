@@ -94,13 +94,23 @@ export async function enqueueSyncMutation(
   return { mutation: result.mutation, dropped: result.dropped };
 }
 
-export async function confirmSyncMutation(clientMutationId: string): Promise<boolean> {
+/**
+ * Discard and confirm remove the same row locally (ADR 0035): the loop confirms a mutation the
+ * server accepted; the user discards one that keeps failing. The alias states the caller's
+ * intent (S5) instead of both call sites reading as "confirm".
+ */
+export async function removeSyncMutation(clientMutationId: string): Promise<boolean> {
   const { removed } = confirmMutation(await listSyncMutations(), clientMutationId);
   if (!removed) return false;
   await runInTransaction("readwrite", (store) => {
     store.delete(clientMutationId);
   });
   return true;
+}
+
+/** The loop-side name for the same removal, used after a successful send. */
+export async function confirmSyncMutation(clientMutationId: string): Promise<boolean> {
+  return removeSyncMutation(clientMutationId);
 }
 
 /** The logout wipe (F6-01 D6) clears the queue too: local state leaves with the session. */

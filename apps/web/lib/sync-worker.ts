@@ -8,6 +8,7 @@
  * stays queued with its reason — visible, retried on the next drain, never silently dropped
  * (S4, ADR 0035 D6).
  */
+import { csrfWriteHeaders } from "./config";
 import { flushBatchForDevice, type QueuedMutation } from "./sync-store-core";
 
 export type SyncSendOutcome = { ok: true } | { ok: false; reason: string };
@@ -35,7 +36,18 @@ export async function drainDeviceQueue(
   const confirmedIds: string[] = [];
   const failed: { client_mutation_id: string; reason: string }[] = [];
   for (const mutation of batch) {
-    const outcome = await send(mutation);
+    let outcome: SyncSendOutcome;
+    try {
+      outcome = await send(mutation);
+    } catch (error) {
+      // fetch rejects (TypeError) on network failure — the normal offline case (S7/S10). That
+      // degrades to the same failed outcome as a non-ok response; it must never escape, or the
+      // loop wedges with `syncing` stuck on.
+      outcome = {
+        ok: false,
+        reason: `send failed (${error instanceof Error ? error.message : String(error)})`,
+      };
+    }
     if (outcome.ok) {
       confirmedIds.push(mutation.client_mutation_id);
       continue;
@@ -48,4 +60,63 @@ export async function drainDeviceQueue(
   const confirmed = new Set(confirmedIds);
   const remaining = queue.filter((m) => !confirmed.has(m.client_mutation_id));
   return { confirmedIds, failed, remaining };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+/**
+ * The F3-04 endpoint mapping for queued mutations (moved here from use-sync-loop so it can be
+ * decision-tested): reading-event batches POST to the events endpoint, position mutations PUT
+ * to the position endpoint. Cookie-authenticated writes echo the CSRF token (S6) — the
+ * backend's `WriterDep` refuses them with 403 otherwise — and a malformed stored payload
+ * degrades to a failed outcome instead of touching the network with a garbage URL (S2).
+ */
+export async function sendMutation(
+  mutation: QueuedMutation,
+  fetchImpl: typeof fetch = globalThis.fetch,
+): Promise<SyncSendOutcome> {
+  const payload = mutation.payload;
+  if (mutation.kind === "reading-event") {
+    const documentId = payload.document_id;
+    const sessionId = payload.session_id;
+    if (
+      typeof documentId !== "string" ||
+      documentId === "" ||
+      typeof sessionId !== "string" ||
+      sessionId === "" ||
+      !isRecord(payload.event)
+    ) {
+      return { ok: false, reason: "malformed reading-event payload" };
+    }
+    const response = await fetchImpl(
+      `/api/v1/documents/${encodeURIComponent(documentId)}/reading/events`,
+      {
+        method: "POST",
+        headers: csrfWriteHeaders({ "Content-Type": "application/json" }),
+        credentials: "include",
+        body: JSON.stringify({
+          session_id: sessionId,
+          device_id: mutation.device_id,
+          events: [payload.event],
+        }),
+      },
+    );
+    return response.ok ? { ok: true } : { ok: false, reason: `events POST failed (${response.status})` };
+  }
+  const documentId = payload.document_id;
+  if (typeof documentId !== "string" || documentId === "" || !isRecord(payload.position)) {
+    return { ok: false, reason: "malformed position payload" };
+  }
+  const response = await fetchImpl(
+    `/api/v1/documents/${encodeURIComponent(documentId)}/reading/position`,
+    {
+      method: "PUT",
+      headers: csrfWriteHeaders({ "Content-Type": "application/json" }),
+      credentials: "include",
+      body: JSON.stringify(payload.position),
+    },
+  );
+  return response.ok ? { ok: true } : { ok: false, reason: `position PUT failed (${response.status})` };
 }

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { FLUSH_BACKOFF_MS, ReadingEventRecorder, type ReadingRecorderOptions } from "./reading";
+import { defaultPostBatch, FLUSH_BACKOFF_MS, ReadingEventRecorder, type ReadingRecorderOptions } from "./reading";
 
 const DOCUMENT = "doc-1";
 const SESSION = "session-1";
@@ -163,5 +163,26 @@ describe("ReadingEventRecorder", () => {
     await vi.waitFor(() => expect(calls).toHaveLength(1));
     await vi.advanceTimersByTimeAsync(60_000);
     expect(calls).toHaveLength(1); // no retry storm
+  });
+});
+
+describe("defaultPostBatch (S6)", () => {
+  it("carries the CSRF header from the cookie jar on the events POST", async () => {
+    // The backend's WriterDep refuses cookie-session POSTs without X-CSRF-Token (403), so the
+    // online flush must echo the token exactly like the sync loop's drain does.
+    document.cookie = "rsvp_csrf=reader-token; path=/";
+    const calls: { url: string; init: RequestInit }[] = [];
+    const fake = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(input), init: init ?? {} });
+      return { ok: true, status: 200 } as Response;
+    }) as typeof fetch;
+    vi.stubGlobal("fetch", fake);
+    try {
+      await defaultPostBatch("doc-1", { session_id: "s-1", device_id: "d-1", events: [] });
+      expect(calls[0].url).toContain("/reading/events");
+      expect((calls[0].init.headers as Record<string, string>)["X-CSRF-Token"]).toBe("reader-token");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -70,14 +70,21 @@ export class SyncLoop {
     this.failures = [];
     this.emit();
     void (async () => {
-      const result = await drainDeviceQueue(this.queue, this.deps.deviceId, this.deps.send);
-      for (const id of result.confirmedIds) {
-        await this.deps.confirm(id);
+      try {
+        const result = await drainDeviceQueue(this.queue, this.deps.deviceId, this.deps.send);
+        for (const id of result.confirmedIds) {
+          await this.deps.confirm(id);
+        }
+        this.queue = result.remaining;
+        this.failures = result.failed;
+      } catch {
+        // A rejecting dependency (a storage failure between drain and confirm) must never wedge
+        // the loop (S7): the queue is durable and confirmed-but-unconfirmed sends replay
+        // harmlessly (the server dedups on client IDs), so the next trigger retries.
+      } finally {
+        this.syncing = false;
+        this.emit();
       }
-      this.queue = result.remaining;
-      this.failures = result.failed;
-      this.syncing = false;
-      this.emit();
     })();
   }
 

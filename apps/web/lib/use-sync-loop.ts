@@ -10,40 +10,10 @@
 import { useEffect, useState } from "react";
 
 import { ensureDeviceId } from "./device";
-import { csrfWriteHeaders } from "./config";
 import { SyncLoop, type SyncLoopState } from "./sync-loop";
-import { confirmSyncMutation, listSyncMutations } from "./sync-store";
+import { confirmSyncMutation, listSyncMutations, removeSyncMutation } from "./sync-store";
+import { sendMutation } from "./sync-worker";
 import type { QueuedMutation } from "./sync-store-core";
-import type { SyncSendOutcome } from "./sync-worker";
-
-async function sendMutation(mutation: QueuedMutation): Promise<SyncSendOutcome> {
-  if (mutation.kind === "reading-event") {
-    const payload = mutation.payload as {
-      document_id: string;
-      session_id: string;
-      event: Record<string, unknown>;
-    };
-    const response = await fetch(`/api/v1/documents/${encodeURIComponent(payload.document_id)}/reading/events`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({
-        session_id: payload.session_id,
-        device_id: mutation.device_id,
-        events: [payload.event],
-      }),
-    });
-    return response.ok ? { ok: true } : { ok: false, reason: `events POST failed (${response.status})` };
-  }
-  const payload = mutation.payload as { document_id: string; position: Record<string, unknown> };
-  const response = await fetch(`/api/v1/documents/${encodeURIComponent(payload.document_id)}/reading/position`, {
-    method: "PUT",
-    headers: csrfWriteHeaders({ "Content-Type": "application/json" }),
-    credentials: "include",
-    body: JSON.stringify(payload.position),
-  });
-  return response.ok ? { ok: true } : { ok: false, reason: `position PUT failed (${response.status})` };
-}
 
 export function useSyncLoop(): SyncLoopState & { discard: (clientMutationId: string) => void } {
   const [state, setState] = useState<SyncLoopState>({ pending: 0, syncing: false, failures: [] });
@@ -58,7 +28,7 @@ export function useSyncLoop(): SyncLoopState & { discard: (clientMutationId: str
         await confirmSyncMutation(clientMutationId);
       },
       discard: async (clientMutationId) => {
-        await confirmSyncMutation(clientMutationId);
+        await removeSyncMutation(clientMutationId);
       },
       listenOnline: (fn) => {
         window.addEventListener("online", fn);

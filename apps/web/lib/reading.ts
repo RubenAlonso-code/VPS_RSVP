@@ -9,6 +9,7 @@
  */
 
 import type { components } from "@rsvp/contracts";
+import { csrfWriteHeaders } from "./config";
 
 export type ReadingEventType =
   | "playback_started"
@@ -173,13 +174,18 @@ export class ReadingEventRecorder {
   }
 }
 
-function defaultPostBatch(
+/**
+ * The browser-facing default: POST the batch to the events endpoint with the CSRF token echoed
+ * (S6) — the backend's `WriterDep` refuses cookie-session POSTs without `X-CSRF-Token` (403) —
+ * plus keepalive so the pagehide flush can complete off-page.
+ */
+export function defaultPostBatch(
   documentId: string,
   body: unknown,
 ): Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }> {
   return fetch(`/api/v1/documents/${encodeURIComponent(documentId)}/reading/events`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: csrfWriteHeaders({ "Content-Type": "application/json" }),
     credentials: "include",
     // The pagehide flush races unload; keepalive lets it complete off-page. Lossless delivery is
     // still not promised — the server's dedup makes the next session's retries safe

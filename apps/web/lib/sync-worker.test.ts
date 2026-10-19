@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { drainDeviceQueue, type SyncSender } from "./sync-worker";
+import { drainDeviceQueue, sendMutation, type SyncSender } from "./sync-worker";
 import type { QueuedMutation } from "./sync-store-core";
 
 function queued(
@@ -98,5 +98,77 @@ describe("drainDeviceQueue", () => {
     const queue = [queued("a-1", 1), queued("b-1", 1, "device-B")];
     const result = await drainDeviceQueue(queue, "device-A", okSender);
     expect(result.remaining.map((m) => m.client_mutation_id)).toEqual(["b-1"]);
+  });
+
+  it("a rejecting send is contained as a failed outcome, keeping strict order (S7/S10)", async () => {
+    // fetch rejects (TypeError) on network failure — the normal offline case. The drain must
+    // degrade that to a failed outcome exactly like a non-ok response, never throw.
+    const queue = [queued("a-1", 1), queued("a-2", 2), queued("a-3", 3)];
+    const result = await drainDeviceQueue(queue, "device-A", async () => {
+      throw new TypeError("fetch failed");
+    });
+    expect(result.confirmedIds).toEqual([]);
+    expect(result.failed).toEqual([{ client_mutation_id: "a-1", reason: "send failed (fetch failed)" }]);
+    expect(result.remaining.map((m) => m.client_mutation_id)).toEqual(["a-1", "a-2", "a-3"]);
+  });
+});
+
+function eventMutation(clientMutationId: string): QueuedMutation {
+  return {
+    ...queued(clientMutationId),
+    payload: { document_id: "doc-1", session_id: "s-1", event: { event_type: "position_report" } },
+  };
+}
+
+function positionMutation(clientMutationId: string): QueuedMutation {
+  return {
+    ...queued(clientMutationId),
+    kind: "position",
+    payload: { document_id: "doc-1", position: { index: 3 } },
+  };
+}
+
+function stubFetch(status = 200): { fetch: typeof fetch; calls: { url: string; init: RequestInit }[] } {
+  const calls: { url: string; init: RequestInit }[] = [];
+  const fake = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({ url: String(input), init: init ?? {} });
+    return { ok: status < 400, status } as Response;
+  }) as typeof fetch;
+  return { fetch: fake, calls };
+}
+
+describe("sendMutation (S2/S6)", () => {
+  it("the events POST carries the CSRF header from the cookie jar", async () => {
+    document.cookie = "rsvp_csrf=loop-token; path=/";
+    const { fetch, calls } = stubFetch();
+    const outcome = await sendMutation(eventMutation("m-1"), fetch);
+    expect(outcome).toEqual({ ok: true });
+    expect(calls[0].init.method).toBe("POST");
+    expect((calls[0].init.headers as Record<string, string>)["X-CSRF-Token"]).toBe("loop-token");
+  });
+
+  it("the position PUT carries the CSRF header too", async () => {
+    document.cookie = "rsvp_csrf=loop-token; path=/";
+    const { fetch, calls } = stubFetch();
+    const outcome = await sendMutation(positionMutation("m-1"), fetch);
+    expect(outcome).toEqual({ ok: true });
+    expect(calls[0].init.method).toBe("PUT");
+    expect((calls[0].init.headers as Record<string, string>)["X-CSRF-Token"]).toBe("loop-token");
+  });
+
+  it("a malformed event payload is refused without touching the network", async () => {
+    const { fetch, calls } = stubFetch();
+    const corrupted = { ...eventMutation("m-2"), payload: { broken: true } };
+    const outcome = await sendMutation(corrupted, fetch);
+    expect(outcome.ok).toBe(false);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("a malformed position payload is refused without touching the network", async () => {
+    const { fetch, calls } = stubFetch();
+    const corrupted = { ...positionMutation("m-3"), payload: { broken: true } };
+    const outcome = await sendMutation(corrupted, fetch);
+    expect(outcome.ok).toBe(false);
+    expect(calls).toHaveLength(0);
   });
 });
