@@ -39,7 +39,7 @@ export function LogoutButton() {
     } finally {
       setBusy(false);
     }
-  }, [router]);
+  }, [locale, router]);
 
   return (
     <>
