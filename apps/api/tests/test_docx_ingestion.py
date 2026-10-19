@@ -129,6 +129,21 @@ VALID_DOCX = _docx(
     )
 )
 
+# Structurally nested: the outer row's second cell holds a paragraph plus two nested one-row
+# tables (the shape _table_row cannot express).
+NESTED_TABLE_DOCX = _docx(
+    _document_xml(
+        "<w:tbl><w:tr>"
+        "<w:tc><w:p><w:r><w:t>Exterior</w:t></w:r></w:p></w:tc>"
+        "<w:tc>"
+        "<w:p><w:r><w:t>Celda con anidada</w:t></w:r></w:p>"
+        "<w:tbl><w:tr><w:tc><w:p><w:r><w:t>AnidadoA</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"
+        "<w:tbl><w:tr><w:tc><w:p><w:r><w:t>AnidadoB</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"
+        "</w:tc>"
+        "</w:tr></w:tbl>"
+    )
+)
+
 
 # --------------------------------------------------------------------------- content-type gate
 
@@ -161,6 +176,19 @@ def test_valid_docx_maps_headings_paragraphs_and_tables() -> None:
     assert headings[0].original_text == "Informe de pruebas"
     assert any(node.original_text == "Primer párrafo con contenido." for node in paragraphs)
     assert any(node.original_text == "Nombre · Valor" for node in paragraphs)
+
+
+def test_nested_table_rows_are_counted_not_silent() -> None:
+    """Finding 14 (round 3) decision: nested-table rows degrade into the containing cell's
+    content by design, but the degradation is recorded — one report count per nested row,
+    never silent."""
+    result = DocxExtractor().extract(NESTED_TABLE_DOCX)
+    assert result.report.nested_table_rows_degraded == 2
+
+
+def test_flat_tables_degrade_nothing() -> None:
+    """A flat (depth-1) table degrades no rows: the count stays zero."""
+    assert DocxExtractor().extract(VALID_DOCX).report.nested_table_rows_degraded == 0
 
 
 def test_docx_spans_partition_the_text_layer_and_extraction_is_deterministic() -> None:

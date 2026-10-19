@@ -78,6 +78,7 @@ class _BodyWalker:
         self._table_depth = 0
         self._cell_paras: list[str] = []
         self._row_cells: list[str] = []
+        self._nested_rows_degraded = 0
 
     def parse(self, xml_bytes: bytes) -> None:
         if b"<!DOCTYPE" in xml_bytes or b"<!doctype" in xml_bytes:
@@ -123,6 +124,10 @@ class _BodyWalker:
     def blocks(self) -> tuple[ExtractedBlock, ...]:
         return tuple(self._blocks)
 
+    @property
+    def nested_table_rows_degraded(self) -> int:
+        return self._nested_rows_degraded
+
     def _end_paragraph(self) -> None:
         text = "".join(self._para_chars)
         if self._table_depth > 0:
@@ -142,7 +147,10 @@ class _BodyWalker:
 
     def _end_row(self) -> None:
         if self._table_depth != 1:
-            return  # nested-table rows degrade into the containing cell's content
+            # Finding 14 (round 3): nested rows degrade into the containing cell's content by
+            # design; the degradation is recorded in the report, never silent.
+            self._nested_rows_degraded += 1
+            return
         row_text = " · ".join(cell for cell in self._row_cells if cell)
         self._row_cells = []
         self._emit(row_text, kind="paragraph")
@@ -197,6 +205,7 @@ class DocxExtractor:
             walker.blocks,
             self._config,
             unsupported_parts=unsupported,
+            nested_table_rows_degraded=walker.nested_table_rows_degraded,
         )
 
 
