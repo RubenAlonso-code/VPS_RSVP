@@ -16,7 +16,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 
 import { listDocuments, type DocumentSummary } from "@/lib/api";
-import { downloadDocumentForOffline } from "@/lib/offline-download";
+import { ContentWalkError, downloadDocumentForOffline } from "@/lib/offline-download";
 import { QuotaExceededError, deleteDownloadedDocument, listDownloadedIds } from "@/lib/offline-store";
 
 export interface DocumentLibraryProps {
@@ -80,7 +80,9 @@ export function DocumentLibrary({ baseUrl }: DocumentLibraryProps) {
         setDownloadError(
           error instanceof QuotaExceededError
             ? error.message
-            : "No se pudo descargar el documento para lectura sin conexión.",
+            : error instanceof ContentWalkError
+              ? error.message // the walk phase names its cause (round-3 finding 19)
+              : "No se pudo descargar el documento para lectura sin conexión.",
         );
       } finally {
         setDownloadingId(null);

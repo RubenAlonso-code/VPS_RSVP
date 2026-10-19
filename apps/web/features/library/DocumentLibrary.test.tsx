@@ -17,12 +17,25 @@ vi.mock("@/lib/offline-store", () => {
     wipeServiceWorkerCaches: vi.fn(async () => {}),
   };
 });
-vi.mock("@/lib/offline-download", () => ({
-  downloadDocumentForOffline: vi.fn(async () => {}),
-}));
+vi.mock("@/lib/offline-download", () => {
+  // Same shape and message format as the real class, so the UI test can assert on the message
+  // DocumentLibrary surfaces for it.
+  class ContentWalkError extends Error {
+    constructor(documentId: string, original: unknown) {
+      const detail = original instanceof Error ? original.message : String(original);
+      super(`la descarga falló al recorrer el contenido del documento ${documentId} (${detail})`);
+      this.name = "ContentWalkError";
+    }
+  }
+  return {
+    ContentWalkError,
+    downloadDocumentForOffline: vi.fn(async () => {}),
+  };
+});
 
 import { DocumentLibrary } from "@/features/library/DocumentLibrary";
-import { deleteDownloadedDocument } from "@/lib/offline-store";
+import { ContentWalkError, downloadDocumentForOffline } from "@/lib/offline-download";
+import { deleteDownloadedDocument, listDownloadedIds } from "@/lib/offline-store";
 
 const BASE = "http://api.test";
 
@@ -60,6 +73,21 @@ describe("DocumentLibrary", () => {
     await user.click(screen.getByRole("button", { name: "Quitar descarga" }));
     expect(await screen.findByTestId("remove-error")).toHaveTextContent("no se pudo borrar");
     expect(screen.getByText("Disponible offline")).toBeInTheDocument();
+  });
+
+  it("names the walk phase when the content walk fails mid-download", async () => {
+    // Finding 19 (round 3): the walk failure carries its own message; the library surfaces it
+    // instead of the generic download failure (the core test pins the real class's message).
+    vi.mocked(downloadDocumentForOffline).mockRejectedValueOnce(
+      new ContentWalkError("doc-1", new Error("HTTP 500")),
+    );
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(LIBRARY), { status: 200 })));
+    vi.mocked(listDownloadedIds).mockResolvedValueOnce([]); // doc-1 offers the download button
+    const user = userEvent.setup();
+    render(<DocumentLibrary baseUrl={BASE} />);
+    const button = await screen.findByRole("button", { name: "Descargar para offline" });
+    await user.click(button);
+    expect(await screen.findByTestId("download-error")).toHaveTextContent("recorrer el contenido");
   });
 
   it("renders every row newest first as the API ordered it, with links into the reader", async () => {

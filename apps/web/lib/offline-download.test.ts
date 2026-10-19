@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   buildOfflinePayload,
   collectAllContentNodes,
+  ContentWalkError,
   downloadDocumentForOffline,
   MaxContentPagesError,
 } from "./offline-download";
@@ -152,5 +153,29 @@ describe("downloadDocumentForOffline", () => {
 
     expect(saved).toHaveLength(1);
     expect(saved[0].language).toBeNull();
+  });
+
+  it("names the walk phase when the content walk fails mid-pagination", async () => {
+    // Finding 19 (round 3): a failure mid-cursor-walk is its own phase; the UI must be able to
+    // distinguish it from token/store failures instead of showing one generic message.
+    vi.mocked(contentPage).mockResolvedValueOnce(page([NODE], true, "cursor-2"));
+    vi.mocked(contentPage).mockRejectedValueOnce(new Error("HTTP 500"));
+    const error = await downloadDocumentForOffline("http://api.test", "doc-1", "Un documento").then(
+      () => null,
+      (caught: unknown) => caught,
+    );
+    expect(error).toBeInstanceOf(ContentWalkError);
+    expect((error as Error).message).toContain("recorrer el contenido");
+  });
+
+  it("lets the already-typed page-cap error pass through unwrapped", async () => {
+    let visited = 0;
+    vi.mocked(contentPage).mockImplementation(async () => {
+      visited += 1;
+      return page([NODE], true, `cursor-${visited}`);
+    });
+    await expect(downloadDocumentForOffline("http://api.test", "doc-1", "Un documento")).rejects.toBeInstanceOf(
+      MaxContentPagesError,
+    );
   });
 });

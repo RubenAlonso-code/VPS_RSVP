@@ -22,6 +22,16 @@ export class MaxContentPagesError extends Error {
 /** A generous cap: a legitimately larger book needs a bumped limit, not a hung tab. */
 export const MAX_CONTENT_PAGES = 1000;
 
+/** A failure mid-cursor-walk is its own phase (round-3 finding 19): the UI names it instead of
+ * folding it into one generic download failure. The original error's detail rides in the message. */
+export class ContentWalkError extends Error {
+  constructor(documentId: string, original: unknown) {
+    const detail = original instanceof Error ? original.message : String(original);
+    super(`la descarga falló al recorrer el contenido del documento ${documentId} (${detail})`);
+    this.name = "ContentWalkError";
+  }
+}
+
 /**
  * Walk the content pagination from the first page, concatenating every page's nodes. The first
  * call has no cursor; every following call uses the previously served `next_cursor`.
@@ -81,13 +91,20 @@ export async function downloadDocumentForOffline(
   // The content pages carry the language; absence is propagated honestly (cleanup round 3,
   // P1 item 4): an unknown language is stored as null, never invented as a hardcoded default.
   let language: string | null = null;
+  // A mid-walk failure is its own phase (round-3 finding 19): wrapped so the UI can name it.
+  // MaxContentPagesError is already typed — it passes through unwrapped.
   const nodes = await collectAllContentNodes(async (cursor, id) => {
     const response = await contentPage(baseUrl, id, cursor);
     if (language === null && response.language) {
       language = response.language;
     }
     return response;
-  }, documentId);
+  }, documentId).catch((error: unknown) => {
+    if (error instanceof MaxContentPagesError) {
+      throw error;
+    }
+    throw new ContentWalkError(documentId, error);
+  });
   const tokensResponse = await playbackTokens(baseUrl, documentId);
   await saveDownloadedDocument(
     buildOfflinePayload({ documentId, title, language, nodes, tokensResponse }),
