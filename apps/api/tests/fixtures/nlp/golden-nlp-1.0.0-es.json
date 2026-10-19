@@ -1,0 +1,35 @@
+{
+  "avg_sentence_length": 5.25,
+  "avg_word_length": 6.381,
+  "chunks": [
+    {
+      "sentence_count": 2,
+      "word_count": 11
+    },
+    {
+      "sentence_count": 2,
+      "word_count": 10
+    }
+  ],
+  "confidence": 1.0,
+  "degraded": false,
+  "difficulty": {
+    "confidence": 0.5,
+    "label": "easy",
+    "score": 0.3345
+  },
+  "entities": [
+    "Unidas"
+  ],
+  "language": "es",
+  "model_version": "nlp-1.0.0",
+  "profile": "full",
+  "sentences": [
+    "La lectura rápida requiere práctica deliberada.",
+    "El modelo calcula features deterministas.",
+    "Naciones Unidas publicó un informe.",
+    "La dificultad es una estimación."
+  ],
+  "unique_word_ratio": 0.9524,
+  "word_count": 21
+}
