@@ -5,9 +5,10 @@
  * the locale-pref core. The provider holds no document state — the UI locale never touches
  * document metadata (S2).
  */
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
 import type { UiLocale } from "@/lib/i18n-core";
+import { PSEUDO_LOCALE } from "@/lib/i18n-core";
 import { loadLocale, saveLocale } from "@/lib/locale-pref";
 type UiLocaleContextValue = {
   locale: UiLocale;
@@ -27,6 +28,14 @@ export function UiLocaleProvider({ children }: { children: ReactNode }) {
     setLocaleState(next);
     saveLocale(next);
   }, []);
+  // The pseudo-locale flips the whole shell to RTL so pseudo-localization and RTL visual checks
+  // share one switch (F6-04 S3/S4); a real locale restores the shell's LTR.
+  useEffect(() => {
+    document.documentElement.dir = locale === PSEUDO_LOCALE ? "rtl" : "ltr";
+    return () => {
+      document.documentElement.dir = "ltr";
+    };
+  }, [locale]);
   return <UiLocaleContext.Provider value={{ locale, setLocale }}>{children}</UiLocaleContext.Provider>;
 }
 

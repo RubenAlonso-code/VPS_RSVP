@@ -41,4 +41,17 @@ describe("LocaleSelector", () => {
     expect(screen.getByTestId("locale-probe").textContent).toBe("Upload document");
     expect(localStorage.getItem("rsvp.locale")).toBe("en");
   });
+
+  it("the pseudo-locale flips the shell to RTL; a real locale restores LTR (F6-04 S3/S4)", () => {
+    document.documentElement.dir = "ltr";
+    render(
+      <UiLocaleProvider>
+        <LocaleSelector />
+      </UiLocaleProvider>,
+    );
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "ar-XB" } });
+    expect(document.documentElement.dir).toBe("rtl");
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "es" } });
+    expect(document.documentElement.dir).toBe("ltr");
+  });
 });

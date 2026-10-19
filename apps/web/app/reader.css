@@ -74,9 +74,10 @@
 }
 
 .rsvp-reader blockquote {
-  border-left: 3px solid #d4d4d8;
-  margin-left: 0;
-  padding-left: 1rem;
+  /* Logical properties: RTL content mirrors the rule bar to the inline start (F6-04 S3). */
+  border-inline-start: 3px solid #d4d4d8;
+  margin-inline-start: 0;
+  padding-inline-start: 1rem;
   color: #3f3f46;
 }
 

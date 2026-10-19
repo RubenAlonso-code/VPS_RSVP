@@ -104,6 +104,170 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/calibration/passages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The synthetic passage set for a language
+         * @description Platform passages for calibration trials; unsupported languages get the English fallback.
+         */
+        get: operations["get_passages_api_v1_calibration_passages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calibration/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the calibration profile
+         * @description The scope's guidance with read-time staleness, or 404 when none exists (honest empty).
+         */
+        get: operations["get_profile_api_v1_calibration_profile_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Reset calibration for a scope
+         * @description Forget the profile and the run history for this scope.
+         */
+        delete: operations["reset_profile_api_v1_calibration_profile_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calibration/profile/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline calibration for a scope
+         * @description A skipped profile carries no evidence, is never stale, and the UI must not nag.
+         */
+        post: operations["skip_profile_api_v1_calibration_profile_skip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calibration/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a calibration run
+         * @description Start (or restart, superseding any active run) the protocol for one scope.
+         */
+        post: operations["start_run_api_v1_calibration_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calibration/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Inspect a calibration run
+         * @description The run with its assigned order and recorded trials; foreign runs are 403, not 404.
+         */
+        get: operations["get_run_api_v1_calibration_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calibration/runs/{run_id}/abandon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Abandon a calibration run
+         * @description Abandoned calibration produces no profile; this is a normal outcome, not an error.
+         */
+        post: operations["abandon_run_api_v1_calibration_runs__run_id__abandon_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calibration/runs/{run_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete the protocol and derive the profile
+         * @description Every trial must be recorded; the derivation is a range or an honest refusal.
+         */
+        post: operations["complete_run_api_v1_calibration_runs__run_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calibration/runs/{run_id}/trials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit one trial result
+         * @description The trial must match its assigned speed and index; duplicates are a client error.
+         */
+        post: operations["submit_trial_api_v1_calibration_runs__run_id__trials_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents": {
         parameters: {
             query?: never;
@@ -198,6 +362,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/correction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a language correction as an idempotent job (ADR 0026 D4)
+         * @description Queue the `correct_document` job for the document and language pair.
+         *
+         *     Idempotent by construction: the same (document, language) request collapses onto the existing
+         *     job instead of queueing duplicate work. Execution appends the next immutable canonical version —
+         *     it never mutates an existing one, so old reading sessions keep reproducible references.
+         */
+        post: operations["request_correction_api_v1_documents__document_id__correction_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{document_id}/deletion": {
         parameters: {
             query?: never;
@@ -265,6 +453,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Raw measures for one document
+         * @description Owner-scoped and versioned; missing data is named, never imputed.
+         */
+        get: operations["document_insights_api_v1_documents__document_id__insights_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/nodes/{node_stable_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview a node's original source slice (ADR 0026 D3)
+         * @description Return the original bytes behind one node of one immutable version.
+         *
+         *     Read-only provenance: the read pins the version by its row id, so a later correction appending
+         *     a new version never changes what this endpoint returns. The stored original is streamed once
+         *     and sliced by the node's span — never a live mutable object.
+         */
+        get: operations["preview_node_source_api_v1_documents__document_id__nodes__node_stable_id__preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{document_id}/processing": {
         parameters: {
             query?: never;
@@ -279,6 +511,110 @@ export interface paths {
         get: operations["get_processing_api_v1_documents__document_id__processing_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List servable questions
+         * @description Reviewed questions whose evidence matches the version; drafts and stale questions stay out.
+         */
+        get: operations["list_servable_api_v1_documents__document_id__questions_get"];
+        put?: never;
+        /**
+         * Create an assessment question
+         * @description Curator act over owned evidence; `reviewed` quality is explicit, never implied.
+         */
+        post: operations["create_question_api_v1_documents__document_id__questions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/questions/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the owner's attempts
+         * @description The attempt history, including appealed attempts with their exclusion status visible.
+         */
+        get: operations["list_attempts_api_v1_documents__document_id__questions_attempts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/questions/attempts/{attempt_id}/appeal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Appeal an attempt
+         * @description One appeal per attempt; the score stands, reliable aggregates exclude the row.
+         */
+        post: operations["appeal_attempt_api_v1_documents__document_id__questions_attempts__attempt_id__appeal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/questions/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List draft and retired questions
+         * @description The owner's rehearsal and curation view; these never count as reliable evidence.
+         */
+        get: operations["list_drafts_api_v1_documents__document_id__questions_drafts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/questions/{question_id}/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit an answer and receive the deterministic score
+         * @description Server-side scoring only; unsupported open answers are refused, never approximated.
+         */
+        post: operations["submit_attempt_api_v1_documents__document_id__questions__question_id__attempts_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -435,6 +771,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the user's exports
+         * @description The user's own exports, newest first.
+         */
+        get: operations["list_exports_api_v1_exports_get"];
+        put?: never;
+        /**
+         * Request an activity export
+         * @description The generation is asynchronous: the row starts `pending` and the worker finalizes it.
+         */
+        post: operations["request_export_api_v1_exports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exports/{export_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One export's status
+         * @description Owner-scoped; the row names its state even after the object is gone.
+         */
+        get: operations["export_status_api_v1_exports__export_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exports/{export_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the export bundle
+         * @description Streams the JSON bundle; 409 while not ready, 410 after expiry (with a lazy purge).
+         */
+        get: operations["download_export_api_v1_exports__export_id__download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/insights/dictionary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The metric dictionary
+         * @description Every metric's name, unit, source, and caveats — served, not folklore.
+         */
+        get: operations["metric_dictionary_api_v1_insights_dictionary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/insights/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Roll-up across the user's documents
+         * @description Per-user roll-up by language and mode; cross-user comparison is absent by design.
+         */
+        get: operations["insights_overview_api_v1_insights_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs": {
         parameters: {
             query?: never;
@@ -487,6 +927,173 @@ export interface paths {
          * @description Server-Sent Events for one job's transitions, as best-effort hints alongside the authoritative job status endpoint. Frames: `event: progress` with an `id:` and a data JSON of job_id, job_type, status, attempts, occurred_at; `event: gap` telling the client to refetch and reconnect; `: heartbeat` comment lines while quiet. Send `Last-Event-ID` to resume after a seen stream id (omitting it replays retained history). The stream ends on its own after ten minutes; reconnect with the last seen id. A wrong tenant, an unknown job, and an ownerless system job are the same 403 as every other job read.
          */
         get: operations["stream_job_progress_api_v1_jobs__job_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Wipe the user's activity and analytics
+         * @description Removes reading rows, attempts, and calibration evidence; insights rebuild empty.
+         */
+        delete: operations["delete_activity_api_v1_me_activity_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/training/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a training plan
+         * @description Supersedes any active plan (archived, never deleted); slots materialize for the horizon.
+         */
+        post: operations["create_plan_api_v1_training_plans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/training/plans/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The user's active plan
+         * @description The single active plan, or 404 when none exists (honest empty).
+         */
+        get: operations["active_plan_api_v1_training_plans_active_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/training/plans/{plan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Archive a training plan
+         * @description Terminal reset: history stays readable, nothing stays active.
+         */
+        delete: operations["archive_plan_api_v1_training_plans__plan_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit goals or lifecycle state
+         * @description Goal edits re-run the speed guardrail; archived plans are immutable.
+         *
+         *     Only the fields the client actually sent reach the service (``exclude_unset``): an omitted
+         *     reminder is not the same as explicitly clearing one.
+         */
+        patch: operations["edit_plan_api_v1_training_plans__plan_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/training/plans/{plan_id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the plan's day slots
+         * @description Every slot in day order, whatever its status.
+         */
+        get: operations["list_sessions_api_v1_training_plans__plan_id__sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/training/plans/{plan_id}/sessions/{day_index}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete one planned session
+         * @description The completion day is the plan timezone's local day; only planned slots complete.
+         */
+        post: operations["complete_session_api_v1_training_plans__plan_id__sessions__day_index__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/training/plans/{plan_id}/sessions/{day_index}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Skip one planned session
+         * @description An explicit choice, never a penalty; only planned slots skip.
+         */
+        post: operations["skip_session_api_v1_training_plans__plan_id__sessions__day_index__skip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/training/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The declared mode profiles
+         * @description Static, descriptive defaults — reading them needs no ownership.
+         */
+        get: operations["mode_profiles_api_v1_training_profile_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -611,6 +1218,86 @@ export interface components {
             user_id: string;
         };
         /**
+         * ActivityDeletionReportView
+         * @description What the user's activity wipe removed: per-area counts, per ADR 0033 D6.
+         */
+        ActivityDeletionReportView: {
+            /** Attempts Deleted */
+            attempts_deleted: number;
+            /** Calibration Rows Deleted */
+            calibration_rows_deleted: number;
+            /** Documents */
+            documents: number;
+            /** Reading Rows Deleted */
+            reading_rows_deleted: number;
+        };
+        /**
+         * AnswerKeyView
+         * @description The kind-specific rubric; only the fields the kind needs are set.
+         */
+        AnswerKeyView: {
+            /** Accepted */
+            accepted?: string[] | null;
+            /** Label */
+            label?: string | null;
+            /** Pairs */
+            pairs?: {
+                [key: string]: string;
+            } | null;
+            /** Sequence */
+            sequence?: string[] | null;
+        };
+        /**
+         * AppealRequest
+         * @description Why the learner disputes an attempt; the score stands, reliability does not.
+         */
+        AppealRequest: {
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * AttemptAnswerView
+         * @description The client's submission, in the same shape vocabulary as the rubric.
+         */
+        AttemptAnswerView: {
+            /** Label */
+            label?: string | null;
+            /** Pairs */
+            pairs?: {
+                [key: string]: string;
+            } | null;
+            /** Sequence */
+            sequence?: string[] | null;
+            /** Text */
+            text?: string | null;
+        };
+        /**
+         * AttemptView
+         * @description One scored attempt with the rules it was scored under and its appeal state.
+         */
+        AttemptView: {
+            /** Appeal Reason */
+            appeal_reason: string | null;
+            /** Attempt Id */
+            attempt_id: string;
+            /** Confidence */
+            confidence: number | null;
+            /** Correct */
+            correct: boolean;
+            /** Created At */
+            created_at: string;
+            /** Question Id */
+            question_id: string;
+            /** Question Quality */
+            question_quality: string;
+            /** Question Version */
+            question_version: number | null;
+            /** Scoring Version */
+            scoring_version: string;
+            /** Status */
+            status: string;
+        };
+        /**
          * CanonicalNodePayload
          * @description One canonical node as stored, in the content API's payloads (package F2-04).
          *
@@ -724,6 +1411,40 @@ export interface components {
             version_id: string;
         };
         /**
+         * CorrectionAccepted
+         * @description Result of requesting a correction: the idempotent job that will append the next version.
+         */
+        CorrectionAccepted: {
+            /**
+             * Document Id
+             * @description Opaque identifier of the document being corrected.
+             */
+            document_id: string;
+            /**
+             * Job Id
+             * @description Opaque identifier of the correct_document job. Use it to read its status.
+             */
+            job_id: string;
+            /**
+             * Language
+             * @description The language tag the correction was requested with.
+             */
+            language: string;
+        };
+        /**
+         * CorrectionRequest
+         * @description Payload for requesting a language correction (ADR 0026 D4).
+         */
+        CorrectionRequest: {
+            /**
+             * Language
+             * @description BCP-47 language tag to re-extract the document with.
+             * @example es
+             * @example en-US
+             */
+            language: string;
+        };
+        /**
          * CreateDocumentRequest
          * @description Creation of a document: metadata only, its original bytes arrive by upload.
          */
@@ -734,6 +1455,75 @@ export interface components {
              * @example Chapter 1
              */
             title: string;
+        };
+        /**
+         * CreatePlanRequest
+         * @description Conservative goals: bounded session length, optional evidence-checked speed target.
+         */
+        CreatePlanRequest: {
+            /**
+             * Language
+             * @description Language for the calibration guardrail.
+             */
+            language?: string | null;
+            /**
+             * Mode
+             * @description 'study', 'speed', 'comprehension', or 'learning'.
+             */
+            mode: string;
+            /**
+             * Reminder Enabled
+             * @default false
+             */
+            reminder_enabled: boolean;
+            /**
+             * Reminder Time
+             * @description HH:MM, stored; no scheduler in v1.
+             */
+            reminder_time?: string | null;
+            /** Session Minutes */
+            session_minutes: number;
+            /** Start Date */
+            start_date?: string | null;
+            /**
+             * Target Wpm
+             * @description Speed mode only.
+             */
+            target_wpm?: number | null;
+            /**
+             * Timezone
+             * @description IANA timezone; planned dates are local days.
+             */
+            timezone: string;
+            /** Weekly Sessions */
+            weekly_sessions: number;
+        };
+        /**
+         * CreateQuestionRequest
+         * @description A curator act: the rubric shape must match the kind, and `reviewed` is explicit.
+         */
+        CreateQuestionRequest: {
+            answer: components["schemas"]["AnswerKeyView"];
+            /** Choices */
+            choices?: string[];
+            evidence: components["schemas"]["EvidenceView"];
+            /**
+             * Kind
+             * @description 'multiple_choice', 'ordering', 'matching', or 'short_answer'.
+             */
+            kind: string;
+            /** Prompt */
+            prompt: string;
+            /**
+             * Quality
+             * @description 'draft', 'reviewed', or 'retired'.
+             */
+            quality: string;
+            /**
+             * Version
+             * @description The canonical version the evidence spans belong to.
+             */
+            version: number;
         };
         /**
          * DeletionReportResponse
@@ -838,6 +1628,28 @@ export interface components {
             updated_at: string | null;
         };
         /**
+         * DeviceBreakdown
+         * @description Per-device counts — the only numbers ever combined across device clocks.
+         */
+        DeviceBreakdown: {
+            /** Device Id */
+            device_id: string;
+            /** Event Count */
+            event_count: number;
+            /** Session Count */
+            session_count: number;
+        };
+        /**
+         * DictionaryView
+         * @description The versioned vocabulary behind every insights number.
+         */
+        DictionaryView: {
+            /** Computation Version */
+            computation_version: string;
+            /** Metrics */
+            metrics: components["schemas"]["MetricSpecView"][];
+        };
+        /**
          * DocumentCreated
          * @description Result of a successful document creation.
          */
@@ -862,6 +1674,47 @@ export interface components {
              * @description Normalised document title.
              */
             title: string;
+        };
+        /**
+         * DocumentInsights
+         * @description The versioned, raw-measure snapshot of one document's reading activity.
+         */
+        DocumentInsights: {
+            /** By Device */
+            by_device: components["schemas"]["DeviceBreakdown"][];
+            /** By Mode */
+            by_mode: components["schemas"]["ModeBreakdown"][];
+            /**
+             * Computation Version
+             * @default insights-aggregates-v1
+             */
+            computation_version: string;
+            /**
+             * Difficulty
+             * @description Honest absence: unknown difficulty stays None.
+             */
+            difficulty?: string | null;
+            /** Document Id */
+            document_id: string;
+            /** Event Count */
+            event_count: number;
+            /** Language */
+            language?: string | null;
+            /** Metrics */
+            metrics: {
+                [key: string]: components["schemas"]["MetricValue"];
+            };
+            /**
+             * Missing
+             * @default []
+             */
+            missing: string[];
+            /** Pause Count */
+            pause_count: number;
+            /** Rewind Count */
+            rewind_count: number;
+            /** Session Count */
+            session_count: number;
         };
         /**
          * DocumentListModel
@@ -938,6 +1791,27 @@ export interface components {
              * @description The document's title as the user wrote it.
              */
             title: string;
+        };
+        /**
+         * EditPlanRequest
+         * @description Goal edit or lifecycle move; omitted fields are left untouched.
+         */
+        EditPlanRequest: {
+            /** Language */
+            language?: string | null;
+            /** Reminder Enabled */
+            reminder_enabled?: boolean | null;
+            /** Reminder Time */
+            reminder_time?: string | null;
+            /** Session Minutes */
+            session_minutes?: number | null;
+            /**
+             * Status
+             * @description 'paused' or 'active' (resume).
+             */
+            status?: string | null;
+            /** Target Wpm */
+            target_wpm?: number | null;
         };
         /**
          * EnqueueJobRequest
@@ -1037,6 +1911,42 @@ export interface components {
             duplicates: string[];
             /** Late */
             late: string[];
+        };
+        /**
+         * EvidenceView
+         * @description The question's evidence anchor: one node and a half-open byte span into the original.
+         */
+        EvidenceView: {
+            /** Node Stable Id */
+            node_stable_id: string;
+            /** Span End */
+            span_end: number;
+            /** Span Start */
+            span_start: number;
+        };
+        /**
+         * ExportView
+         * @description One export's honest record: the row outlives the object and names its state.
+         */
+        ExportView: {
+            /** Completed At */
+            completed_at: string | null;
+            /** Expires At */
+            expires_at: string | null;
+            /** Export Id */
+            export_id: string;
+            /** Last Error */
+            last_error: string | null;
+            /** Requested At */
+            requested_at: string;
+            /** Schema Version */
+            schema_version: string;
+            /** Sha256 Hex */
+            sha256_hex: string | null;
+            /** Size Bytes */
+            size_bytes: number | null;
+            /** Status */
+            status: string;
         };
         /**
          * HealthStatus
@@ -1187,6 +2097,24 @@ export interface components {
             status: string;
         };
         /**
+         * LanguageOverview
+         * @description One language's roll-up: pooled measures, never cross-user comparisons.
+         */
+        LanguageOverview: {
+            active_minutes: components["schemas"]["MetricValue"];
+            comprehension_ratio: components["schemas"]["MetricValue"];
+            /** Document Count */
+            document_count: number;
+            /**
+             * Language
+             * @description None when no canonical version names a language.
+             */
+            language: string | null;
+            /** Session Count */
+            session_count: number;
+            tokens_per_minute: components["schemas"]["MetricValue"];
+        };
+        /**
          * LoginRequest
          * @description Verification of credentials, starting a session.
          */
@@ -1226,6 +2154,119 @@ export interface components {
             user_id: string;
         };
         /**
+         * MetricSpecView
+         * @description One dictionary entry: what the metric is, where it comes from, and its caveats.
+         */
+        MetricSpecView: {
+            /** Caveat */
+            caveat?: string | null;
+            /** Name */
+            name: string;
+            /** Source */
+            source: string;
+            /** Unit */
+            unit: string;
+        };
+        /**
+         * MetricValue
+         * @description One sampled measure with its honesty flags: missing data is `None`, never a zero.
+         */
+        MetricValue: {
+            /**
+             * Insufficient Sample
+             * @default false
+             */
+            insufficient_sample: boolean;
+            /** Sample Count */
+            sample_count: number;
+            /** Value */
+            value: number | null;
+        };
+        /**
+         * ModeBreakdown
+         * @description Per-mode counts and time math; each mode's speed comes only from its own sessions.
+         */
+        ModeBreakdown: {
+            active_minutes: components["schemas"]["MetricValue"];
+            /** Mode */
+            mode: string;
+            /** Session Count */
+            session_count: number;
+            tokens_per_minute: components["schemas"]["MetricValue"];
+        };
+        /**
+         * ModeOverview
+         * @description One mode's roll-up across the user's documents.
+         */
+        ModeOverview: {
+            /** Document Count */
+            document_count: number;
+            /** Mode */
+            mode: string;
+            /** Session Count */
+            session_count: number;
+            tokens_per_minute: components["schemas"]["MetricValue"];
+        };
+        /**
+         * ModeProfileView
+         * @description A mode's descriptive default; the vocabulary has no enforcement field.
+         */
+        ModeProfileView: {
+            /** Default Session Minutes */
+            default_session_minutes: number;
+            /** Intent */
+            intent: string;
+            /** Mode */
+            mode: string;
+            /** Supports Target Wpm */
+            supports_target_wpm: boolean;
+        };
+        /**
+         * NodePreview
+         * @description One node's original slice (ADR 0026 D3): read-only provenance for a canonical node.
+         */
+        NodePreview: {
+            /** Document Id */
+            document_id: string;
+            /** Node Stable Id */
+            node_stable_id: string;
+            /** Source Bbox */
+            source_bbox?: unknown | null;
+            span: components["schemas"]["SourceSpan"];
+            /** Text */
+            text: string;
+            /** Version Id */
+            version_id: string;
+        };
+        /**
+         * OverviewInsights
+         * @description The per-user roll-up across documents: same honesty rules as a document snapshot.
+         */
+        OverviewInsights: {
+            /** By Language */
+            by_language: components["schemas"]["LanguageOverview"][];
+            /** By Mode */
+            by_mode: components["schemas"]["ModeOverview"][];
+            /**
+             * Computation Version
+             * @default insights-aggregates-v1
+             */
+            computation_version: string;
+            /** Document Count */
+            document_count: number;
+            /** Metrics */
+            metrics: {
+                [key: string]: components["schemas"]["MetricValue"];
+            };
+            /**
+             * Missing
+             * @default []
+             */
+            missing: string[];
+            /** Session Count */
+            session_count: number;
+        };
+        /**
          * PartStored
          * @description Result of the server-proxied part PUT: the ETag the completion call must report (F3-06).
          */
@@ -1247,12 +2288,104 @@ export interface components {
             size_bytes: number;
         };
         /**
+         * PassageSetView
+         * @description The passage set for a language, with the honest fallback flag.
+         */
+        PassageSetView: {
+            /**
+             * Fallback
+             * @description True when the language has no set and English was returned.
+             */
+            fallback: boolean;
+            /** Language */
+            language: string;
+            /** Passages */
+            passages: components["schemas"]["PassageView"][];
+        };
+        /**
+         * PassageView
+         * @description One synthetic calibration passage the client renders for a trial.
+         */
+        PassageView: {
+            /** Language */
+            language: string;
+            /** Passage Id */
+            passage_id: string;
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * PlanCreated
+         * @description A new plan with its full materialized slot horizon.
+         */
+        PlanCreated: {
+            /** Language */
+            language: string | null;
+            /** Mode */
+            mode: string;
+            /** Plan Id */
+            plan_id: string;
+            /** Reminder Enabled */
+            reminder_enabled: boolean;
+            /** Reminder Time */
+            reminder_time: string | null;
+            /** Session Minutes */
+            session_minutes: number;
+            /** Slot Count */
+            slot_count: number;
+            /** Start Date */
+            start_date: string;
+            /** Status */
+            status: string;
+            /** Target Wpm */
+            target_wpm: number | null;
+            /** Timezone */
+            timezone: string;
+            /** Weekly Sessions */
+            weekly_sessions: number;
+        };
+        /**
+         * PlanView
+         * @description The plan's current goals and lifecycle state.
+         */
+        PlanView: {
+            /** Language */
+            language: string | null;
+            /** Mode */
+            mode: string;
+            /** Plan Id */
+            plan_id: string;
+            /** Reminder Enabled */
+            reminder_enabled: boolean;
+            /** Reminder Time */
+            reminder_time: string | null;
+            /** Session Minutes */
+            session_minutes: number;
+            /** Start Date */
+            start_date: string;
+            /** Status */
+            status: string;
+            /** Target Wpm */
+            target_wpm: number | null;
+            /** Timezone */
+            timezone: string;
+            /** Weekly Sessions */
+            weekly_sessions: number;
+        };
+        /**
          * PlaybackTokensResponse
          * @description Every token of one version in presentation order, for the fixed-RSVP plan (F3-03).
          */
         PlaybackTokensResponse: {
             /** Document Id */
             document_id: string;
+            /**
+             * Language
+             * @description The version's BCP-47 language tag, when known — the reader's reading-direction evidence (F6-04).
+             */
+            language?: string | null;
             /** Token Count */
             token_count: number;
             /** Tokens */
@@ -1334,6 +2467,66 @@ export interface components {
              * @description Presigned PUT URL for the part. Short-lived; never logged.
              */
             url: string;
+        };
+        /**
+         * ProfileView
+         * @description The derived guidance: a range with recorded evidence, or an honest refusal.
+         */
+        ProfileView: {
+            /** Computed At */
+            computed_at: string | null;
+            /** Domain */
+            domain: string;
+            /** First Trial At */
+            first_trial_at: string | null;
+            /** Language */
+            language: string;
+            /** Last Trial At */
+            last_trial_at: string | null;
+            /**
+             * Policy Version
+             * @default calibration-v1
+             */
+            policy_version: string;
+            /** Recommended High */
+            recommended_high: number | null;
+            /** Recommended Low */
+            recommended_low: number | null;
+            /**
+             * Status
+             * @description 'active', 'insufficient', 'skipped', or 'stale' (recalibration trigger).
+             */
+            status: string;
+            /** Trials Count */
+            trials_count: number;
+            /** Usable Count */
+            usable_count: number;
+        };
+        /**
+         * QuestionView
+         * @description One question with its evidence anchor, quality, and rubric.
+         */
+        QuestionView: {
+            answer: components["schemas"]["AnswerKeyView"];
+            /** Choices */
+            choices: string[];
+            /** Created At */
+            created_at: string;
+            /** Document Id */
+            document_id: string;
+            evidence: components["schemas"]["EvidenceView"];
+            /** Kind */
+            kind: string;
+            /** Prompt */
+            prompt: string;
+            /** Quality */
+            quality: string;
+            /** Question Id */
+            question_id: string;
+            /** Scoring Version */
+            scoring_version: string;
+            /** Version */
+            version: number;
         };
         /**
          * RegisterRequest
@@ -1418,6 +2611,51 @@ export interface components {
             upload_id: string;
         };
         /**
+         * RunCreated
+         * @description A new protocol run with its assigned (seeded, reproducible) trial order.
+         */
+        RunCreated: {
+            /** Created At */
+            created_at: string;
+            /** Domain */
+            domain: string;
+            /** Language */
+            language: string;
+            /** Policy Version */
+            policy_version: string;
+            /** Run Id */
+            run_id: string;
+            /** Status */
+            status: string;
+            /**
+             * Trial Wpm
+             * @description One target WPM per trial, in assigned order.
+             */
+            trial_wpm: number[];
+        };
+        /**
+         * RunView
+         * @description A run with its assigned order, recorded trials, and current protocol state.
+         */
+        RunView: {
+            /** Created At */
+            created_at: string;
+            /** Domain */
+            domain: string;
+            /** Language */
+            language: string;
+            /** Policy Version */
+            policy_version: string;
+            /** Run Id */
+            run_id: string;
+            /** Status */
+            status: string;
+            /** Trial Wpm */
+            trial_wpm: number[];
+            /** Trials */
+            trials: components["schemas"]["TrialView"][];
+        };
+        /**
          * SessionCreated
          * @description The registered session, echoed with the server view.
          */
@@ -1464,6 +2702,51 @@ export interface components {
             user_id: string;
         };
         /**
+         * SlotView
+         * @description One day slot; a missed slot stays planned — that is the whole punishment.
+         */
+        SlotView: {
+            /** Completed At */
+            completed_at: string | null;
+            /** Completed Date */
+            completed_date: string | null;
+            /** Day Index */
+            day_index: number;
+            /** Planned Date */
+            planned_date: string;
+            /** Status */
+            status: string;
+        };
+        /**
+         * SourceSpan
+         * @description A half-open `[start, end)` range of UTF-8 byte offsets into the immutable original.
+         *
+         *     Spans are first-class (scope decision 4): every node and token points back at the exact bytes it
+         *     came from, so any derived view can be audited against the original without trusting the pipeline.
+         */
+        SourceSpan: {
+            /** End */
+            end: number;
+            /** Start */
+            start: number;
+        };
+        /**
+         * StartRunRequest
+         * @description The scope to calibrate: a BCP-47 language and an optional domain label.
+         */
+        StartRunRequest: {
+            /**
+             * Domain
+             * @description Content domain label.
+             */
+            domain?: string | null;
+            /**
+             * Language
+             * @description BCP-47 language tag.
+             */
+            language: string;
+        };
+        /**
          * StartUploadRequest
          * @description Start of a resumable multipart upload for one document.
          *
@@ -1483,6 +2766,38 @@ export interface components {
              * @description Declared size of the original, in bytes. Over-quota declarations are refused.
              */
             expected_size_bytes: number;
+        };
+        /**
+         * SubmitAttemptRequest
+         * @description One answer submission; the server scores it and reports correctness.
+         */
+        SubmitAttemptRequest: {
+            answer: components["schemas"]["AttemptAnswerView"];
+            /**
+             * Confidence
+             * @description Raw self-report signal.
+             */
+            confidence?: number | null;
+        };
+        /**
+         * SubmitTrialRequest
+         * @description One trial's raw signals, submitted against its assigned index.
+         */
+        SubmitTrialRequest: {
+            /** Comprehension */
+            comprehension: number;
+            /** Confidence */
+            confidence: number;
+            /** Effective Wpm */
+            effective_wpm: number;
+            /** Effort */
+            effort: number;
+            /** Fatigue */
+            fatigue: number;
+            /** Target Wpm */
+            target_wpm: number;
+            /** Trial Index */
+            trial_index: number;
         };
         /**
          * SummaryResponse
@@ -1524,6 +2839,28 @@ export interface components {
             version: number;
             /** Version Id */
             version_id: string;
+        };
+        /**
+         * TrialView
+         * @description One recorded trial's raw signals.
+         */
+        TrialView: {
+            /** Comprehension */
+            comprehension: number;
+            /** Confidence */
+            confidence: number;
+            /** Effective Wpm */
+            effective_wpm: number;
+            /** Effort */
+            effort: number;
+            /** Fatigue */
+            fatigue: number;
+            /** Recorded At */
+            recorded_at: string;
+            /** Target Wpm */
+            target_wpm: number;
+            /** Trial Index */
+            trial_index: number;
         };
         /**
          * UploadCompleted
@@ -1819,6 +3156,293 @@ export interface operations {
             };
         };
     };
+    get_passages_api_v1_calibration_passages_get: {
+        parameters: {
+            query: {
+                language: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassageSetView"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_profile_api_v1_calibration_profile_get: {
+        parameters: {
+            query: {
+                domain?: string | null;
+                language: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileView"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    reset_profile_api_v1_calibration_profile_delete: {
+        parameters: {
+            query: {
+                domain?: string | null;
+                language: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    skip_profile_api_v1_calibration_profile_skip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileView"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    start_run_api_v1_calibration_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunCreated"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_run_api_v1_calibration_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunView"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    abandon_run_api_v1_calibration_runs__run_id__abandon_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunView"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    complete_run_api_v1_calibration_runs__run_id__complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileView"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    submit_trial_api_v1_calibration_runs__run_id__trials_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitTrialRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrialView"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     list_documents_api_v1_documents_get: {
         parameters: {
             query?: never;
@@ -1986,6 +3610,41 @@ export interface operations {
             };
         };
     };
+    request_correction_api_v1_documents__document_id__correction_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorrectionAccepted"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     get_deletion_api_v1_documents__document_id__deletion_get: {
         parameters: {
             query?: never;
@@ -2081,6 +3740,72 @@ export interface operations {
             };
         };
     };
+    document_insights_api_v1_documents__document_id__insights_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentInsights"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    preview_node_source_api_v1_documents__document_id__nodes__node_stable_id__preview_get: {
+        parameters: {
+            query: {
+                /** @description The immutable version row id (strong ETag) to preview against. */
+                version_id: string;
+            };
+            header?: never;
+            path: {
+                document_id: string;
+                node_stable_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodePreview"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     get_processing_api_v1_documents__document_id__processing_get: {
         parameters: {
             query?: never;
@@ -2099,6 +3824,208 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentProcessingResponse"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_servable_api_v1_documents__document_id__questions_get: {
+        parameters: {
+            query: {
+                version: number;
+            };
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionView"][];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_question_api_v1_documents__document_id__questions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateQuestionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionView"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_attempts_api_v1_documents__document_id__questions_attempts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptView"][];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    appeal_attempt_api_v1_documents__document_id__questions_attempts__attempt_id__appeal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: string;
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppealRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptView"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_drafts_api_v1_documents__document_id__questions_drafts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionView"][];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    submit_attempt_api_v1_documents__document_id__questions__question_id__attempts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitAttemptRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptView"];
                 };
             };
             /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
@@ -2380,6 +4307,184 @@ export interface operations {
             };
         };
     };
+    list_exports_api_v1_exports_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportView"][];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    request_export_api_v1_exports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportView"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    export_status_api_v1_exports__export_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                export_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportView"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    download_export_api_v1_exports__export_id__download_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                export_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    metric_dictionary_api_v1_insights_dictionary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DictionaryView"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    insights_overview_api_v1_insights_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverviewInsights"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     enqueue_job_api_v1_jobs_post: {
         parameters: {
             query?: never;
@@ -2462,6 +4567,287 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": unknown;
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    delete_activity_api_v1_me_activity_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityDeletionReportView"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_plan_api_v1_training_plans_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePlanRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanCreated"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    active_plan_api_v1_training_plans_active_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanView"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    archive_plan_api_v1_training_plans__plan_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanView"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    edit_plan_api_v1_training_plans__plan_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditPlanRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanView"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_sessions_api_v1_training_plans__plan_id__sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotView"][];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    complete_session_api_v1_training_plans__plan_id__sessions__day_index__complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                day_index: number;
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotView"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    skip_session_api_v1_training_plans__plan_id__sessions__day_index__skip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                day_index: number;
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotView"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    mode_profiles_api_v1_training_profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModeProfileView"][];
                 };
             };
             /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */

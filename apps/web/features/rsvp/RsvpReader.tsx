@@ -36,6 +36,7 @@ import {
 } from "@/lib/reader-prefs";
 import { ReadingPreferences } from "@/features/reader/ReadingPreferences";
 import { t } from "@/lib/i18n-core";
+import { isRtlLanguage } from "@/lib/reading-direction";
 import { useUiLocale } from "@/lib/ui-locale";
 import { ReadingEventRecorder } from "@/lib/reading";
 import { ModeSwitch } from "@/features/reading/ModeSwitch";
@@ -160,6 +161,8 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
   const [highContrast, setHighContrast] = useState(() => loadContrast());
   const [fontScale, setFontScale] = useState<FontScale>(() => loadFontScale());
   const { locale } = useUiLocale();
+  // The version's BCP-47 language — reading-direction evidence (F6-04 S3), never the UI locale.
+  const [documentLanguage, setDocumentLanguage] = useState<string | null>(null);
   const [driftWarning, setDriftWarning] = useState<string | null>(null);
   const transportRef = useRef<SchedulerTransport | null>(null);
   const planRef = useRef<TimingPlan | null>(null);
@@ -221,6 +224,7 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
         if (cancelled) {
           return;
         }
+        setDocumentLanguage(response.language ?? null);
         if (response.tokens.length === 0) {
           setPlayback({ kind: "error", message: "El documento no tiene tokens para reproducir." });
           return;
@@ -559,6 +563,8 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
     <div
       className={`rsvp-playback${highContrast ? " rsvp-high-contrast" : ""}`}
       style={{ "--rsvp-reader-font-scale": fontScale } as CSSProperties}
+      // Reading direction belongs to the content (F6-04 S3); without evidence it stays LTR.
+      dir={isRtlLanguage(documentLanguage) ? "rtl" : "ltr"}
       onKeyDown={onKeyDown}
       tabIndex={-1}
       data-testid="rsvp-playback"

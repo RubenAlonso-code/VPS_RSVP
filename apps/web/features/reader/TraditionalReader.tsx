@@ -28,6 +28,7 @@ import {
   type FontScale,
 } from "@/lib/reader-prefs";
 import { t } from "@/lib/i18n-core";
+import { isRtlLanguage } from "@/lib/reading-direction";
 import { useUiLocale } from "@/lib/ui-locale";
 
 export interface TraditionalReaderProps {
@@ -43,6 +44,8 @@ interface ReaderState {
   nextCursor: string | null;
   hasMore: boolean;
   versionId: string | null;
+  /** The version's BCP-47 language, when known — reading-direction evidence (F6-04 S3). */
+  language: string | null;
   status: "loading" | "ready" | "error";
   error: string | null;
 }
@@ -53,6 +56,7 @@ export function TraditionalReader({ baseUrl, documentId, initialAnchor }: Tradit
     nextCursor: null,
     hasMore: false,
     versionId: null,
+    language: null,
     status: "loading",
     error: null,
   });
@@ -86,6 +90,7 @@ export function TraditionalReader({ baseUrl, documentId, initialAnchor }: Tradit
             nextCursor: page.next_cursor,
             hasMore: page.has_more,
             versionId: page.version_id,
+            language: page.language,
             status: "ready",
             error: null,
           };
@@ -106,6 +111,7 @@ export function TraditionalReader({ baseUrl, documentId, initialAnchor }: Tradit
               // finding 27); payloads saved before the field existed normalize to null, leaving
               // an offline ?at= anchor honestly unpinned.
               versionId: payload.version_id,
+              language: payload.language,
               status: "ready",
               error: null,
             });
@@ -286,6 +292,9 @@ export function TraditionalReader({ baseUrl, documentId, initialAnchor }: Tradit
       ref={containerRef}
       className={`rsvp-reader${highContrast ? " rsvp-high-contrast" : ""}`}
       style={{ "--rsvp-reader-font-scale": fontScale } as CSSProperties}
+      // Reading direction belongs to the content (F6-04 S3): set from the document language,
+      // never from the UI locale; without evidence it stays LTR.
+      dir={isRtlLanguage(state.language) ? "rtl" : "ltr"}
       onKeyDown={onKeyDown}
       tabIndex={-1}
     >

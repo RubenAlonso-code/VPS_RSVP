@@ -129,6 +129,30 @@ def test_tokens_come_back_in_presentation_order_pinned_to_one_version() -> None:
     assert body["version_id"]
 
 
+def test_tokens_carry_the_document_language_for_reading_direction() -> None:
+    """F6-04 (ADR 0037 D4, S3): the fixed-RSVP reader sets dir from the document language."""
+    api = build_api()
+    from app.domain.canonical import ParagraphNode, build_canonical_document
+
+    nodes = (
+        ParagraphNode(
+            type="paragraph",
+            stable_id="",
+            ordinal=0,
+            span=SourceSpan(start=0, end=6),
+            original_text="مرحبا",
+            normalized_text="مرحبا",
+        ),
+    )
+    document = build_canonical_document(language="ar", original_length=6, nodes=nodes)
+    api.canonical.add(DOCUMENT, document)
+
+    response = api.http.get(f"/api/v1/documents/{DOCUMENT}/tokens", headers=api.headers)
+
+    assert response.status_code == 200
+    assert response.json()["language"] == "ar"
+
+
 def test_a_stranger_gets_the_fixed_403_and_a_missing_version_is_a_422() -> None:
     api = build_api()
     stranger = api.http.get(f"/api/v1/documents/{DOCUMENT}/tokens", headers=api.stranger_headers)

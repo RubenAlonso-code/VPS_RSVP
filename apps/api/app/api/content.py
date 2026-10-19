@@ -105,6 +105,10 @@ class PlaybackTokensResponse(BaseModel):
     document_id: str
     version_id: str
     version: int
+    language: str | None = Field(
+        default=None,
+        description="The version's BCP-47 language tag, when known — the reader's reading-direction evidence (F6-04).",
+    )
     token_count: int
     tokens: list[dict[str, Any]]
 
@@ -258,6 +262,7 @@ def read_playback_tokens(
         document_id=document_id,
         version_id=manifest.version_id,
         version=manifest.version,
+        language=manifest.language,
         token_count=len(tokens),
         tokens=[_token_payload(token) for token in tokens],
     )

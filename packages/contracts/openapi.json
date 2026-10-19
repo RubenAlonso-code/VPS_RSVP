@@ -2403,6 +2403,18 @@
             "title": "Document Id",
             "type": "string"
           },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version's BCP-47 language tag, when known — the reader's reading-direction evidence (F6-04).",
+            "title": "Language"
+          },
           "token_count": {
             "title": "Token Count",
             "type": "integer"
