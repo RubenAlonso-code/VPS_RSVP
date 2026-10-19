@@ -289,7 +289,12 @@ class IngestionService:
         # incrementally, so the object is streamed from storage exactly once.
         parts = self._stream_and_verify(reference)
         original = b"".join(parts)
-        if self._scanner is not None:
+        # SG-2 (round-3 finding 20): the scan gates every persisting run, so a version already
+        # persisted from these exact bytes was scanned once. A retry (crash replay, redelivery)
+        # with the same bytes skips the rescan; the deterministic dedup check below confirms it.
+        latest_version = self._canonical.latest_version(document_id)
+        bytes_already_scanned = latest_version is not None and latest_version.original_sha256 == reference.sha256_hex
+        if self._scanner is not None and not bytes_already_scanned:
             # SG-2 / ADR 0027 D4: the scan gates processing. Only an explicit clean verdict
             # continues; unavailable and infected both refuse before any decode or persistence.
             self._scanner.scan(original)
