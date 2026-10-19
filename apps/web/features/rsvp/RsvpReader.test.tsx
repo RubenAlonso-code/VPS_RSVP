@@ -197,6 +197,30 @@ describe("RsvpReader", () => {
     });
   });
 
+  describe("focus mode (F8-01 S3)", () => {
+    it("marks the reader as playing so the chrome fades, and clears it on pause", async () => {
+      await renderReadyReader();
+      const root = screen.getByTestId("rsvp-playback");
+      expect(root.className).not.toContain("rsvp-playing");
+      await clickPlayPause();
+      expect(root.className).toContain("rsvp-playing");
+      await clickPlayPause();
+      expect(root.className).not.toContain("rsvp-playing");
+    });
+
+    it("peeks the chrome on pointer movement and hides it again after 1.8 s", async () => {
+      await renderReadyReader();
+      await clickPlayPause();
+      const root = screen.getByTestId("rsvp-playback");
+      fireEvent.pointerMove(root);
+      expect(root.className).toContain("rsvp-peek");
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1_800);
+      });
+      expect(root.className).not.toContain("rsvp-peek");
+    });
+  });
+
   it("reports an honest error for a document whose token list is empty", async () => {
     const { playbackTokens } = await import("@/lib/api");
     (playbackTokens as ReturnType<typeof vi.fn>).mockResolvedValueOnce({

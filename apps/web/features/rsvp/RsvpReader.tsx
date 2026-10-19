@@ -168,6 +168,9 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
   // real measured rate — presented words over actually elapsed play time.
   const [chapters, setChapters] = useState<ChapterMap | null>(null);
   const [measuredRate, setMeasuredRate] = useState<number | null>(null);
+  // Focus mode (F8-01, ADR 0041 D3): pointer movement peeks the hidden chrome for 1.8 s.
+  const [peeking, setPeeking] = useState(false);
+  const peekTimerRef = useRef<number | null>(null);
   const shownWordsRef = useRef(0);
   const playMsRef = useRef(0);
   const playStartRef = useRef<number | null>(null);
@@ -491,6 +494,11 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
   const pause = useCallback(() => {
     send({ type: "pause" });
     setPlaying(false);
+    setPeeking(false);
+    if (peekTimerRef.current !== null) {
+      clearTimeout(peekTimerRef.current);
+      peekTimerRef.current = null;
+    }
     if (playStartRef.current !== null) {
       playMsRef.current += performance.now() - playStartRef.current;
       playStartRef.current = null;
@@ -548,6 +556,28 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
       }
     },
     [frameIndex, playing, send],
+  );
+
+  // Focus mode peek (F8-01 S3): one pointer movement shows the chrome for 1.8 s, then it hides
+  // again. Keyboard focus never hides — the CSS :focus-within rule pulls the chrome back.
+  const handlePointerMove = useCallback(() => {
+    if (!playing) {
+      return;
+    }
+    setPeeking(true);
+    if (peekTimerRef.current !== null) {
+      clearTimeout(peekTimerRef.current);
+    }
+    peekTimerRef.current = window.setTimeout(() => setPeeking(false), 1_800);
+  }, [playing]);
+
+  useEffect(
+    () => () => {
+      if (peekTimerRef.current !== null) {
+        clearTimeout(peekTimerRef.current);
+      }
+    },
+    [],
   );
 
   // Space toggles; arrows move by sentence. Bound on the container so the page never scrolls.
@@ -656,11 +686,14 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
 
   return (
     <div
-      className={`rsvp-playback${highContrast ? " rsvp-high-contrast" : ""}`}
+      className={`rsvp-playback${highContrast ? " rsvp-high-contrast" : ""}${
+        playing ? " rsvp-playing" : ""
+      }${peeking ? " rsvp-peek" : ""}`}
       style={{ "--rsvp-reader-font-scale": fontScale } as CSSProperties}
       // Reading direction belongs to the content (F6-04 S3); without evidence it stays LTR.
       dir={isRtlLanguage(documentLanguage) ? "rtl" : "ltr"}
       onKeyDown={onKeyDown}
+      onPointerMove={handlePointerMove}
       tabIndex={-1}
       data-testid="rsvp-playback"
     >
@@ -693,7 +726,7 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
       ) : null}
       {/* Reader progress (F8-01, ADR 0041 D6): chapter, percent, and time remaining computed from
           the plan's own durations; on pause, the real measured rate. */}
-      <div className="rsvp-frame-meta rsvp-meta" data-testid="rsvp-meta">
+      <div className="rsvp-frame-meta rsvp-meta rsvp-chrome" data-testid="rsvp-meta">
         <span>
           {currentChapter !== null
             ? `${t(locale, "reader.chapter", { current: currentChapter, total: chapters?.count ?? 0 })} · `
@@ -717,7 +750,7 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
           {driftWarning}
         </p>
       ) : null}
-      <div className="rsvp-controls">
+      <div className="rsvp-controls rsvp-chrome">
         <button type="button" onClick={() => seek(0)} aria-label={t(locale, "reader.start")}>
           ⏮
         </button>
@@ -748,15 +781,17 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
           />
         </label>
       </div>
-      <KeymapControls keymap={keymap} onRebind={handleRebind} />
-      <ReadingPreferences
-        contrast={highContrast}
-        fontScale={fontScale}
-        onContrastChange={handleContrastChange}
-        onScaleChange={handleScaleChange}
-      />
-      <ThemeToggle />
-      <div className="rsvp-scrubber-wrap">
+      <div className="rsvp-chrome rsvp-reader-extras">
+        <KeymapControls keymap={keymap} onRebind={handleRebind} />
+        <ReadingPreferences
+          contrast={highContrast}
+          fontScale={fontScale}
+          onContrastChange={handleContrastChange}
+          onScaleChange={handleScaleChange}
+        />
+        <ThemeToggle />
+      </div>
+      <div className="rsvp-scrubber-wrap rsvp-chrome">
         {chapters !== null ? (
           <div className="rsvp-ticks" data-testid="rsvp-ticks" aria-hidden="true">
             {chapters.tickPercents.map((tick, tickIndex) => (
@@ -774,12 +809,14 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
           className="rsvp-scrubber"
         />
       </div>
-      <ModeSwitch
-        documentId={documentId}
-        currentMode="rsvp"
-        anchor={frameToNodeAnchor(plan, frameIndex)}
-        version={versionRef.current}
-      />
+      <div className="rsvp-chrome rsvp-mode-wrap">
+        <ModeSwitch
+          documentId={documentId}
+          currentMode="rsvp"
+          anchor={frameToNodeAnchor(plan, frameIndex)}
+          version={versionRef.current}
+        />
+      </div>
     </div>
   );
 }

@@ -439,6 +439,32 @@ body {
   border: 2px solid currentColor;
 }
 
+/* Focus mode (F8-01, ADR 0041 D3): while playing the chrome fades out and the cursor hides;
+   moving the pointer peeks the chrome for 1.8 s, and keyboard focus always pulls it back —
+   focus-within ensures focus is never invisible (F6-03 pin). */
+.rsvp-chrome {
+  transition: opacity 0.35s ease;
+}
+
+.rsvp-playing .rsvp-chrome {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.rsvp-playing.rsvp-peek .rsvp-chrome,
+.rsvp-playing .rsvp-chrome:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.rsvp-playing {
+  cursor: none;
+}
+
+.rsvp-playing.rsvp-peek {
+  cursor: default;
+}
+
 /* Automatic high contrast for users whose system already asks for it. */
 @media (prefers-contrast: more) {
   .rsvp-playback,
