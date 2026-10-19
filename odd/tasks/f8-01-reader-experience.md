@@ -34,17 +34,17 @@ drift warning, honest errors.
 ## Tasks
 
 - **T1** [S1-S10] — ADR 0041 + this feature doc. Route: docs. ✅
-- **T2** [S8] — Engine: paragraph-end pause, PLAN_VERSION 2, POLICY orp-v2, golden fixtures. RED→GREEN.
-- **T3** [S7] — Theme system: paleta variables, ThemeToggle, persistence, prefers-color-scheme default. RED→GREEN.
-- **T4** [S1,S2] — Pivot-fixed grid + reticle + pivot tokens. RED→GREEN.
-- **T5** [S5] — Sentence navigation (sentence map from plan; keymap sentence actions + defaults). RED→GREEN.
-- **T6** [S4] — Pause context sentence with click-to-seek. RED→GREEN.
-- **T7** [S6] — Progress panel: chapter meta, percent, time remaining from plan, chapter ticks, measured ppm. RED→GREEN.
-- **T8** [S3] — Focus mode: chrome fade, peek, keyboard-visible exception. RED→GREEN.
-- **T9** [S7] — Shortcuts: speed keys, T/Esc, keymap actions, i18n labels. RED→GREEN.
-- **T10** [S10] — Traditional word spans + click-to-jump with ordinal anchor. RED→GREEN.
-- **T11** [S9] — next/font Literata + Inter wired into the reader palette.
-- **T12** [S1-S10] — Gates (`make ci`), plan marks, merge FF, push, memory.
+- **T2** [S8] — Engine: paragraph-end pause, PLAN_VERSION 2, POLICY orp-v2, golden fixtures. RED→GREEN. ✅ `bd4f820`
+- **T3** [S7] — Theme system: paleta variables, ThemeToggle, persistence, prefers-color-scheme default. RED→GREEN. ✅ `ca684c3`
+- **T4** [S1,S2] — Pivot-fixed grid + reticle + pivot tokens. RED→GREEN. ✅ `28541ca`
+- **T5** [S5] — Sentence navigation (sentence map from plan; keymap sentence actions + defaults). RED→GREEN. ✅ `03ee4b8`
+- **T6** [S4] — Pause context sentence with click-to-seek. RED→GREEN. ✅ `cbb18d7`
+- **T7** [S6] — Progress panel: chapter meta, percent, time remaining from plan, chapter ticks, measured ppm. RED→GREEN. ✅ `b48be6a`
+- **T8** [S3] — Focus mode: chrome fade, peek, keyboard-visible exception. RED→GREEN. ✅ `4d10be1`
+- **T9** [S7] — Shortcuts: speed keys, T/Esc, keymap actions, i18n labels. RED→GREEN. ✅ `e88f9f6`
+- **T10** [S10] — Traditional word spans + click-to-jump with ordinal anchor. RED→GREEN. ✅ `3a78878`
+- **T11** [S9] — next/font Literata + Inter wired into the reader palette. Build-verified. ✅ `14e65c4`
+- **T12** [S1-S10] — Gates (`make ci`), merge FF, push, memory.
 
 ## Log
 
@@ -52,3 +52,11 @@ drift warning, honest errors.
   rsvp-maqueta.html" (file copied to the project root after two failed delivery attempts). Scope
   questions asked; user chose: full package, full maqueta palette, next/font self-hosted, engine
   paragraph-end pause included.
+- **L2** (2026-10-19) — T2–T11 closed; web suite 226 passed / 32 files; engine suite green with
+  the versioned plan bump; `next build` green (fonts self-hosted, zero runtime external
+  requests). Honest notes: T11's build exposed a pre-existing defect — `lib/ui-locale.tsx` used
+  `createContext` without `"use client"` — uncovered only because `make ci` never ran a full
+  `next build`; repaired in T11's commit. The measured-rate and chapter tests needed mutable
+  fixtures (per-test tokens/chapters) after the short demo document ended before the 3-second
+  measurement threshold. TraditionalReader tests moved to block-textContent assertions because
+  paragraph words are now links.
