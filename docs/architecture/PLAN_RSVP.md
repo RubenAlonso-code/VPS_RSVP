@@ -602,7 +602,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Browser offline E2E; service-worker upgrade; quota exceeded; logout cleanup.
 - **Risks/notes:** Browser encryption and remote revocation have platform limits; document those limits honestly.
 
-## [ ] F6-02 — Implement conflict-aware offline synchronization
+## [x] F6-02 — Implement conflict-aware offline synchronization
 
 - **Objective:** Sync positions, annotations, events, and assessment attempts idempotently after reconnect.
 - **Prerequisites:** F3-04, F6-01.

@@ -49,3 +49,19 @@ attach later.
   an entity (the plan's only mentions are F2-05 dedup context and F7-03 staleness note). One
   scope question was asked; the user chose "Acotar F6-02 a lo que existe" → S7. Cycle: ADR 0035 +
   this doc, then T2-T7 on a feature branch, RED-first, gates, native review, merge FF, push.
+- L2 (2026-10-19) — T2-T6 complete on `feature/f6-02-offline-sync`, each RED-first:
+  `e7546bb` mutation store core (client mutation IDs idempotent, per-device sequence, confirm
+  removes exactly one, bound drops oldest with visible count) + thin IndexedDB wrapper
+  (`rsvp-offline-sync`, logout wipes it); `81346f1` policy core (furthest-confirmed by token
+  identity, explicit bookmark wins, unresolvable anchors skipped-and-reported; version-check
+  conflict policy for the future annotation entity, S7); `422cd56` drain core (strict per-device
+  order, stop at first failure with a kept reason, replays safe by F3-04 idempotency);
+  `8c46476` SyncStatus (pending/syncing/failed with reasons, explicit discard);
+  `9716e2f` wiring (failed PUTs of position captured durably enveloped with their document;
+  retryably-failed event batches captured keyed by each event's own id; SyncLoop drains on
+  start/reconnect/interval and feeds SyncStatus in the account nav; logout wipes the queue).
+  Verification: web suite 126 tests / 19 files green, typecheck clean, `make ci` — see L3.
+  Honest scope per S5: long disconnect, reordered batches, and dedup are pinned by decision
+  tests over the cores; the two-device story rides F3-04's per-device model; the browser-level
+  races (SW update during pending sync, real unload) remain pilot verification, as in F6-01 S5.
+
