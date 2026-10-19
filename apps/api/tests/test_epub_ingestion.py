@@ -32,6 +32,11 @@ from datetime import UTC, datetime
 from itertools import pairwise
 
 import pytest
+
+# Deliberately a long, self-contained import block (round-3 finding 23, accepted): each
+# integration test file wires its own world and fixtures inline instead of sharing a helpers
+# module, so a reader can audit one file top-to-bottom without chasing shared state. Extract
+# helpers only when a second file needs the exact same wiring, not for style.
 from app.adapters.epub_extractor import EpubExtractor
 from app.adapters.memory.audit import RecordingAuditLog
 from app.adapters.memory.identity import FixedClock
