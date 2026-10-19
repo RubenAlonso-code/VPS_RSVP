@@ -9,6 +9,7 @@ approximation).
 
 from __future__ import annotations
 
+import dataclasses
 import time
 from collections import defaultdict
 from collections.abc import Callable
@@ -22,6 +23,7 @@ from app.domain.ai import (
     ModelResponse,
     PolicyDenied,
     evaluate_generation_policy,
+    redact_prompt,
 )
 
 
@@ -61,9 +63,11 @@ class FakeModelAdapter:
         self.model_version = model_version
         self.estimated_cost_usd = estimated_cost_usd
         self.calls: list[str] = []
+        self.prompts: list[str] = []
 
     def generate(self, request: GenerationRequest) -> ModelResponse:
         self.calls.append(request.purpose)
+        self.prompts.append(request.prompt)
         metadata = ModelCallMetadata(
             purpose=request.purpose,
             mode=GatewayMode.CLOUD,  # placeholder: the service composes the final metadata
@@ -130,7 +134,9 @@ class ModelGatewayService:
             raise PolicyDenied(reason="budget-exhausted")
 
         started = time.perf_counter()
-        adapter_response = self._adapter.generate(request)
+        # Redaction happens at the boundary: adapters never see the raw prompt (ADR 0038 D6).
+        dispatch_request = dataclasses.replace(request, prompt=redact_prompt(request.prompt))
+        adapter_response = self._adapter.generate(dispatch_request)
         latency_ms = int((time.perf_counter() - started) * 1000)
         if self._budget is not None:
             self._budget.record(now, estimated_cost)

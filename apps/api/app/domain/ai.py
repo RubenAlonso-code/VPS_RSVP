@@ -9,6 +9,7 @@ supported — a typed honest denial, not an error path (D4).
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
@@ -29,6 +30,21 @@ class DocumentAiPolicy(StrEnum):
     UNSET = "unset"
     ALLOWED = "allowed"
     BLOCKED = "blocked"
+
+
+_EMAIL_PATTERN = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
+_LONG_DIGIT_RUN = re.compile(r"\d{7,}")
+
+
+def redact_prompt(prompt: str) -> str:
+    """Strip obvious personal identifiers before any adapter call (ADR 0038 D6).
+
+    Conservative by design: email addresses and digit runs of seven or more become typed
+    placeholders; ordinary text — including short numbers — passes untouched.
+    """
+    redacted = _EMAIL_PATTERN.sub("[EMAIL]", prompt)
+    redacted = _LONG_DIGIT_RUN.sub("[NUM]", redacted)
+    return redacted
 
 
 @dataclass(frozen=True)
