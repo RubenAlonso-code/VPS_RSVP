@@ -30,6 +30,8 @@ import {
 } from "@/lib/reader-prefs";
 import { t } from "@/lib/i18n-core";
 import { isRtlLanguage } from "@/lib/reading-direction";
+import { useRouter } from "next/navigation";
+import { otherModeHref } from "@/features/reading/mode-sync";
 import { useUiLocale } from "@/lib/ui-locale";
 
 export interface TraditionalReaderProps {
@@ -66,6 +68,7 @@ export function TraditionalReader({ baseUrl, documentId, initialAnchor }: Tradit
   const [highContrast, setHighContrast] = useState(() => loadContrast());
   const [fontScale, setFontScale] = useState<FontScale>(() => loadFontScale());
   const { locale } = useUiLocale();
+  const router = useRouter();
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const busyRef = useRef(false);
@@ -264,11 +267,16 @@ export function TraditionalReader({ baseUrl, documentId, initialAnchor }: Tradit
           event.preventDefault();
           moveFocus(Number.MAX_SAFE_INTEGER);
           break;
+        case "Escape":
+          // The maqueta's Esc: leave the traditional reading at the current anchor (F8-01 S7).
+          event.preventDefault();
+          router.push(otherModeHref(documentId, "traditional", anchor));
+          break;
         default:
           break;
       }
     },
-    [moveFocus],
+    [anchor, documentId, moveFocus, router],
   );
 
   // --- render -----------------------------------------------------------------------------------

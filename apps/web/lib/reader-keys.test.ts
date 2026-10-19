@@ -27,16 +27,33 @@ const mapStorage = () => {
 };
 
 describe("default keymap (the previously hardcoded behavior)", () => {
-  it("binds Space to toggle-play and the arrows to seek", () => {
+  it("binds Space to toggle-play, the arrows to sentence seek, and adds the maqueta's keys", () => {
     expect(DEFAULT_KEYMAP).toEqual({
       "toggle-play": " ",
       "seek-forward": "ArrowRight",
       "seek-back": "ArrowLeft",
+      "speed-up": "ArrowUp",
+      "speed-down": "ArrowDown",
+      "open-traditional": "t",
     });
   });
 
-  it("exposes exactly the three reader actions", () => {
-    expect(READER_ACTIONS).toEqual(["toggle-play", "seek-forward", "seek-back"]);
+  it("exposes exactly the six reader actions", () => {
+    expect(READER_ACTIONS).toEqual([
+      "toggle-play",
+      "seek-forward",
+      "seek-back",
+      "speed-up",
+      "speed-down",
+      "open-traditional",
+    ]);
+  });
+
+  it("backfills the new actions into a stored map from before them (F8-01 D5)", () => {
+    const map = sanitizeKeymap({ "toggle-play": "Enter" });
+    expect(map["toggle-play"]).toBe("Enter");
+    expect(map["speed-up"]).toBe("ArrowUp");
+    expect(map["open-traditional"]).toBe("t");
   });
 
   it("resolves an event key to its action, or nothing for unmatched keys", () => {
@@ -52,6 +69,9 @@ describe("sanitizing a stored map on load", () => {
       "toggle-play": "Enter",
       "seek-forward": "ArrowRight",
       "seek-back": "ArrowLeft",
+      "speed-up": "ArrowUp",
+      "speed-down": "ArrowDown",
+      "open-traditional": "t",
     });
   });
 

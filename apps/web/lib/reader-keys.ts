@@ -10,7 +10,14 @@
  * with the honest cost that the preference does not survive a reload.
  */
 
-export const READER_ACTIONS = ["toggle-play", "seek-forward", "seek-back"] as const;
+export const READER_ACTIONS = [
+  "toggle-play",
+  "seek-forward",
+  "seek-back",
+  "speed-up",
+  "speed-down",
+  "open-traditional",
+] as const;
 
 export type ReaderKeyAction = (typeof READER_ACTIONS)[number];
 
@@ -20,6 +27,9 @@ export const DEFAULT_KEYMAP: ReaderKeymap = {
   "toggle-play": " ",
   "seek-forward": "ArrowRight",
   "seek-back": "ArrowLeft",
+  "speed-up": "ArrowUp",
+  "speed-down": "ArrowDown",
+  "open-traditional": "t",
 };
 
 const STORAGE_KEY = "rsvp.reader_keymap.v1";

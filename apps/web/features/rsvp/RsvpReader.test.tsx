@@ -26,6 +26,9 @@ let contentPageImpl: (
 ) => Promise<unknown> = noChapterFixture;
 let tokensFixture: Record<string, unknown>[] | null = null;
 
+const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: pushMock }) }));
+
 vi.mock("@/lib/api", () => ({
   playbackTokens: vi.fn(async (_baseUrl: string, documentId: string) => ({
     document_id: documentId,
@@ -218,6 +221,31 @@ describe("RsvpReader", () => {
         await vi.advanceTimersByTimeAsync(1_800);
       });
       expect(root.className).not.toContain("rsvp-peek");
+    });
+  });
+
+  describe("speed and traditional shortcuts (F8-01 S7)", () => {
+    it("ArrowUp raises the wpm and ArrowDown lowers it", async () => {
+      await renderReadyReader();
+      const container = screen.getByTestId("rsvp-playback");
+      const wpmSlider = () => screen.getByLabelText("Palabras por minuto") as HTMLInputElement;
+      await act(async () => {
+        fireEvent.keyDown(container, { key: "ArrowUp" });
+      });
+      expect(wpmSlider().value).toBe("350");
+      await act(async () => {
+        fireEvent.keyDown(container, { key: "ArrowDown" });
+      });
+      expect(wpmSlider().value).toBe("300");
+    });
+
+    it("T opens the traditional reader at the current position", async () => {
+      await renderReadyReader();
+      const container = screen.getByTestId("rsvp-playback");
+      await act(async () => {
+        fireEvent.keyDown(container, { key: "t" });
+      });
+      expect(pushMock).toHaveBeenCalledWith("/documents/doc-1?at=n1&v=1");
     });
   });
 

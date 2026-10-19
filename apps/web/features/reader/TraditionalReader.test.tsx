@@ -7,12 +7,15 @@
  * state. The observer wiring itself is E2E territory (F3-06).
  */
 
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ContentPageResponse } from "@/lib/api";
 import { TraditionalReader } from "@/features/reader/TraditionalReader";
+
+const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: pushMock }) }));
 
 const BASE = "http://api.test";
 
@@ -45,6 +48,19 @@ afterEach(() => {
 });
 
 describe("TraditionalReader", () => {
+  it("Escape returns to RSVP mode preserving the anchor (F8-01 S7)", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(page({}, ["a", "b"])), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<TraditionalReader baseUrl={BASE} documentId="doc-1" />);
+    await screen.findByText("párrafo a");
+    fireEvent.keyDown(screen.getByRole("article"), { key: "Escape" });
+    // No observer entries in jsdom: the anchor stays null, so the switch lands at the RSVP top —
+    // the same href ModeSwitch renders from the traditional mode.
+    expect(pushMock).toHaveBeenCalledWith("/documents/doc-1/rsvp");
+  });
+
   it("loads the first page and renders blocks in document order", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify(page({}, ["a", "b"])), { status: 200 }),

@@ -20,6 +20,9 @@ const ACTION_LABEL_KEYS: Record<ReaderKeyAction, MessageKey> = {
   "toggle-play": "keys.togglePlay",
   "seek-forward": "keys.seekForward",
   "seek-back": "keys.seekBack",
+  "speed-up": "keys.speedUp",
+  "speed-down": "keys.speedDown",
+  "open-traditional": "keys.openTraditional",
 };
 
 function displayKey(key: string): string {

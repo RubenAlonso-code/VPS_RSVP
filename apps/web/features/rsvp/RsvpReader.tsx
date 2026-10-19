@@ -38,9 +38,10 @@ import { currentSentenceRange, nextSentenceFrame, previousSentenceFrame } from "
 import { chapterMap, type ChapterMap } from "@/lib/chapters";
 import { measuredWpm, remainingMs } from "@/lib/progress";
 import { useUiLocale } from "@/lib/ui-locale";
+import { useRouter } from "next/navigation";
 import { ReadingEventRecorder } from "@/lib/reading";
 import { ModeSwitch } from "@/features/reading/ModeSwitch";
-import { frameToNodeAnchor, nodeToFrameIndex } from "@/features/reading/mode-sync";
+import { frameToNodeAnchor, nodeToFrameIndex, otherModeHref } from "@/features/reading/mode-sync";
 import { csrfWriteHeaders } from "@/lib/config";
 import { ensureDeviceId } from "@/lib/device";
 import { getDownloadedDocument } from "@/lib/offline-store";
@@ -161,6 +162,7 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
   const [highContrast, setHighContrast] = useState(() => loadContrast());
   const [fontScale, setFontScale] = useState<FontScale>(() => loadFontScale());
   const { locale } = useUiLocale();
+  const router = useRouter();
   // The version's BCP-47 language — reading-direction evidence (F6-04 S3), never the UI locale.
   const [documentLanguage, setDocumentLanguage] = useState<string | null>(null);
   const [driftWarning, setDriftWarning] = useState<string | null>(null);
@@ -601,11 +603,20 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
       } else if (action === "seek-forward") {
         // Sentence semantics (F8-01, ADR 0041 D5): the directional actions move by sentence.
         seek(nextSentenceFrame(plan, frameIndex));
+      } else if (action === "speed-up") {
+        changeWpm(wpm + WPM_STEP);
+      } else if (action === "speed-down") {
+        changeWpm(wpm - WPM_STEP);
+      } else if (action === "open-traditional") {
+        // The maqueta's T: switch modes at the current semantic position (F3-05 contract).
+        router.push(
+          otherModeHref(documentId, "rsvp", frameToNodeAnchor(plan, frameIndex), versionRef.current),
+        );
       } else {
         seek(previousSentenceFrame(plan, frameIndex));
       }
     },
-    [frameIndex, keymap, pause, playing, seek, start, startFrame],
+    [changeWpm, documentId, frameIndex, keymap, pause, playing, router, seek, start, startFrame, wpm],
   );
 
   const handleRebind = useCallback(
