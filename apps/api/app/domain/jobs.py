@@ -47,6 +47,7 @@ class JobType(StrEnum):
     DELETE_DOCUMENT = "delete_document"
     CORRECT_DOCUMENT = "correct_document"
     EXPORT_ACTIVITY = "export_activity"
+    NLP_FEATURES = "nlp_features"
 
 
 class JobStatus(StrEnum):
