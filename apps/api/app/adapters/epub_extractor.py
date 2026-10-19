@@ -47,6 +47,7 @@ from typing import Literal
 from urllib.parse import unquote
 
 from app.adapters.archive_safety import ArchiveLimits, SafeZipArchive, safe_zip
+from app.adapters.table_rows import end_table_row
 from app.domain.errors import InvalidValue
 from app.domain.ingestion import EPUB_CONTENT_TYPE, assert_ingestible_content_type
 from app.domain.pipeline import ExtractedBlock, PipelineConfig, PipelineResult, build_document_from_blocks
@@ -230,9 +231,9 @@ class _ChapterWalker:
         self._cell_paras = []
 
     def _end_row(self) -> None:
-        if self._table_depth != 1:
-            return  # nested-table rows degrade into the containing cell's content (DOCX convention)
-        row = " · ".join(cell for cell in self._row_cells if cell)
+        row = end_table_row(self._table_depth, self._row_cells)
+        if row is None:
+            return  # nested-table rows degrade into the containing cell's content (shared convention)
         self._row_cells = []
         self._layer.emit(row, kind="paragraph")
 

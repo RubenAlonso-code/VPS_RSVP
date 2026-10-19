@@ -28,6 +28,7 @@ import io
 import xml.etree.ElementTree as ET
 
 from app.adapters.archive_safety import ArchiveLimits, safe_zip
+from app.adapters.table_rows import end_table_row
 from app.domain.errors import InvalidValue
 from app.domain.ingestion import DOCX_CONTENT_TYPE, assert_ingestible_content_type
 from app.domain.pipeline import ExtractedBlock, PipelineConfig, PipelineResult, build_document_from_blocks
@@ -146,14 +147,14 @@ class _BodyWalker:
         self._cell_paras = []
 
     def _end_row(self) -> None:
-        if self._table_depth != 1:
+        row = end_table_row(self._table_depth, self._row_cells)
+        if row is None:
             # Finding 14 (round 3): nested rows degrade into the containing cell's content by
             # design; the degradation is recorded in the report, never silent.
             self._nested_rows_degraded += 1
             return
-        row_text = " · ".join(cell for cell in self._row_cells if cell)
         self._row_cells = []
-        self._emit(row_text, kind="paragraph")
+        self._emit(row, kind="paragraph")
 
     def _emit(self, text: str, *, kind: str, level: int | None = None) -> None:
         if not text or not text.strip():
