@@ -130,7 +130,7 @@
 }
 
 .rsvp-frame {
-  font-size: 3rem;
+  font-size: calc(3rem * var(--rsvp-reader-font-scale, 1));
   line-height: 1.4;
   text-align: center;
   min-height: 4.5rem;
@@ -242,4 +242,33 @@
 
 .rsvp-delete-error {
   color: #8b1a1a;
+}
+
+/* Manual high contrast (F6-03 S3): an explicit toggle for contexts the OS preference misses. */
+.rsvp-high-contrast {
+  color: #000;
+  background-color: #fff;
+}
+
+.rsvp-high-contrast button {
+  border: 2px solid currentColor;
+}
+
+/* Automatic high contrast for users whose system already asks for it. */
+@media (prefers-contrast: more) {
+  .rsvp-playback,
+  .rsvp-reader {
+    color: #000;
+    background-color: #fff;
+  }
+
+  .rsvp-playback button,
+  .rsvp-reader button {
+    border: 2px solid currentColor;
+  }
+}
+
+/* Font scale (F6-03 S4): the traditional text scales from the same variable as the RSVP frame. */
+.rsvp-reader {
+  font-size: calc(1rem * var(--rsvp-reader-font-scale, 1));
 }

@@ -13,12 +13,20 @@
 
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 
 import { asCanonicalNodes, contentPage, type CanonicalNode, type ContentPageResponse } from "@/lib/api";
 import { getDownloadedDocument } from "@/lib/offline-store";
 import { CanonicalBlock } from "@/features/reader/CanonicalBlocks";
 import { ModeSwitch } from "@/features/reading/ModeSwitch";
+import { ReadingPreferences } from "@/features/reader/ReadingPreferences";
+import {
+  loadContrast,
+  loadFontScale,
+  saveContrast,
+  saveFontScale,
+  type FontScale,
+} from "@/lib/reader-prefs";
 
 export interface TraditionalReaderProps {
   /** The public API base (`API_BASE_URL`). */
@@ -47,6 +55,9 @@ export function TraditionalReader({ baseUrl, documentId, initialAnchor }: Tradit
     error: null,
   });
   const [anchor, setAnchor] = useState<string | null>(null);
+  // Reading preferences (F6-03 S3/S4): the reader applies the class and variable on its own container.
+  const [highContrast, setHighContrast] = useState(() => loadContrast());
+  const [fontScale, setFontScale] = useState<FontScale>(() => loadFontScale());
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const busyRef = useRef(false);
@@ -268,7 +279,13 @@ export function TraditionalReader({ baseUrl, documentId, initialAnchor }: Tradit
   }
 
   return (
-    <article ref={containerRef} className="rsvp-reader" onKeyDown={onKeyDown} tabIndex={-1}>
+    <article
+      ref={containerRef}
+      className={`rsvp-reader${highContrast ? " rsvp-high-contrast" : ""}`}
+      style={{ "--rsvp-reader-font-scale": fontScale } as CSSProperties}
+      onKeyDown={onKeyDown}
+      tabIndex={-1}
+    >
       <div className="rsvp-reader-switch">
         <ModeSwitch documentId={documentId} currentMode="traditional" anchor={anchor} />
       </div>
@@ -290,6 +307,18 @@ export function TraditionalReader({ baseUrl, documentId, initialAnchor }: Tradit
           Fin del documento
         </p>
       )}
+      <ReadingPreferences
+        contrast={highContrast}
+        fontScale={fontScale}
+        onContrastChange={(value) => {
+          setHighContrast(value);
+          saveContrast(value);
+        }}
+        onScaleChange={(value) => {
+          setFontScale(value);
+          saveFontScale(value);
+        }}
+      />
       <span data-testid="position-anchor" data-anchor={anchor ?? ""} hidden />
     </article>
   );

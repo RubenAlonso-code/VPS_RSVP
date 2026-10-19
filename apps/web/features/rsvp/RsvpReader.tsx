@@ -9,7 +9,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import {
   buildPlan,
@@ -27,6 +27,14 @@ import {
   type ReaderKeymap,
 } from "@/lib/reader-keys";
 import { KeymapControls } from "./KeymapControls";
+import {
+  loadContrast,
+  loadFontScale,
+  saveContrast,
+  saveFontScale,
+  type FontScale,
+} from "@/lib/reader-prefs";
+import { ReadingPreferences } from "@/features/reader/ReadingPreferences";
 import { ReadingEventRecorder } from "@/lib/reading";
 import { ModeSwitch } from "@/features/reading/ModeSwitch";
 import { frameToNodeAnchor, nodeToFrameIndex } from "@/features/reading/mode-sync";
@@ -146,6 +154,9 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
   const [playing, setPlaying] = useState(false);
   // The remappable key map (F6-03 S1): loaded once at mount, persisted through the reader-keys core.
   const [keymap, setKeymap] = useState<ReaderKeymap>(() => loadKeymap());
+  // Reading preferences (F6-03 S3/S4): the reader applies the class and variable on its own container.
+  const [highContrast, setHighContrast] = useState(() => loadContrast());
+  const [fontScale, setFontScale] = useState<FontScale>(() => loadFontScale());
   const [driftWarning, setDriftWarning] = useState<string | null>(null);
   const transportRef = useRef<SchedulerTransport | null>(null);
   const planRef = useRef<TimingPlan | null>(null);
@@ -497,6 +508,16 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
     [keymap],
   );
 
+  const handleContrastChange = useCallback((value: boolean) => {
+    setHighContrast(value);
+    saveContrast(value);
+  }, []);
+
+  const handleScaleChange = useCallback((value: FontScale) => {
+    setFontScale(value);
+    saveFontScale(value);
+  }, []);
+
   if (playback.kind === "loading") {
     return <p role="status">Preparando reproducción…</p>;
   }
@@ -532,7 +553,13 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
     );
 
   return (
-    <div className="rsvp-playback" onKeyDown={onKeyDown} tabIndex={-1} data-testid="rsvp-playback">
+    <div
+      className={`rsvp-playback${highContrast ? " rsvp-high-contrast" : ""}`}
+      style={{ "--rsvp-reader-font-scale": fontScale } as CSSProperties}
+      onKeyDown={onKeyDown}
+      tabIndex={-1}
+      data-testid="rsvp-playback"
+    >
       <p className="rsvp-frame" data-testid="rsvp-frame" aria-live="off">
         {wordDisplay}
       </p>
@@ -577,6 +604,12 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
         </label>
       </div>
       <KeymapControls keymap={keymap} onRebind={handleRebind} />
+      <ReadingPreferences
+        contrast={highContrast}
+        fontScale={fontScale}
+        onContrastChange={handleContrastChange}
+        onScaleChange={handleScaleChange}
+      />
       <input
         type="range"
         min={0}
