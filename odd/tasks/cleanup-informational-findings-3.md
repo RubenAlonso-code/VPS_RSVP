@@ -119,3 +119,23 @@ below: P1 9, P2 19, P3 8.
   freshness gate. Gates: API 775 passed / 44 skipped, web 86 passed (13 files), `make ci` green
   (`7158caf` autofix of import order/formatting). Next: P2 (19 findings) or F6-02.
 
+## F6-02 native-review advisories (2026-10-19) — 10 open
+
+From native review `review-598eb7e31491e027` (APPROVED, medium; authority burned). Non-blocking
+by the closure record; full reviewer prose is in the native store revision `sha256:eb7316f0…`,
+so triage starts from the locations below. None blocks the merge.
+
+- [ ] R1-001 — risk, WARNING — `apps/web/lib/sync-store.ts:84-107`
+- [ ] R1-002 — risk, SUGGESTION — `apps/web/lib/use-sync-loop.ts:24-37`
+- [ ] R1-003 — risk, SUGGESTION — `apps/web/lib/sync-store.ts:104-113`
+- [ ] R2-best-cast — readability, SUGGESTION — `apps/web/lib/sync-policies.ts:70`
+- [ ] R2-discard-confirm-name — readability, WARNING — `apps/web/lib/use-sync-loop.ts:71-77`
+- [ ] R2-event-csrf-asymmetry — readability, SUGGESTION — `apps/web/lib/use-sync-loop.ts:32-47`
+- [ ] R3-002 — reliability, WARNING — `apps/web/lib/use-sync-loop.ts:24-32`
+- [ ] R3-003 — reliability, WARNING — `apps/web/features/rsvp/RsvpReader.tsx:298-310`
+- [ ] R3-004 — reliability, WARNING — `apps/web/lib/sync-store.ts:106-114`
+- [ ] R3-005 — reliability, WARNING — `apps/web/lib/use-sync-loop.ts:24-28`
+
+(R3-001, reliability CRITICAL at `lib/sync-store.ts:71-96`, was refuted by the refuter and is
+not an open item. Count: 27 + 10 = **37 open**.)
+

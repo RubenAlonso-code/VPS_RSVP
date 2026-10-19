@@ -64,4 +64,20 @@ attach later.
   Honest scope per S5: long disconnect, reordered batches, and dedup are pinned by decision
   tests over the cores; the two-device story rides F3-04's per-device model; the browser-level
   races (SW update during pending sync, real unload) remain pilot verification, as in F6-01 S5.
+- L3 (2026-10-19) — Native review `review-598eb7e31491e027` APPROVED (tier medium, lenses risk +
+  readability + reliability, 24 files, 1475 lines, correction budget 200 unused). Authority
+  burned: `consumed sha256:eb7316f0…` (`gentle-ai.review-acknowledged/v1`). The reliability
+  reviewer's CRITICAL finding (R3-001, `sync-store.ts:71-96`) was **refuted** by the refuter —
+  it did not block. 10 advisory findings are non-blocking, none opens a correction, none reopens
+  this review; transcribed from the native closure record (full reviewer prose lives in the
+  native store revision, not inline): R1-001 (risk, WARNING, `lib/sync-store.ts:84-107`),
+  R1-002 (risk, SUGGESTION, `lib/use-sync-loop.ts:24-37`), R1-003 (risk, SUGGESTION,
+  `lib/sync-store.ts:104-113`), R2-best-cast (readability, SUGGESTION, `lib/sync-policies.ts:70`),
+  R2-discard-confirm-name (readability, WARNING, `lib/use-sync-loop.ts:71-77`),
+  R2-event-csrf-asymmetry (readability, SUGGESTION, `lib/use-sync-loop.ts:32-47`),
+  R3-002 (reliability, WARNING, `lib/use-sync-loop.ts:24-32`), R3-003 (reliability, WARNING,
+  `features/rsvp/RsvpReader.tsx:298-310`), R3-004 (reliability, WARNING,
+  `lib/sync-store.ts:106-114`), R3-005 (reliability, WARNING, `lib/use-sync-loop.ts:24-28`).
+  All 10 go to the informational backlog (round-3 doc, F6-02 section) for triage with locations
+  to re-read; they are separate later work, never a reason to re-run this review.
 
