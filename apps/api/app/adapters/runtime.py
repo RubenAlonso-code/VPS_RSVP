@@ -38,6 +38,7 @@ from app.adapters.memory.uploads import (
     InMemoryObjectReferenceRepository,
     InMemoryUploadRepository,
 )
+from app.adapters.model_gateway import BudgetLedger, DisabledModelAdapter, ModelGatewayService
 from app.adapters.observability.audit import DatabaseAuditLog, LoggingAuditLog
 from app.adapters.ocr_engine import OcrOptions
 from app.adapters.routing_extractor import BinaryRoutingExtractor, RoutingExtractor
@@ -89,6 +90,7 @@ from app.application.uploads import (
     DEFAULT_STREAM_CHUNK_SIZE,
     UploadService,
 )
+from app.domain.ai import GatewayMode
 from app.settings.config import get_settings
 
 
@@ -772,3 +774,19 @@ def build_export_service(
         if calibrations is not None
         else (SqlAlchemyCalibrationRepository(engine) if engine else InMemoryCalibrationRepository()),
     )
+
+
+def build_model_gateway(model_mode: str, daily_budget_usd: float) -> ModelGatewayService:
+    """Turn the configured model posture into the policy boundary (F7-01 T5, ADR 0038 D1/D4).
+
+    Disabled keeps the disabled adapter — the product's default posture. Active modes have no
+    provider in this package, so they refuse honestly at generation time; the budget ledger is
+    always present, fed by settings. An unknown mode string is a configuration error, never a
+    silent fallback.
+    """
+    try:
+        mode = GatewayMode(model_mode)
+    except ValueError as error:
+        raise ValueError(f"unknown model_mode '{model_mode}'") from error
+    adapter = DisabledModelAdapter() if mode is GatewayMode.DISABLED else None
+    return ModelGatewayService(mode=mode, adapter=adapter, budget=BudgetLedger(daily_budget_usd=daily_budget_usd))
