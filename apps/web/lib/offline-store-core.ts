@@ -29,6 +29,10 @@ export interface OfflinePayload {
   tokens: unknown[];
   /** The canonical version the download was taken from (F3-05 anchor semantics offline). */
   version: number;
+  /** The version id the anchors pin against (F3-05 `?at=` semantics offline); payloads saved
+   * before this field existed normalize to null — an offline anchor then stays unpinned
+   * honestly (round-3 finding 27). */
+  version_id: string | null;
   downloaded_at: string;
 }
 
@@ -85,6 +89,7 @@ export function validatePayload(value: unknown): OfflinePayload {
     nodes: candidate.nodes,
     tokens: candidate.tokens,
     version: candidate.version,
+    version_id: typeof candidate.version_id === "string" ? candidate.version_id : null,
     downloaded_at: candidate.downloaded_at,
   };
 }

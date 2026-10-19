@@ -88,7 +88,10 @@ export function TraditionalReader({ baseUrl, documentId, initialAnchor }: Tradit
               nodes: asCanonicalNodes(payload.nodes),
               nextCursor: null,
               hasMore: false,
-              versionId: null,
+              // The stored payload carries the version id the download was taken from (round-3
+              // finding 27); payloads saved before the field existed normalize to null, leaving
+              // an offline ?at= anchor honestly unpinned.
+              versionId: payload.version_id,
               status: "ready",
               error: null,
             });

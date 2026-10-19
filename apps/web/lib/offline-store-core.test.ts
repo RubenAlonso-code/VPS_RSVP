@@ -25,6 +25,7 @@ const VALID = {
   nodes: [{ type: "paragraph", text: "hola" }],
   tokens: [{ ordinal: 0, text: "hola" }],
   version: 3,
+  version_id: "ver-3",
   downloaded_at: "2026-10-19T00:00:00.000Z",
 };
 
@@ -43,6 +44,11 @@ describe("store identity", () => {
 describe("payload validation", () => {
   it("accepts a well-formed download payload", () => {
     expect(validatePayload(VALID)).toEqual(VALID);
+  });
+
+  it("normalizes an old payload without version_id to null (backward compat, finding 27)", () => {
+    const { version_id: _omitted, ...legacy } = VALID;
+    expect(validatePayload(legacy).version_id).toBeNull();
   });
 
   it("rejects payloads missing any required section", () => {

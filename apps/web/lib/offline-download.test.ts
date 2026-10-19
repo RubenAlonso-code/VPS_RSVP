@@ -100,6 +100,7 @@ describe("buildOfflinePayload", () => {
     expect(payload.title).toBe("Un documento");
     expect(payload.language).toBe("es");
     expect(payload.version).toBe(3);
+    expect(payload.version_id).toBe("ver-3");
     expect(payload.nodes).toEqual([NODE]);
     expect(payload.tokens).toEqual([{ ordinal: 0 }]);
     expect(payload.downloaded_at).toBeTruthy();
