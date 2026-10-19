@@ -1,3 +1,5 @@
+"use client";
+
 /**
  * The UI-locale React surface (F6-04, ADR 0037 D3, S2).
  *
