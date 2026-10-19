@@ -42,6 +42,7 @@ _TASK_ROUTES: dict[JobType, tuple[str, str]] = {
     JobType.DELETE_DOCUMENT: ("deleter", "delete"),
     JobType.CORRECT_DOCUMENT: ("ingest", "correct"),
     JobType.EXPORT_ACTIVITY: ("ingest", "export"),
+    JobType.NLP_FEATURES: ("nlp_features", "nlp"),
 }
 
 
