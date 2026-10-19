@@ -11,11 +11,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
-import {
-  buildPlan,
-  type TimingPlan,
-  type TimingToken,
-} from "@rsvp/rsvp-engine";
+import { buildPlan, supportLevel, type TimingPlan, type TimingToken } from "@rsvp/rsvp-engine";
 import { playbackTokens } from "@/lib/api";
 import { classifyLoadFailure } from "@/lib/load-failure";
 import {
@@ -35,7 +31,7 @@ import {
   type FontScale,
 } from "@/lib/reader-prefs";
 import { ReadingPreferences } from "@/features/reader/ReadingPreferences";
-import { t } from "@/lib/i18n-core";
+import { t, type MessageKey } from "@/lib/i18n-core";
 import { isRtlLanguage } from "@/lib/reading-direction";
 import { useUiLocale } from "@/lib/ui-locale";
 import { ReadingEventRecorder } from "@/lib/reading";
@@ -579,6 +575,11 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
           wpm,
           effective: plan.rates.effective_wpm,
         })}
+      </p>
+      {/* The timing model's support level for this document's language (F6-04 S5): an explicit
+          label — validated, experimental, or unsupported — that never blocks playback. */}
+      <p role="note" className="rsvp-support-level" data-testid="rsvp-support-level">
+        {t(locale, `support.${supportLevel(documentLanguage)}` as MessageKey)}
       </p>
       {driftWarning !== null ? (
         <p role="status" className="rsvp-drift" data-testid="rsvp-drift">

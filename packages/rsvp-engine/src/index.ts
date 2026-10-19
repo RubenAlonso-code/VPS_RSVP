@@ -4,6 +4,7 @@
 
 export { PLAN_VERSION, buildPlan, baseDurationMs, settingsFingerprint, frameIndexForToken } from "./timing";
 export { POLICY_VERSION, orpCharIndex, isSentenceEnd, isCommaLike, isUrlLike } from "./orp";
+export { SUPPORT_LEVELS, supportLevel, type SupportLevel } from "./policy";
 export {
   TimingConfigError,
   type FrameReason,

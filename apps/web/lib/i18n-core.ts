@@ -96,6 +96,9 @@ const es = {
   "prefs.title": "Preferencias de lectura",
   "prefs.contrast": "Alto contraste",
   "prefs.fontScale": "Tamaño de texto",
+  "support.validated": "Modelo lingüístico validado",
+  "support.experimental": "Modelo lingüístico experimental",
+  "support.unsupported": "Modelo lingüístico sin validación para este idioma",
 } as const;
 
 type MessageKey = keyof typeof es;
@@ -181,6 +184,9 @@ const en: Partial<Record<MessageKey, Message>> = {
   "prefs.title": "Reading preferences",
   "prefs.contrast": "High contrast",
   "prefs.fontScale": "Text size",
+  "support.validated": "Linguistic model validated",
+  "support.experimental": "Linguistic model experimental",
+  "support.unsupported": "Linguistic model not validated for this language",
 };
 
 const CATALOGS: Partial<Record<UiLocale, Partial<Record<MessageKey, Message>>>> = { es, en };

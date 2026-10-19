@@ -190,6 +190,12 @@ describe("RsvpReader", () => {
     expect(screen.getByTestId("rsvp-play-pause").getAttribute("aria-label")).toBe("Pausar");
   });
 
+  it("labels the timing model's support level for the document language (F6-04 S5)", async () => {
+    await renderReadyReader();
+    // The harness fixture carries no language: unsupported is the honest default.
+    expect(screen.getByRole("note").textContent).toContain("sin validación");
+  });
+
   it("rebuilding at a new WPM keeps the user's position", async () => {
     await renderReadyReader();
     await clickPlayPause();
