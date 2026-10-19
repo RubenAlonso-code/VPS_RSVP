@@ -36,6 +36,16 @@ function parseVersionParam(raw: string | null): number | null {
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
+function parseOrdinalParam(raw: string | null): number | null {
+  // A malformed `?o=` degrades to the node anchor (F8-01 D9): only a safe non-negative
+  // integer refines the anchor to one token.
+  if (raw === null) {
+    return null;
+  }
+  const parsed = Number(raw);
+  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
+}
+
 function ReaderBody({ documentId }: { documentId: string }) {
   const search = useSearchParams();
   return (
@@ -43,6 +53,7 @@ function ReaderBody({ documentId }: { documentId: string }) {
       documentId={documentId}
       initialNodeAnchor={search.get("at")}
       anchorVersion={parseVersionParam(search.get("v"))}
+      initialTokenOrdinal={parseOrdinalParam(search.get("o"))}
     />
   );
 }

@@ -43,12 +43,17 @@ export function frameToNodeAnchor(plan: TimingPlan, frameIndex: number): string 
   return token?.node_stable_id ?? null;
 }
 
-/** The reading URL for the other mode, carrying the semantic anchor (`?at=`) and version pin. */
+/** The reading URL for the other mode, carrying the semantic anchor (`?at=`) and version pin.
+ *
+ * The optional `ordinal` refines the anchor to one exact token (F8-01 D9): the traditional
+ * reader's word clicks link to the RSVP frame presenting that word, not just its node.
+ */
 export function otherModeHref(
   documentId: string,
   currentMode: "traditional" | "rsvp",
   anchor: string | null,
   version?: number | null,
+  ordinal?: number | null,
 ): string {
   const base =
     currentMode === "traditional"
@@ -60,6 +65,9 @@ export function otherModeHref(
   }
   if (version != null) {
     params.set("v", String(version));
+  }
+  if (ordinal != null) {
+    params.set("o", String(ordinal));
   }
   const query = params.toString();
   return query === "" ? base : `${base}?${query}`;

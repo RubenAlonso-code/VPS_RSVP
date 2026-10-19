@@ -11,7 +11,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
-import { buildPlan, POLICY_VERSION, supportLevel, type TimingPlan, type TimingToken } from "@rsvp/rsvp-engine";
+import {
+  buildPlan,
+  frameIndexForToken,
+  POLICY_VERSION,
+  supportLevel,
+  type TimingPlan,
+  type TimingToken,
+} from "@rsvp/rsvp-engine";
 import { contentPage, playbackTokens } from "@/lib/api";
 import { classifyLoadFailure } from "@/lib/load-failure";
 import {
@@ -57,6 +64,8 @@ export interface RsvpReaderProps {
   initialNodeAnchor?: string | null;
   /** The version the anchor was pinned to; a mismatch starts at the top honestly (F3-05). */
   anchorVersion?: number | null;
+  /** An optional token ordinal refining the anchor to one exact word (F8-01 D9). */
+  initialTokenOrdinal?: number | null;
 }
 
 /**
@@ -150,7 +159,13 @@ class LocalTransport implements SchedulerTransport {
   }
 }
 
-export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, anchorVersion }: RsvpReaderProps) {
+export function RsvpReader({
+  documentId,
+  initialWpm = 300,
+  initialNodeAnchor,
+  anchorVersion,
+  initialTokenOrdinal,
+}: RsvpReaderProps) {
   const [wpm, setWpm] = useState(initialWpm);
   const [playback, setPlayback] = useState<PlaybackState>({ kind: "loading" });
   const [frameIndex, setFrameIndex] = useState(0);
@@ -464,14 +479,25 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
     (plan: TimingPlan, version: number) => {
       let start = 0;
       if (initialNodeAnchor && (anchorVersion === undefined || anchorVersion === null || anchorVersion === version)) {
-        start = nodeToFrameIndex(plan, initialNodeAnchor);
+        if (initialTokenOrdinal != null) {
+          // The word-click refinement (F8-01 D9): the exact frame presenting that token, falling
+          // back to the node anchor when the ordinal has no frame (honest degrade, D9).
+          const exact = frameIndexForToken(plan, {
+            node_stable_id: initialNodeAnchor,
+            ordinal: initialTokenOrdinal,
+            normalized_text: "",
+          });
+          start = exact ?? nodeToFrameIndex(plan, initialNodeAnchor);
+        } else {
+          start = nodeToFrameIndex(plan, initialNodeAnchor);
+        }
       }
       setStartFrame(start);
       if (start > 0) {
         setFrameIndex(start);
       }
     },
-    [initialNodeAnchor, anchorVersion],
+    [initialNodeAnchor, anchorVersion, initialTokenOrdinal],
   );
 
   const start = useCallback(

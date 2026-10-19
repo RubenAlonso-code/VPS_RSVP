@@ -7,7 +7,7 @@
  * state. The observer wiring itself is E2E territory (F3-06).
  */
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -18,6 +18,11 @@ const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: pushMock }) }));
 
 const BASE = "http://api.test";
+
+/** Paragraph words are links now (F8-01 D9): block text is read from the block's textContent. */
+function blockText(stableId: string): string | null {
+  return document.querySelector(`[data-stable-id="${stableId}"]`)?.textContent ?? null;
+}
 
 function page(overrides: Partial<ContentPageResponse>, ids: string[]): ContentPageResponse {
   return {
@@ -54,7 +59,7 @@ describe("TraditionalReader", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
     render(<TraditionalReader baseUrl={BASE} documentId="doc-1" />);
-    await screen.findByText("párrafo a");
+    await waitFor(() => expect(blockText("a")).toBe("párrafo a"));
     fireEvent.keyDown(screen.getByRole("article"), { key: "Escape" });
     // No observer entries in jsdom: the anchor stays null, so the switch lands at the RSVP top —
     // the same href ModeSwitch renders from the traditional mode.
@@ -67,8 +72,8 @@ describe("TraditionalReader", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
     render(<TraditionalReader baseUrl={BASE} documentId="doc-1" />);
-    expect(await screen.findByText("párrafo a")).toBeInTheDocument();
-    expect(screen.getByText("párrafo b")).toBeInTheDocument();
+    await waitFor(() => expect(blockText("a")).toBe("párrafo a"));
+    expect(blockText("b")).toBe("párrafo b");
     expect(screen.getByTestId("reader-end")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
@@ -87,8 +92,8 @@ describe("TraditionalReader", () => {
     const button = await screen.findByRole("button", { name: "Cargar más" });
     await user.click(button);
 
-    expect(await screen.findByText("párrafo c")).toBeInTheDocument();
-    expect(screen.getByText("párrafo a")).toBeInTheDocument();
+    await waitFor(() => expect(blockText("c")).toBe("párrafo c"));
+    expect(blockText("a")).toBe("párrafo a");
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
       `${BASE}/api/v1/documents/doc-1/content?cursor=cur2`,
@@ -110,7 +115,7 @@ describe("TraditionalReader", () => {
     await user.click(await screen.findByRole("button", { name: "Cargar más" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("red caída");
-    expect(screen.getByText("párrafo a")).toBeInTheDocument(); // content survives a failed page
+    expect(blockText("a")).toBe("párrafo a"); // content survives a failed page
   });
 
   it("moves focus block by block with j/k and never past the ends", async () => {
@@ -120,7 +125,7 @@ describe("TraditionalReader", () => {
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     render(<TraditionalReader baseUrl={BASE} documentId="doc-1" />);
-    await screen.findByText("párrafo a");
+    await waitFor(() => expect(blockText("a")).toBe("párrafo a"));
     // Keyboard navigation lives inside the reader: focus a block first, as a reader would.
     (document.querySelector('[data-stable-id="a"]') as HTMLElement).focus();
 
@@ -141,7 +146,7 @@ describe("TraditionalReader", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
     render(<TraditionalReader baseUrl={BASE} documentId="doc-1" initialAnchor="b" />);
-    await screen.findByText("párrafo b");
+    await waitFor(() => expect(blockText("b")).toBe("párrafo b"));
     // jsdom cannot compute geometry, but the restore must have queried the anchor and focused it.
     expect(document.activeElement).toHaveAttribute("data-stable-id", "b");
   });
@@ -158,6 +163,6 @@ describe("TraditionalReader", () => {
     render(<TraditionalReader baseUrl={BASE} documentId="doc-1" />);
     await user.click(await screen.findByRole("button", { name: "Cargar más" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("versión del documento cambió");
-    expect(screen.queryByText("párrafo b")).not.toBeInTheDocument();
+    expect(blockText("b")).toBeNull();
   });
 });

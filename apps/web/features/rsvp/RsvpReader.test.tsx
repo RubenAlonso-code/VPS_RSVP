@@ -417,6 +417,14 @@ describe("RsvpReader", () => {
     expect(link.getAttribute("href")).toBe("/documents/doc-1?at=n2&v=1");
   });
 
+  it("a token ordinal refines the anchor to the exact frame (F8-01 D9)", async () => {
+    render(<RsvpReader documentId="doc-1" initialNodeAnchor="n2" anchorVersion={1} initialTokenOrdinal={1} />);
+    await act(async () => {});
+    await act(async () => {});
+    // n2's ordinal 0 is "tal."; the ordinal refines the anchor to "todo" (frame 4).
+    expect(screen.getByTestId("rsvp-frame").textContent).toContain("todo");
+  });
+
   it("a version mismatch ignores the anchor and starts at the top honestly (F3-05)", async () => {
     render(<RsvpReader documentId="doc-1" initialNodeAnchor="n2" anchorVersion={9} />);
     await act(async () => {});

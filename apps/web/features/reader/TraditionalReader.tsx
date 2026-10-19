@@ -17,7 +17,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 
 import { asCanonicalNodes, contentPage, type CanonicalNode, type ContentPageResponse } from "@/lib/api";
 import { getDownloadedDocument } from "@/lib/offline-store";
-import { CanonicalBlock } from "@/features/reader/CanonicalBlocks";
+import { CanonicalBlock, ReaderLinkScope } from "@/features/reader/CanonicalBlocks";
 import { ModeSwitch } from "@/features/reading/ModeSwitch";
 import { ThemeToggle } from "@/features/reader/ThemeToggle";
 import { ReadingPreferences } from "@/features/reader/ReadingPreferences";
@@ -47,6 +47,8 @@ interface ReaderState {
   nextCursor: string | null;
   hasMore: boolean;
   versionId: string | null;
+  /** The version's numeric identity, for the word-click links' `?v=` pin (F8-01 D9). */
+  version: number | null;
   /** The version's BCP-47 language, when known — reading-direction evidence (F6-04 S3). */
   language: string | null;
   status: "loading" | "ready" | "error";
@@ -59,6 +61,7 @@ export function TraditionalReader({ baseUrl, documentId, initialAnchor }: Tradit
     nextCursor: null,
     hasMore: false,
     versionId: null,
+    version: null,
     language: null,
     status: "loading",
     error: null,
@@ -94,6 +97,7 @@ export function TraditionalReader({ baseUrl, documentId, initialAnchor }: Tradit
             nextCursor: page.next_cursor,
             hasMore: page.has_more,
             versionId: page.version_id,
+            version: typeof page.version === "number" ? page.version : null,
             language: page.language,
             status: "ready",
             error: null,
@@ -115,6 +119,7 @@ export function TraditionalReader({ baseUrl, documentId, initialAnchor }: Tradit
               // finding 27); payloads saved before the field existed normalize to null, leaving
               // an offline ?at= anchor honestly unpinned.
               versionId: payload.version_id,
+              version: typeof payload.version === "number" ? payload.version : null,
               language: payload.language,
               status: "ready",
               error: null,
@@ -310,9 +315,11 @@ export function TraditionalReader({ baseUrl, documentId, initialAnchor }: Tradit
       <div className="rsvp-reader-switch">
         <ModeSwitch documentId={documentId} currentMode="traditional" anchor={anchor} />
       </div>
-      {state.nodes.map((node) => (
-        <CanonicalBlock key={node.stable_id} node={node} />
-      ))}
+      <ReaderLinkScope documentId={documentId} version={state.version}>
+        {state.nodes.map((node) => (
+          <CanonicalBlock key={node.stable_id} node={node} />
+        ))}
+      </ReaderLinkScope>
       {state.status === "error" && state.nodes.length > 0 ? (
         <div role="alert" className="rsvp-reader-partial">
           <p>Error al cargar la siguiente página: {state.error}</p>

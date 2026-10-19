@@ -70,6 +70,16 @@ describe("frameToNodeAnchor", () => {
 describe("otherModeHref", () => {
   it("traditional → rsvp carries the anchor and version", () => {
     expect(otherModeHref("doc-1", "traditional", "para-2", 3)).toBe("/documents/doc-1/rsvp?at=para-2&v=3");
+    expect(otherModeHref("doc-1", "traditional", "para-2")).toBe("/documents/doc-1/rsvp?at=para-2");
+  });
+
+  it("carries the token ordinal when given: the word-click refinement (F8-01 D9)", () => {
+    expect(otherModeHref("doc-1", "traditional", "para-2", 3, 5)).toBe(
+      "/documents/doc-1/rsvp?at=para-2&v=3&o=5",
+    );
+    expect(otherModeHref("doc-1", "traditional", "para-2", undefined, 5)).toBe(
+      "/documents/doc-1/rsvp?at=para-2&o=5",
+    );
   });
 
   it("rsvp → traditional carries the anchor", () => {

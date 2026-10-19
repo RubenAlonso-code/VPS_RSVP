@@ -26,6 +26,30 @@ function base(overrides: Partial<CanonicalNode> & { type: CanonicalNode["type"];
 }
 
 describe("CanonicalBlock", () => {
+  describe("word click (F8-01 S10)", () => {
+    it("renders each word of a paragraph as a link to RSVP at that token", () => {
+      render(
+        <CanonicalBlock
+          node={base({ type: "paragraph", stable_id: "p1", normalized_text: "hola mundo estilo" })}
+          documentId="doc-1"
+          version={1}
+        />,
+      );
+      const link = screen.getByText("mundo").closest("a");
+      expect(link).not.toBeNull();
+      expect(link).toHaveAttribute("href", "/documents/doc-1/rsvp?at=p1&v=1&o=1");
+      // Keyboard users keep the ModeSwitch path: word links stay out of the tab order (D9).
+      expect(link).toHaveAttribute("tabindex", "-1");
+    });
+
+    it("stays plain text without a documentId: the block renders beyond the reader", () => {
+      render(
+        <CanonicalBlock node={base({ type: "paragraph", stable_id: "p1", normalized_text: "hola mundo" })} />,
+      );
+      expect(screen.getByText("hola mundo").closest("a")).toBeNull();
+    });
+  });
+
   it("renders headings at their level with text content", () => {
     render(<CanonicalBlock node={base({ type: "heading", stable_id: "h1", level: 2, normalized_text: "Capítulo" })} />);
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Capítulo");

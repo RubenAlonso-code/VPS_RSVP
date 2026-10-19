@@ -13,8 +13,10 @@
 
 "use client";
 
-import type { ReactNode } from "react";
+import Link from "next/link";
+import { createContext, useContext, type ReactNode } from "react";
 
+import { otherModeHref } from "@/features/reading/mode-sync";
 import type { CanonicalNode } from "@/lib/api";
 
 interface BlockProps {
@@ -82,10 +84,42 @@ function Children({ nodes }: { nodes: readonly CanonicalNode[] }) {
 }
 
 /**
+ * Word-click scope (F8-01, ADR 0041 D9): inside the reader, paragraph words link to RSVP at
+ * their exact token; outside it (previews, exports) paragraphs stay plain text. Keyboard users
+ * keep the ModeSwitch path — word links carry `tabIndex={-1}` and never join the tab order.
+ */
+interface WordLinkScope {
+  documentId: string;
+  version: number | null;
+}
+
+const WordLinkContext = createContext<WordLinkScope | null>(null);
+
+export function ReaderLinkScope({
+  documentId,
+  version,
+  children,
+}: WordLinkScope & { children: ReactNode }) {
+  return <WordLinkContext.Provider value={{ documentId, version }}>{children}</WordLinkContext.Provider>;
+}
+
+/**
  * Render one canonical node. Unknown `type` values (a client older than the vocabulary) render as
  * the visible unsupported placeholder rather than disappearing.
  */
-export function CanonicalBlock({ node }: { node: CanonicalNode }) {
+export function CanonicalBlock({
+  node,
+  documentId,
+  version,
+}: {
+  node: CanonicalNode;
+  /** Direct scope: used when the block renders without a ReaderLinkScope (tests, previews). */
+  documentId?: string;
+  version?: number | null;
+}) {
+  const contextScope = useContext(WordLinkContext);
+  const wordLinkScope =
+    contextScope ?? (documentId !== undefined ? { documentId, version: version ?? null } : null);
   switch (node.type) {
     case "heading": {
       const level = Math.min(Math.max(node.level, 1), 6);
@@ -130,12 +164,36 @@ export function CanonicalBlock({ node }: { node: CanonicalNode }) {
         </Block>
       );
     }
-    case "paragraph":
+    case "paragraph": {
+      const words = node.normalized_text.split(/\s+/).filter(Boolean);
       return (
         <Block node={node}>
-          <p>{node.normalized_text}</p>
+          {wordLinkScope === null ? (
+            <p>{node.normalized_text}</p>
+          ) : (
+            <p>
+              {words.map((word, ordinal) => (
+                <span key={ordinal}>
+                  {ordinal > 0 ? " " : null}
+                  <Link
+                    href={otherModeHref(
+                      wordLinkScope.documentId,
+                      "traditional",
+                      node.stable_id,
+                      wordLinkScope.version,
+                      ordinal,
+                    )}
+                    tabIndex={-1}
+                  >
+                    {word}
+                  </Link>
+                </span>
+              ))}
+            </p>
+          )}
         </Block>
       );
+    }
     case "ordered_list":
       return (
         <Block node={node}>
