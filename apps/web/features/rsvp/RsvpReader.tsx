@@ -205,16 +205,7 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
         const plan = buildPlan(tokens, { wpm, chunk_size: 1, policy: "orp-v1" });
         planRef.current = plan;
         versionRef.current = response.version;
-        let startFrame = 0;
-        if (initialNodeAnchor && (anchorVersion === undefined || anchorVersion === null || anchorVersion === response.version)) {
-          // Version match (or unpinned anchor): the switch lands on the same semantic location.
-          startFrame = nodeToFrameIndex(plan, initialNodeAnchor);
-        }
-        setStartFrame(startFrame);
-        // The anchor also sets what is on screen before the first play (F3-05 switch semantics).
-        if (startFrame > 0) {
-          setFrameIndex(startFrame);
-        }
+        restoreAnchor(plan, response.version);
         setPlayback({ kind: "ready", plan });
       } catch (error) {
         if (cancelled) {
@@ -236,27 +227,19 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
             });
             planRef.current = plan;
             versionRef.current = payload.version;
-            let offlineStart = 0;
-            if (
-              initialNodeAnchor &&
-              (anchorVersion === undefined || anchorVersion === null || anchorVersion === payload.version)
-            ) {
-              offlineStart = nodeToFrameIndex(plan, initialNodeAnchor);
-            }
-            setStartFrame(offlineStart);
-            if (offlineStart > 0) {
-              setFrameIndex(offlineStart);
-            }
+            restoreAnchor(plan, payload.version);
             setPlayback({ kind: "ready", plan });
             return;
           } catch {
             // A stored payload that no longer parses is an honest error below.
           }
         }
-        const offlineHint =
-          failure.kind === "network" && payload === null
-            ? " Si estás sin conexión, descarga el documento desde la biblioteca para leerlo offline."
-            : "";
+        // The offline guidance applies only when the reader is truly offline with no stored copy
+        // to fall back to; every other failure keeps its own honest message (F6-01 D7).
+        const offlineWithoutStoredCopy = failure.kind === "network" && payload === null;
+        const offlineHint = offlineWithoutStoredCopy
+          ? " Si estás sin conexión, descarga el documento desde la biblioteca para leerlo offline."
+          : "";
         setPlayback({ kind: "error", message: `${failure.message}${offlineHint}` });
       }
     })();
@@ -377,6 +360,23 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
       ).catch(() => undefined); // playback is never blocked by persistence (F3-04)
     },
     [documentId],
+  );
+
+  // F3-05 anchor restoration, shared by the network and offline paths (round-3 finding 17):
+  // a version match — or an unpinned anchor — lands the switch on the same semantic location,
+  // and the anchor sets what is on screen before the first play.
+  const restoreAnchor = useCallback(
+    (plan: TimingPlan, version: number) => {
+      let start = 0;
+      if (initialNodeAnchor && (anchorVersion === undefined || anchorVersion === null || anchorVersion === version)) {
+        start = nodeToFrameIndex(plan, initialNodeAnchor);
+      }
+      setStartFrame(start);
+      if (start > 0) {
+        setFrameIndex(start);
+      }
+    },
+    [initialNodeAnchor, anchorVersion],
   );
 
   const start = useCallback(

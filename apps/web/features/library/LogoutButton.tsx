@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 
 import { logout } from "@/lib/api";
+import { API_BASE_URL } from "@/lib/config";
 import { wipeOfflineStore, wipeServiceWorkerCaches } from "@/lib/offline-store";
 import { wipeSyncStore } from "@/lib/sync-store";
 
@@ -25,7 +26,7 @@ export function LogoutButton() {
       await wipeOfflineStore();
       await wipeSyncStore(); // the pending-mutation queue is local state too (F6-01 D6, F6-02)
       await wipeServiceWorkerCaches();
-      await logout("");
+      await logout(API_BASE_URL); // the same-origin base, named instead of an opaque ""
       router.push("/login");
     } catch (err) {
       // A failed wipe or logout must reach the user (cleanup round 3, P1 item 2): swallowing it
