@@ -26,16 +26,17 @@ deferred (D1).
 
 ## Tasks
 
-- **T1** [S1-S6] — ADR 0039 + this feature doc. Route: docs. Commit: `feat(nlp): plan F7-02`.
+- **T1** [S1-S6] — ADR 0039 + this feature doc. Route: docs. Commit: `feat(nlp): plan F7-02` (`13c84b8`).
 - **T2** [S1,S2] — model registry (version pinning, unknown-version refusal) + language routing
-  (full/minimal profiles, degradation flag). RED→GREEN. Route: inline.
+  (full/minimal profiles, degradation flag). RED→GREEN. Route: inline. Commit `cfb2896`.
 - **T3** [S1,S6] — deterministic extractor: sentences, lexical stats, chunks, difficulty
-  estimate, rule-based entities + golden fixtures. RED→GREEN. Route: inline.
+  estimate, rule-based entities + golden fixtures. RED→GREEN. Route: inline. Commit `8c5f987`.
 - **T4** [S3,S4] — versioned feature schema + in-memory artifact repository keyed for
-  invalidation. RED→GREEN. Route: inline.
+  invalidation. RED→GREEN. Route: inline. Commit `ba95296`.
 - **T5** [S5,S6] — `NLP_FEATURES` job type + worker wiring + reading-readiness isolation test.
-  Route: inline.
+  Route: inline. Commit `78c601c`.
 - **T6** [S1-S6] — full suites, `make ci`, plan marks, native assess, merge FF, push.
+  Routing fix for the new shared `JobType` member: commit `9382453`.
 
 ## Log
 
@@ -45,3 +46,11 @@ deferred (D1).
   the existing queue + golden fixtures; real dependency parsing and statistical NER documented as
   pending. Explored first: no NLP dependency exists, the jobs queue (`JobType`/`JobStatus`) is
   reusable, and `insights.py` already treats difficulty as an honest estimate (None default).
+- **L2** (2026-10-19) — All tasks T1–T6 landed. Evidence: registry `cfb2896` (5 tests),
+  extractor `8c5f987` (9 tests + golden fixture `golden-nlp-1.0.0-es.json`), artifacts
+  `ba95296` (5 tests), job/worker `78c601c` (6 tests incl. two structural isolation pins),
+  routing fix `9382453` (caught by the pre-existing `test_every_job_type_is_routable` gate).
+  Full API suite: 838 passed, 44 skipped. Honest scope notes: the extractor is the deterministic
+  rule-based pipeline only (dependency parsing and statistical NER remain documented as pending,
+  per L1); the artifact repository is the in-memory half — durable storage follows when a
+  consumer exists; difficulty is a lexical estimate with 0.5 confidence, never a reader property.

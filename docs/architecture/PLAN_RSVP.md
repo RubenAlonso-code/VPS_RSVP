@@ -652,7 +652,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Adapter contracts; policy matrix; timeout/circuit breaker; budget ceiling; redaction and no-log tests.
 - **Risks/notes:** A fallback provider may have a different data boundary; fallback requires policy approval, not just technical availability.
 
-## [ ] F7-02 — Add deterministic NLP feature pipeline
+## [x] F7-02 — Add deterministic NLP feature pipeline
 
 - **Objective:** Compute reproducible language, sentence, entity, lexical, dependency, difficulty, and chunk features before generative work.
 - **Prerequisites:** F2-02, F4-06.
@@ -661,6 +661,12 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Acceptance criteria:** Reprocessing is reproducible for a pinned model; unsupported languages degrade safely; reading readiness is unaffected.
 - **Verification:** Golden feature fixtures; model unavailable; schema upgrade; queue backpressure.
 - **Risks/notes:** Difficulty is an estimate, not a property of the reader; keep it distinct from performance.
+- **Implemented (ADR 0039, essential verifiable scope):** pinned registry (`nlp-1.0.0`), safe language
+  degradation (full es/en, minimal elsewhere), versioned feature schema with keyed invalidation
+  `(document_id, content_version, model_version, schema_version)`, `NLP_FEATURES` job + worker on the
+  existing queue (`jobs.nlp`, migration 0015), golden fixtures, and two structural isolation pins
+  (reader surfaces never import NLP modules; the worker never touches document state). Pending:
+  real dependency parsing and statistical NER; durable artifact storage when a consumer exists.
 
 ## [ ] F7-03 — Build grounded LLM enrichment with citations and quality states
 
