@@ -27,12 +27,12 @@ source spans. Essential, verifiable scope per the user's choice; ADR 0040 holds 
 ## Tasks
 
 - **T1** [S1-S8] — ADR 0040 + this feature doc. Route: docs.
-- **T2** [S2,S3] — state machine + citation verification (existence + overlap threshold). RED→GREEN.
-- **T3** [S4] — prompt builder: immutable templates, minimal chunk context, injection framing. RED→GREEN.
-- **T4** [S1,S5,S6] — enrichment service over the gateway: parse, verify, assign states, supersede. RED→GREEN.
-- **T5** [S7] — `ENRICH_DOCUMENT` job type + migration 0016 + own queue + worker + repo wiring. RED→GREEN.
-- **T6** [S8] — fake-model fixtures: the six adverse cases. RED→GREEN.
-- **T7** [S1-S8] — gates (`make ci`), plan marks, merge FF, push, memory.
+- **T2** [S2,S3] — state machine + citation verification (existence + overlap threshold). RED→GREEN. ✅ `a60aa74`
+- **T3** [S4] — prompt builder: immutable templates, minimal chunk context, injection framing. RED→GREEN. ✅ `7f66418`
+- **T4** [S1,S5,S6] — enrichment service over the gateway: parse, verify, assign states, supersede. RED→GREEN. ✅ `d7b949a`
+- **T5** [S7] — `ENRICH_DOCUMENT` job type + migration 0016 + own queue + worker + repo wiring. RED→GREEN. ✅ `4b47605`
+- **T6** [S8] — fake-model fixtures: the six adverse cases. Executable spec over the existing machine; all six pass. ✅ `1adc1f1`
+- **T7** [S1-S8] — gates (`make ci`), plan marks, merge FF, push, memory. ✅ `4f75712`
 
 ## Log
 
@@ -41,3 +41,9 @@ source spans. Essential, verifiable scope per the user's choice; ADR 0040 holds 
   (recomendado)": the grounding machine itself — states, citation verification, immutable prompts,
   job + worker through the existing gateway, in-memory artifacts, six fake-model fixtures. No HTTP
   API, no reader UI, no real provider adapter: documented as pending.
+- **L2** (2026-10-19) — T2–T6 closed; full API suite 869 passed / 44 skipped; `make ci` green after
+  typing the three gateway seams (`4f75712`). Honest notes: T6 ran over the already-built machine
+  (fixtures validated existing behavior; no defect surfaced — no RED possible by construction);
+  the per-user consent surface is product scope that arrives with the HTTP/UI layer, so the worker
+  runs with consent granted and the configured mode's policy decides (default `disabled` → honest
+  typed refusal).

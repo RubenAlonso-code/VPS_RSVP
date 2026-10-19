@@ -668,7 +668,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
   (reader surfaces never import NLP modules; the worker never touches document state). Pending:
   real dependency parsing and statistical NER; durable artifact storage when a consumer exists.
 
-## [ ] F7-03 — Build grounded LLM enrichment with citations and quality states
+## [x] F7-03 — Build grounded LLM enrichment with citations and quality states
 
 - **Objective:** Generate optional summaries, concepts, vocabulary, and questions that remain traceable to source spans.
 - **Prerequisites:** F7-01, F7-02, F5-02.
