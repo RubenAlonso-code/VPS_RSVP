@@ -95,7 +95,8 @@ class _Page:
 
     @property
     def cid_fraction(self) -> float:
-        """Share of the page's reading that is unmapped-glyph soup (ADR 0025 calibration)."""
+        """Share of the page's reading that is unmapped-glyph soup (ADR 0025 calibration; the
+        floor's numeric rationale lives with _CID_RATIO_FLOOR)."""
         total = self.usable_chars + self.cid_markers
         return self.cid_markers / total if total else 0.0
 

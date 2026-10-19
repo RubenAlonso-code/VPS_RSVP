@@ -65,6 +65,11 @@ are counted (`ocr_skipped_pages`), not silently dropped.
 - Page with **degraded native text** (cid ratio above the floor): OCR blocks **replace** the
   native blocks of that page — `(cid:…)` glyph soup is not content worth keeping alongside its
   corrected reading.
+- **Floor calibration** (recorded with the constant, `_CID_RATIO_FLOOR = 0.5`): the fraction is
+  cid markers over cid markers plus usable characters. A page of pure garbage scores ~1.0 and one
+  stray glyph inside good text ~0.08, so 0.5 separates "page reads as garbage" from "one odd
+  glyph"; a marker-over-length ratio is unreachable (all-garbage text stays near 1/9 per
+  character).
 - Report gains `ocr_used_pages`, `ocr_failed_pages`, `ocr_skipped_pages`,
   `ocr_min_confidence: float | None` (additive fields; F4-06 builds states on top).
 
