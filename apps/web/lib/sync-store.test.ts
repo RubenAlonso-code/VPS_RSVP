@@ -17,6 +17,7 @@ import {
   MUTATIONS_STORE,
   SYNC_DB_NAME,
   SYNC_DB_VERSION,
+  enqueueSyncEvents,
   enqueueSyncMutation,
   listSyncMutations,
   removeSyncMutation,
@@ -100,5 +101,28 @@ describe("removeSyncMutation transaction shape (S3/S9)", () => {
     expect(await removeSyncMutation("gone-1")).toBe(true);
     expect(await removeSyncMutation("gone-1")).toBe(false);
     expect(await listSyncMutations()).toHaveLength(0);
+  });
+});
+
+describe("enqueueSyncEvents (S8)", () => {
+  it("one rejection never abandons the rest of the batch", async () => {
+    // The recorder's durable capture must not lose events after the first storage failure: the
+    // server dedups on client IDs, so capturing the rest of a partially-failed batch is safe.
+    const attempted: string[] = [];
+    const outcome = await enqueueSyncEvents(
+      [
+        entry("e-1", "2026-10-19T10:00:00Z"),
+        entry("e-2", "2026-10-19T10:00:01Z"),
+        entry("e-3", "2026-10-19T10:00:02Z"),
+      ],
+      async (candidate) => {
+        attempted.push(candidate.client_mutation_id);
+        if (candidate.client_mutation_id === "e-2") {
+          throw new Error("indexedDB write failed");
+        }
+      },
+    );
+    expect(attempted).toEqual(["e-1", "e-2", "e-3"]);
+    expect(outcome).toEqual({ captured: 2, failed: 1 });
   });
 });

@@ -115,14 +115,14 @@ describe("drainDeviceQueue", () => {
 
 function eventMutation(clientMutationId: string): QueuedMutation {
   return {
-    ...queued(clientMutationId),
+    ...queued(clientMutationId, 1),
     payload: { document_id: "doc-1", session_id: "s-1", event: { event_type: "position_report" } },
   };
 }
 
 function positionMutation(clientMutationId: string): QueuedMutation {
   return {
-    ...queued(clientMutationId),
+    ...queued(clientMutationId, 1),
     kind: "position",
     payload: { document_id: "doc-1", position: { index: 3 } },
   };

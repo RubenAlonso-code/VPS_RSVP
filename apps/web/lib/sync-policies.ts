@@ -38,33 +38,34 @@ export function resolveRestoredPosition(
   }
   let best: { candidate: PositionCandidate; index: number } | null = null;
   let skippedUnresolvable = 0;
-  candidates.forEach((candidate, index) => {
+  // A for-of (not forEach) keeps control-flow tracking of `best` inside this function, so the
+  // null check below needs no cast (R2-best-cast).
+  for (const [index, candidate] of candidates.entries()) {
     const nodeIndex = orderIndex.get(candidate.position.node_stable_id);
     if (nodeIndex === undefined) {
       // An anchor the document cannot resolve proves nothing: skip and report, never trust.
       skippedUnresolvable += 1;
-      return;
+      continue;
     }
     if (best === null) {
       best = { candidate, index };
-      return;
+      continue;
     }
     const bestIndex = orderIndex.get(best.candidate.position.node_stable_id) ?? -1;
     if (nodeIndex !== bestIndex) {
       if (nodeIndex > bestIndex) best = { candidate, index };
-      return;
+      continue;
     }
     if (candidate.position.token_ordinal > best.candidate.position.token_ordinal) {
       best = { candidate, index };
     }
     // An exact tie stays with the first candidate (callers list the server position first):
     // deterministic, no hidden preference for either side.
-  });
+  }
   if (best === null) {
     return { winner: null, rule: "none", skippedUnresolvable };
   }
-  const winner = best as { candidate: PositionCandidate; index: number };
-  return { winner: { position: winner.candidate.position, source: winner.candidate.source }, rule: "furthest", skippedUnresolvable };
+  return { winner: { position: best.candidate.position, source: best.candidate.source }, rule: "furthest", skippedUnresolvable };
 }
 
 export type VersionedMutationOutcome =

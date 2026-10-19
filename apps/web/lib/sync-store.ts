@@ -101,6 +101,29 @@ export async function enqueueSyncMutation(
 }
 
 /**
+ * Durable capture of a retryably-failed event batch (ADR 0035 D2, S8): the events are enqueued
+ * in order and one rejection never abandons the rest — each failure is counted and the remaining
+ * events still captured, because the server dedups on client IDs, so a partially-captured batch
+ * is safe to retry later.
+ */
+export async function enqueueSyncEvents(
+  entries: EnqueuedMutation[],
+  enqueue: (entry: EnqueuedMutation) => Promise<unknown> = enqueueSyncMutation,
+): Promise<{ captured: number; failed: number }> {
+  let captured = 0;
+  let failed = 0;
+  for (const candidate of entries) {
+    try {
+      await enqueue(candidate);
+      captured += 1;
+    } catch {
+      failed += 1;
+    }
+  }
+  return { captured, failed };
+}
+
+/**
  * Discard and confirm remove the same row locally (ADR 0035): the loop confirms a mutation the
  * server accepted; the user discards one that keeps failing. The alias states the caller's
  * intent (S5) instead of both call sites reading as "confirm".

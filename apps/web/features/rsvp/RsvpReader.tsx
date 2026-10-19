@@ -41,7 +41,7 @@ import { csrfWriteHeaders } from "@/lib/config";
 import { ensureDeviceId } from "@/lib/device";
 import { getDownloadedDocument } from "@/lib/offline-store";
 import { persistPositionResilient } from "@/lib/position-persist";
-import { enqueueSyncMutation } from "@/lib/sync-store";
+import { enqueueSyncEvents, enqueueSyncMutation } from "@/lib/sync-store";
 import { SchedulerCore } from "@/workers/scheduler-core";
 
 export interface RsvpReaderProps {
@@ -308,17 +308,17 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
       // event's own id — the server dedups on it, so the in-memory retry and the queue drain
       // can both deliver without duplicating (S2).
       onDurableCapture: (events) => {
-        void (async () => {
-          for (const event of events) {
-            await enqueueSyncMutation({
-              client_mutation_id: event.id,
-              device_id: ensureDeviceId(),
-              kind: "reading-event",
-              payload: { document_id: documentId, session_id: sessionId, event } as unknown as Record<string, unknown>,
-              created_at: event.occurred_at,
-            });
-          }
-        })();
+        // S8: one rejection never abandons the rest of the batch — the helper counts failures
+        // and keeps capturing, safe because the server dedups on client IDs.
+        void enqueueSyncEvents(
+          events.map((event) => ({
+            client_mutation_id: event.id,
+            device_id: ensureDeviceId(),
+            kind: "reading-event" as const,
+            payload: { document_id: documentId, session_id: sessionId, event } as unknown as Record<string, unknown>,
+            created_at: event.occurred_at,
+          })),
+        );
       },
     });
     recorderRef.current = recorder;
