@@ -292,13 +292,15 @@ class EpubExtractor:
         base_dir = posixpath.dirname(opf_path)
         layer = _LayerBuilder()
         unsupported: list[str] = []
+        broken_chapters: list[int] = []
         for idref in spine:
-            self._ingest_spine_item(archive, idref, manifest.get(idref), base_dir, layer, unsupported)
+            self._ingest_spine_item(archive, idref, manifest.get(idref), base_dir, layer, unsupported, broken_chapters)
         return build_document_from_blocks(
             layer.text,
             layer.blocks,
             self._config,
             unsupported_parts=tuple(unsupported),
+            broken_chapters=len(broken_chapters),
         )
 
     def _ingest_spine_item(
@@ -309,6 +311,7 @@ class EpubExtractor:
         base_dir: str,
         layer: _LayerBuilder,
         unsupported: list[str],
+        broken_chapters: list[int],
     ) -> None:
         """One spine item in: ingest it as XHTML or record the safe partial state (ADR 0023 D5)."""
         if item is None:
@@ -331,7 +334,10 @@ class EpubExtractor:
         try:
             _ChapterWalker(layer).parse(archive.read(name), name)
         except InvalidValue:
-            unsupported.append(name)  # broken chapter: safe partial state, the book continues
+            # Finding 15 (round 3): a broken chapter is its own reported outcome (the report
+            # counts it) — never just another unsupported part while the book continues.
+            unsupported.append(name)  # safe partial state, the book continues
+            broken_chapters.append(1)
 
 
 __all__ = ["EpubExtractor"]

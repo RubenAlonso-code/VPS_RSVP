@@ -107,6 +107,7 @@ class PipelineReport:
     ocr_skipped_pages: tuple[int, ...] = ()
     ocr_min_confidence: float | None = None
     nested_table_rows_degraded: int = 0
+    broken_chapters: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -255,6 +256,7 @@ def _finalize_document(
     ocr_skipped_pages: tuple[int, ...] = (),
     ocr_min_confidence: float | None = None,
     nested_table_rows_degraded: int = 0,
+    broken_chapters: int = 0,
 ) -> PipelineResult:
     """Assign stable ids, tokenize the paragraph buffers, chunk sentences, and validate.
 
@@ -320,6 +322,7 @@ def _finalize_document(
         ocr_skipped_pages=ocr_skipped_pages,
         ocr_min_confidence=ocr_min_confidence,
         nested_table_rows_degraded=nested_table_rows_degraded,
+        broken_chapters=broken_chapters,
     )
     return PipelineResult(document=document, chunk_indexes=chunk_indexes, report=report)
 
@@ -338,6 +341,7 @@ def build_document_from_blocks(
     ocr_skipped_pages: tuple[int, ...] = (),
     ocr_min_confidence: float | None = None,
     nested_table_rows_degraded: int = 0,
+    broken_chapters: int = 0,
 ) -> PipelineResult:
     """Build a validated canonical document from format-extracted blocks (package F4-01).
 
@@ -386,6 +390,7 @@ def build_document_from_blocks(
         ocr_skipped_pages=ocr_skipped_pages,
         ocr_min_confidence=ocr_min_confidence,
         nested_table_rows_degraded=nested_table_rows_degraded,
+        broken_chapters=broken_chapters,
     )
 
 

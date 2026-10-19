@@ -150,6 +150,30 @@ def _texts(result: object) -> list[str]:
     return [node.original_text for node in result.document.nodes]  # type: ignore[attr-defined]
 
 
+BROKEN_CHAPTER_EPUB = _book(
+    {
+        "ch1.xhtml": _chapter("Introducción", "Primer párrafo del libro."),
+        "ch2.xhtml": "<p>roto",  # not well-formed XML: the walker refuses it (InvalidValue)
+    },
+    manifest_items=[_item("ch1", "ch1.xhtml"), _item("ch2", "ch2.xhtml")],
+    spine_items=[_itemref("ch1"), _itemref("ch2")],
+)
+
+
+def test_broken_chapter_is_a_distinct_reported_outcome() -> None:
+    """Finding 15 (round 3) decision: a chapter the walker refuses is recorded as its own
+    outcome — report.broken_chapters counts it — instead of vanishing into the generic
+    unsupported list while the book continues."""
+    result = EpubExtractor().extract(BROKEN_CHAPTER_EPUB)
+    assert result.report.broken_chapters == 1
+    assert any("Primer párrafo del libro." in text for text in _texts(result))
+
+
+def test_whole_book_broken_chapters_count() -> None:
+    """A book whose chapters all parse reports zero broken chapters."""
+    assert EpubExtractor().extract(VALID_EPUB).report.broken_chapters == 0
+
+
 def _headings(result: object) -> list[str]:
     return [node.original_text for node in result.document.nodes if node.type == "heading"]  # type: ignore[attr-defined]
 
