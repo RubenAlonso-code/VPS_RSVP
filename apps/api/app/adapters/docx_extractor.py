@@ -82,8 +82,15 @@ class _BodyWalker:
         self._nested_rows_degraded = 0
 
     def parse(self, xml_bytes: bytes) -> None:
+        # The pre-parse byte-scan is deliberately conservative: it cannot distinguish a real
+        # DOCTYPE declaration from a "<!DOCTYPE" fragment inside text or CDATA, so it may
+        # over-refuse — the right trade at the front door (round-3 finding 22: the message says
+        # what was actually seen, not "declares").
         if b"<!DOCTYPE" in xml_bytes or b"<!doctype" in xml_bytes:
-            raise InvalidValue("archive rejected: word/document.xml declares a DOCTYPE; entities and DTDs are refused")
+            raise InvalidValue(
+                "archive rejected: word/document.xml contains a DOCTYPE byte sequence (conservative"
+                " pre-parse scan); entities and DTDs are refused"
+            )
         try:
             for event, elem in ET.iterparse(io.BytesIO(xml_bytes), events=("start", "end")):
                 tag = elem.tag
