@@ -26,6 +26,7 @@ from celery import Task
 
 from app.adapters.canonical_repos import SqlAlchemyCanonicalRepository
 from app.adapters.memory.enrichment import InMemoryEnrichmentArtifactRepository
+from app.adapters.model_gateway import ModelGatewayService
 from app.adapters.runtime import build_model_gateway
 from app.application.enrichment import EnrichmentService
 from app.application.jobs import JobService
@@ -101,7 +102,7 @@ def enrichment_service() -> EnrichmentService:
     )
 
 
-def configured_gateway():
+def configured_gateway() -> ModelGatewayService:
     """Return the gateway the settings configure — the posture decides, the worker never guesses."""
     settings = get_settings()
     return build_model_gateway(model_mode=settings.model_mode, daily_budget_usd=settings.model_daily_budget_usd)
@@ -159,7 +160,7 @@ def run(
     language: str | None,
     consent: bool,
     repository: InMemoryEnrichmentArtifactRepository,
-    gateway,
+    gateway: ModelGatewayService,
 ) -> str:
     """Run one grounded enrichment; returns `"saved"` or `"refused"` — never silently empty (D6)."""
     service = EnrichmentService(gateway=gateway, artifacts=repository)

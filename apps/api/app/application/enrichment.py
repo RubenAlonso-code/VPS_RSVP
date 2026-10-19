@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from app.adapters.memory.enrichment import InMemoryEnrichmentArtifactRepository
+from app.adapters.model_gateway import ModelGatewayService
 from app.domain.ai import DocumentAiPolicy, GenerationRequest, PolicyDenied
 from app.domain.enrichment import (
     ENRICHMENT_SCHEMA_VERSION,
@@ -35,7 +36,7 @@ class EnrichmentRunResult:
 class EnrichmentService:
     """Compose a gateway (any ModelGateway implementation) with an artifact repository."""
 
-    def __init__(self, gateway, artifacts: InMemoryEnrichmentArtifactRepository) -> None:
+    def __init__(self, gateway: ModelGatewayService, artifacts: InMemoryEnrichmentArtifactRepository) -> None:
         self._gateway = gateway
         self.artifacts = artifacts
 
