@@ -101,7 +101,12 @@ class _Page:
 
 
 def _collect_pages(data: bytes, limits: PdfLimits, deadline: float) -> list[_Page]:
-    """Walk the PDF layout, page by page, under the page cap and the wall-clock deadline."""
+    """Walk the PDF layout, page by page, under the page cap and the wall-clock deadline.
+
+    Enforcement granularity (round-3 finding 8 decision): the page. pdfminer parses a page
+    atomically, so within-page interruption is not available; the per-boundary check is the
+    contract (pinned by test_deadline_trips_even_for_a_single_page).
+    """
     pages: list[_Page] = []
     laparams = LAParams(line_margin=0.3, char_margin=2.0, word_margin=0.1, boxes_flow=None)
     try:
@@ -319,8 +324,12 @@ class PdfExtractor:
     ) -> tuple[dict[int, tuple[str, float]], list[int], list[int], list[int]]:
         """Read candidate pages under the budget and deadline (ADR 0025 D4, D6).
 
-        Returns per-page readings plus the used/failed/skipped accounting. Every failure is
-        counted, never raised: a page the engine could not read simply keeps its F4-04 state.
+        Enforcement granularity (round-3 finding 8 decision): the candidate page — the check
+        runs before each render, so an expired deadline or exhausted budget skips every
+        remaining candidate with explicit accounting (pinned by
+        test_exhausted_ocr_deadline_skips_remaining_candidates). Returns per-page readings plus
+        the used/failed/skipped accounting. Every failure is counted, never raised: a page the
+        engine could not read simply keeps its F4-04 state.
         """
         readings: dict[int, tuple[str, float]] = {}
         used: list[int] = []

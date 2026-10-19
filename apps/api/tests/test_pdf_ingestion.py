@@ -148,6 +148,14 @@ def test_page_cap_is_enforced() -> None:
         PdfExtractor(limits=PdfLimits(max_pages=1)).extract(VALID_PDF)
 
 
+def test_deadline_trips_even_for_a_single_page() -> None:
+    """Decision for finding 8 (round 3): the extraction deadline's enforcement granularity is
+    the page — pdfminer parses a page atomically, so within-page interruption is not available.
+    The per-page boundary check is the contract: an expired deadline refuses the archive."""
+    with pytest.raises(InvalidValue, match="deadline"):
+        PdfExtractor(limits=PdfLimits(deadline_seconds=0.0)).extract(VALID_PDF)
+
+
 def test_total_chars_cap_is_enforced() -> None:
     """A container whose extracted characters exceed the cap is refused (finding 7, round 3)."""
     with pytest.raises(InvalidValue, match="extracted characters exceed the cap"):
