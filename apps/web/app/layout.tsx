@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
 import ServiceWorkerRegistrar from "@/components/ServiceWorkerRegistrar";
+import { UiLocaleProvider } from "@/lib/ui-locale";
 
 import "./reader.css";
 
@@ -28,7 +29,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="es">
       <body>
-        {children}
+        <UiLocaleProvider>
+          {children}
+        </UiLocaleProvider>
         <ServiceWorkerRegistrar />
       </body>
     </html>

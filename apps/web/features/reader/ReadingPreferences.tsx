@@ -6,6 +6,8 @@
  * `--rsvp-reader-font-scale` variable on its own container.
  */
 import { FONT_SCALES, type FontScale } from "@/lib/reader-prefs";
+import { t } from "@/lib/i18n-core";
+import { useUiLocale } from "@/lib/ui-locale";
 
 export function ReadingPreferences({
   contrast,
@@ -18,17 +20,18 @@ export function ReadingPreferences({
   onContrastChange: (value: boolean) => void;
   onScaleChange: (value: FontScale) => void;
 }) {
+  const { locale } = useUiLocale();
   return (
-    <section aria-label="Preferencias de lectura" className="rsvp-prefs">
+    <section aria-label={t(locale, "prefs.title")} className="rsvp-prefs">
       <button
         type="button"
         data-testid="contrast-toggle"
         aria-pressed={contrast}
         onClick={() => onContrastChange(!contrast)}
       >
-        Alto contraste
+        {t(locale, "prefs.contrast")}
       </button>
-      <span>Tamaño de texto</span>
+      <span>{t(locale, "prefs.fontScale")}</span>
       {FONT_SCALES.map((scale) => (
         <button
           key={scale}

@@ -3,7 +3,8 @@
  *
  * Two forms on one page: register (tenant slug + owner credentials) and login. The session cookie
  * is set by the API and stays first-party through the rewrite proxy; on success the reader goes
- * back to the library. This is the only auth UI VS1 needs.
+ * back to the library. This is the only auth UI VS1 needs. Strings come from the i18n catalog
+ * (F6-04, ADR 0037); the UI locale never touches document metadata (S2).
  */
 
 "use client";
@@ -12,12 +13,15 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { login, register } from "@/lib/api";
+import { t } from "@/lib/i18n-core";
 import { API_BASE_URL } from "@/lib/config";
+import { useUiLocale } from "@/lib/ui-locale";
 
 export default function LoginPage() {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { locale } = useUiLocale();
 
   async function onSubmit(form: FormData, action: "login" | "register") {
     setBusy(true);
@@ -37,7 +41,7 @@ export default function LoginPage() {
       await login(API_BASE_URL, { email, password });
       router.push("/");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudo iniciar sesión.");
+      setError(cause instanceof Error ? cause.message : t(locale, "login.submitError"));
     } finally {
       setBusy(false);
     }
@@ -45,57 +49,57 @@ export default function LoginPage() {
 
   return (
     <main className="rsvp-page rsvp-page-login">
-      <h1>Entrar</h1>
+      <h1>{t(locale, "login.heading")}</h1>
       {error !== null ? (
         <div role="alert">
           <p>{error}</p>
         </div>
       ) : null}
       <form
-        aria-label="Iniciar sesión"
+        aria-label={t(locale, "login.formAria")}
         onSubmit={(event) => {
           event.preventDefault();
           void onSubmit(new FormData(event.currentTarget), "login");
         }}
       >
         <label>
-          Correo
+          {t(locale, "login.email")}
           <input name="email" type="email" required autoComplete="email" />
         </label>
         <label>
-          Contraseña
+          {t(locale, "login.password")}
           <input name="password" type="password" required autoComplete="current-password" />
         </label>
         <button type="submit" disabled={busy}>
-          Entrar
+          {t(locale, "login.heading")}
         </button>
       </form>
-      <h2>Crear cuenta</h2>
+      <h2>{t(locale, "login.signUp")}</h2>
       <form
-        aria-label="Crear cuenta"
+        aria-label={t(locale, "login.signUpAria")}
         onSubmit={(event) => {
           event.preventDefault();
           void onSubmit(new FormData(event.currentTarget), "register");
         }}
       >
         <label>
-          Correo
+          {t(locale, "login.email")}
           <input name="email" type="email" required autoComplete="email" />
         </label>
         <label>
-          Nombre
+          {t(locale, "login.name")}
           <input name="displayName" type="text" required />
         </label>
         <label>
-          Contraseña
+          {t(locale, "login.password")}
           <input name="password" type="password" required autoComplete="new-password" />
         </label>
         <label>
-          Identificador de organización
+          {t(locale, "login.tenantSlug")}
           <input name="tenantSlug" type="text" required pattern="[a-z0-9-]+" />
         </label>
         <button type="submit" disabled={busy}>
-          Crear cuenta y entrar
+          {t(locale, "login.signUpSubmit")}
         </button>
       </form>
     </main>

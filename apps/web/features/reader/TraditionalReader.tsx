@@ -27,6 +27,8 @@ import {
   saveFontScale,
   type FontScale,
 } from "@/lib/reader-prefs";
+import { t } from "@/lib/i18n-core";
+import { useUiLocale } from "@/lib/ui-locale";
 
 export interface TraditionalReaderProps {
   /** The public API base (`API_BASE_URL`). */
@@ -58,6 +60,7 @@ export function TraditionalReader({ baseUrl, documentId, initialAnchor }: Tradit
   // Reading preferences (F6-03 S3/S4): the reader applies the class and variable on its own container.
   const [highContrast, setHighContrast] = useState(() => loadContrast());
   const [fontScale, setFontScale] = useState<FontScale>(() => loadFontScale());
+  const { locale } = useUiLocale();
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const busyRef = useRef(false);
@@ -264,12 +267,12 @@ export function TraditionalReader({ baseUrl, documentId, initialAnchor }: Tradit
   // --- render -----------------------------------------------------------------------------------
 
   if (state.status === "loading" && state.nodes.length === 0) {
-    return <p role="status">Cargando documento…</p>;
+    return <p role="status">{t(locale, "trad.loading")}</p>;
   }
   if (state.status === "error" && state.nodes.length === 0) {
     return (
       <div role="alert">
-        <p>No se pudo cargar el documento.</p>
+        <p>{t(locale, "trad.error")}</p>
         <p>{state.error}</p>
         <button type="button" onClick={() => void load()}>
           Reintentar
@@ -304,7 +307,7 @@ export function TraditionalReader({ baseUrl, documentId, initialAnchor }: Tradit
         </button>
       ) : (
         <p className="rsvp-reader-end" data-testid="reader-end">
-          Fin del documento
+          {t(locale, "trad.end")}
         </p>
       )}
       <ReadingPreferences

@@ -15,6 +15,9 @@ import { useRouter } from "next/navigation";
 
 import { csrfWriteHeaders } from "@/lib/config";
 
+import { t } from "@/lib/i18n-core";
+import { useUiLocale } from "@/lib/ui-locale";
+
 const TXT_MIME = "text/plain";
 
 type UploadPhase =
@@ -44,6 +47,7 @@ async function requestJson(path: string, method: string, body?: unknown): Promis
 
 export function UploadForm() {
   const [phase, setPhase] = useState<UploadPhase>({ kind: "idle" });
+  const { locale } = useUiLocale();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const router = useRouter();
 
@@ -53,14 +57,14 @@ export function UploadForm() {
     if (phase.kind === "working") {
       return;
     }
-    setPhase({ kind: "working", message: "Creando documento…" });
+    setPhase({ kind: "working", message: t(locale, "upload.creating") });
     try {
       const created = (await requestJson("/api/v1/documents", "POST", {
         title: file.name.replace(/\.[^.]+$/, ""),
       })) as { document_id: string };
       const documentId = created.document_id;
 
-      setPhase({ kind: "working", message: "Iniciando subida…" });
+      setPhase({ kind: "working", message: t(locale, "upload.starting") });
       const started = (await requestJson(`/api/v1/documents/${documentId}/uploads`, "POST", {
         content_type: TXT_MIME,
         expected_size_bytes: file.size,
@@ -76,7 +80,7 @@ export function UploadForm() {
       // loop covers every byte exactly once.
       const partCount = Math.max(1, started.parts.length);
       const bytes = await file.arrayBuffer();
-      setPhase({ kind: "working", message: "Subiendo partes…" });
+      setPhase({ kind: "working", message: t(locale, "upload.uploadingParts") });
       const etags: Array<{ part_number: number; etag: string }> = [];
       for (let partNumber = 1; partNumber <= partCount; partNumber += 1) {
         const slice = bytes.slice((partNumber - 1) * partSize, partNumber * partSize);
@@ -101,16 +105,16 @@ export function UploadForm() {
         etags.push({ part_number: partNumber, etag: stored.etag });
       }
 
-      setPhase({ kind: "working", message: "Completando subida…" });
+      setPhase({ kind: "working", message: t(locale, "upload.completing") });
       await requestJson(`/api/v1/uploads/${started.upload_id}/complete`, "POST", {
         parts: etags,
       });
 
-      setPhase({ kind: "working", message: "Encolando procesamiento…" });
+      setPhase({ kind: "working", message: t(locale, "upload.queuing") });
       await requestJson(`/api/v1/documents/${documentId}/ingestion`, "POST", {});
       router.push(`/documents/${documentId}`);
     } catch (error) {
-      setPhase({ kind: "error", message: error instanceof Error ? error.message : "Error desconocido." });
+      setPhase({ kind: "error", message: error instanceof Error ? error.message : t(locale, "library.unknownError") });
     }
   };
 
@@ -120,7 +124,7 @@ export function UploadForm() {
         ref={fileRef}
         type="file"
         accept=".txt,text/plain"
-        aria-label="Archivo TXT"
+        aria-label={t(locale, "upload.fileAria")}
         disabled={phase.kind === "working"}
         onChange={(event) => {
           const file = event.target.files?.[0];
@@ -136,7 +140,7 @@ export function UploadForm() {
       ) : null}
       {phase.kind === "error" ? (
         <div role="alert">
-          <p>No se pudo subir el documento.</p>
+          <p>{t(locale, "upload.uploadError")}</p>
           <p>{phase.message}</p>
         </div>
       ) : null}

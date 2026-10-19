@@ -13,11 +13,13 @@ import {
   type ReaderKeymap,
   type RebindResult,
 } from "@/lib/reader-keys";
+import { t, type MessageKey } from "@/lib/i18n-core";
+import { useUiLocale } from "@/lib/ui-locale";
 
-const ACTION_LABELS: Record<ReaderKeyAction, string> = {
-  "toggle-play": "Pausar / Reproducir",
-  "seek-forward": "Avanzar",
-  "seek-back": "Retroceder",
+const ACTION_LABEL_KEYS: Record<ReaderKeyAction, MessageKey> = {
+  "toggle-play": "keys.togglePlay",
+  "seek-forward": "keys.seekForward",
+  "seek-back": "keys.seekBack",
 };
 
 function displayKey(key: string): string {
@@ -33,6 +35,7 @@ export function KeymapControls({
 }) {
   const [capturing, setCapturing] = useState<ReaderKeyAction | null>(null);
   const [conflict, setConflict] = useState<ReaderKeyAction | null>(null);
+  const { locale } = useUiLocale();
 
   const handleKeyDown = (event: KeyboardEvent, action: ReaderKeyAction) => {
     if (event.key === "Escape") {
@@ -46,11 +49,11 @@ export function KeymapControls({
   };
 
   return (
-    <section aria-label="Controles de teclado">
+    <section aria-label={t(locale, "keys.title")}>
       <ul>
         {READER_ACTIONS.map((action) => (
           <li key={action}>
-            <span>{ACTION_LABELS[action]}</span>{" "}
+            <span>{t(locale, ACTION_LABEL_KEYS[action])}</span>{" "}
             <kbd data-testid={`key-binding-${action}`}>{displayKey(keymap[action])}</kbd>{" "}
             <button
               type="button"
@@ -65,15 +68,13 @@ export function KeymapControls({
                 setCapturing(capturing === action ? null : action);
               }}
             >
-              {capturing === action ? "Pulsa una tecla…" : "Cambiar"}
+              {capturing === action ? t(locale, "keys.capturing") : t(locale, "keys.change")}
             </button>
           </li>
         ))}
       </ul>
       {conflict !== null && (
-        <p role="status">
-          Esa tecla ya está asignada a «{ACTION_LABELS[conflict]}». Libérala primero.
-        </p>
+        <p role="status">{t(locale, "keys.conflict", { action: t(locale, ACTION_LABEL_KEYS[conflict]) })}</p>
       )}
     </section>
   );

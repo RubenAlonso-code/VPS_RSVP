@@ -7,6 +7,9 @@
  * component comes from the sync wiring (T6); the component stays presentational.
  */
 
+import { t } from "@/lib/i18n-core";
+import { useUiLocale } from "@/lib/ui-locale";
+
 export interface SyncFailure {
   client_mutation_id: string;
   reason: string;
@@ -20,25 +23,26 @@ export interface SyncStatusProps {
 }
 
 export function SyncStatus({ pending, syncing, failures, onDiscard }: SyncStatusProps) {
+  const { locale } = useUiLocale();
   if (pending === 0 && failures.length === 0 && !syncing) {
     return null;
   }
   return (
     <div data-testid="sync-status">
       {syncing ? (
-        <p role="status">Sincronizando cambios pendientes…</p>
+        <p role="status">{t(locale, "sync.syncing")}</p>
       ) : (
         pending > 0 && (
           <p role="status">
-            {pending} {pending === 1 ? "cambio pendiente" : "cambios pendientes"} de sincronizar
+            {t(locale, pending === 1 ? "sync.pendingOne" : "sync.pendingMany", { count: pending })}
           </p>
         )
       )}
       {failures.map((failure) => (
         <div key={failure.client_mutation_id} role="alert">
-          <p>No se pudo sincronizar un cambio: {failure.reason}</p>
+          <p>{t(locale, "sync.failedPrefix", { reason: failure.reason })}</p>
           <button type="button" onClick={() => onDiscard(failure.client_mutation_id)}>
-            Descartar
+            {t(locale, "sync.discard")}
           </button>
         </div>
       ))}

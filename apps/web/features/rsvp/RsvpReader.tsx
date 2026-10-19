@@ -35,6 +35,8 @@ import {
   type FontScale,
 } from "@/lib/reader-prefs";
 import { ReadingPreferences } from "@/features/reader/ReadingPreferences";
+import { t } from "@/lib/i18n-core";
+import { useUiLocale } from "@/lib/ui-locale";
 import { ReadingEventRecorder } from "@/lib/reading";
 import { ModeSwitch } from "@/features/reading/ModeSwitch";
 import { frameToNodeAnchor, nodeToFrameIndex } from "@/features/reading/mode-sync";
@@ -157,6 +159,7 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
   // Reading preferences (F6-03 S3/S4): the reader applies the class and variable on its own container.
   const [highContrast, setHighContrast] = useState(() => loadContrast());
   const [fontScale, setFontScale] = useState<FontScale>(() => loadFontScale());
+  const { locale } = useUiLocale();
   const [driftWarning, setDriftWarning] = useState<string | null>(null);
   const transportRef = useRef<SchedulerTransport | null>(null);
   const planRef = useRef<TimingPlan | null>(null);
@@ -519,12 +522,12 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
   }, []);
 
   if (playback.kind === "loading") {
-    return <p role="status">Preparando reproducción…</p>;
+    return <p role="status">{t(locale, "reader.loading")}</p>;
   }
   if (playback.kind === "error") {
     return (
       <div role="alert">
-        <p>No se pudo reproducir el documento.</p>
+        <p>{t(locale, "reader.error")}</p>
         <p>{playback.message}</p>
       </div>
     );
@@ -564,8 +567,12 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
         {wordDisplay}
       </p>
       <p className="rsvp-frame-meta">
-        Fotograma {frameIndex + 1} / {plan.frames.length} · {wpm} ppm presentadas ·{" "}
-        {plan.rates.effective_wpm} ppm efectivas
+        {t(locale, "reader.frameStatus", {
+          current: frameIndex + 1,
+          total: plan.frames.length,
+          wpm,
+          effective: plan.rates.effective_wpm,
+        })}
       </p>
       {driftWarning !== null ? (
         <p role="status" className="rsvp-drift" data-testid="rsvp-drift">
@@ -573,25 +580,25 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
         </p>
       ) : null}
       <div className="rsvp-controls">
-        <button type="button" onClick={() => seek(0)} aria-label="Volver al inicio">
+        <button type="button" onClick={() => seek(0)} aria-label={t(locale, "reader.start")}>
           ⏮
         </button>
-        <button type="button" onClick={() => seek(frameIndex - 10)} aria-label="Retroceder 10">
+        <button type="button" onClick={() => seek(frameIndex - 10)} aria-label={t(locale, "reader.back10")}>
           ◀◀
         </button>
         <button
           type="button"
           onClick={() => (playing ? pause() : start(frameIndex || startFrame))}
-          aria-label={playing ? "Pausar" : "Reproducir"}
+          aria-label={playing ? t(locale, "reader.pause") : t(locale, "reader.play")}
           data-testid="rsvp-play-pause"
         >
           {playing ? "⏸" : "▶"}
         </button>
-        <button type="button" onClick={() => seek(frameIndex + 10)} aria-label="Avanzar 10">
+        <button type="button" onClick={() => seek(frameIndex + 10)} aria-label={t(locale, "reader.forward10")}>
           ▶▶
         </button>
         <label>
-          Velocidad (ppm)
+          {t(locale, "reader.wpmLabel")}
           <input
             type="range"
             min={MIN_WPM}
@@ -599,7 +606,7 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
             step={WPM_STEP}
             value={wpm}
             onChange={(event) => changeWpm(Number(event.target.value))}
-            aria-label="Palabras por minuto"
+            aria-label={t(locale, "reader.wpmAria")}
           />
         </label>
       </div>
@@ -616,7 +623,7 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
         max={plan.frames.length - 1}
         value={frameIndex}
         onChange={(event) => seek(Number(event.target.value))}
-        aria-label="Posición en el documento"
+        aria-label={t(locale, "reader.positionAria")}
         className="rsvp-scrubber"
       />
       <ModeSwitch

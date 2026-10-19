@@ -3,6 +3,8 @@
 import Link from "next/link";
 
 import { otherModeHref } from "./mode-sync";
+import { t } from "@/lib/i18n-core";
+import { useUiLocale } from "@/lib/ui-locale";
 
 export interface ModeSwitchProps {
   documentId: string;
@@ -12,20 +14,17 @@ export interface ModeSwitchProps {
   version?: number | null;
 }
 
-const LABELS = {
-  traditional: "Cambiar a lectura RSVP",
-  rsvp: "Cambiar a lectura tradicional",
-} as const;
-
 export function ModeSwitch({ documentId, currentMode, anchor, version }: ModeSwitchProps) {
+  const { locale } = useUiLocale();
+  const label = t(locale, currentMode === "traditional" ? "mode.toRsvp" : "mode.toTraditional");
   return (
     <Link
       href={otherModeHref(documentId, currentMode, anchor, version)}
       className="rsvp-mode-switch"
       data-testid="mode-switch"
-      aria-label={LABELS[currentMode]}
+      aria-label={label}
     >
-      {LABELS[currentMode]}
+      {label}
     </Link>
   );
 }
