@@ -317,6 +317,38 @@ body {
   font-size: 0.875rem;
 }
 
+/* Reader progress meta (F8-01, ADR 0041 D6): chapter and percent left, time and rate right. */
+.rsvp-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  text-align: left;
+  max-width: 40rem;
+  margin: 0 auto 0.5rem;
+}
+
+.rsvp-scrubber-wrap {
+  position: relative;
+}
+
+.rsvp-ticks {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: -3px;
+  height: 4px;
+  pointer-events: none;
+}
+
+.rsvp-ticks span {
+  position: absolute;
+  width: 2px;
+  height: 8px;
+  background: var(--rsvp-faint);
+  transform: translateX(-1px);
+}
+
 .rsvp-drift {
   color: #7a5c00;
   background: #fff7dd;

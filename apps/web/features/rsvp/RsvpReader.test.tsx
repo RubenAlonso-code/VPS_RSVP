@@ -6,21 +6,36 @@ import type { TimingToken } from "@rsvp/rsvp-engine";
 
 import { RsvpReader } from "./RsvpReader";
 
+// Chapter and token fixtures are per-test: the defaults throw (chapters) / use the short book
+// (tokens), and afterEach restores them — one test's fixture must never leak into the next.
+const DEFAULT_TOKENS: Record<string, unknown>[] = [
+  { node_stable_id: "n1", ordinal: 0, span: { start: 0, end: 4 }, normalized_text: "hola" },
+  { node_stable_id: "n1", ordinal: 1, span: { start: 5, end: 10 }, normalized_text: "mundo," },
+  { node_stable_id: "n1", ordinal: 2, span: { start: 11, end: 13 }, normalized_text: "qué" },
+  { node_stable_id: "n2", ordinal: 0, span: { start: 14, end: 19 }, normalized_text: "tal." },
+  { node_stable_id: "n2", ordinal: 1, span: { start: 20, end: 23 }, normalized_text: "todo" },
+  { node_stable_id: "n2", ordinal: 2, span: { start: 24, end: 29 }, normalized_text: "bien?" },
+];
+const noChapterFixture = async () => {
+  throw new Error("no chapter fixture in this test");
+};
+let contentPageImpl: (
+  baseUrl: string,
+  documentId: string,
+  cursor?: string,
+) => Promise<unknown> = noChapterFixture;
+let tokensFixture: Record<string, unknown>[] | null = null;
+
 vi.mock("@/lib/api", () => ({
   playbackTokens: vi.fn(async (_baseUrl: string, documentId: string) => ({
     document_id: documentId,
     version_id: "version-1",
     version: 1,
-    token_count: 6,
-    tokens: [
-      { node_stable_id: "n1", ordinal: 0, span: { start: 0, end: 4 }, normalized_text: "hola" },
-      { node_stable_id: "n1", ordinal: 1, span: { start: 5, end: 10 }, normalized_text: "mundo," },
-      { node_stable_id: "n1", ordinal: 2, span: { start: 11, end: 13 }, normalized_text: "qué" },
-      { node_stable_id: "n2", ordinal: 0, span: { start: 14, end: 19 }, normalized_text: "tal." },
-      { node_stable_id: "n2", ordinal: 1, span: { start: 20, end: 23 }, normalized_text: "todo" },
-      { node_stable_id: "n2", ordinal: 2, span: { start: 24, end: 29 }, normalized_text: "bien?" },
-    ],
+    token_count: (tokensFixture ?? DEFAULT_TOKENS).length,
+    tokens: tokensFixture ?? DEFAULT_TOKENS,
   })),
+  contentPage: (baseUrl: string, documentId: string, cursor?: string) =>
+    contentPageImpl(baseUrl, documentId, cursor),
 }));
 
 beforeEach(() => {
@@ -34,6 +49,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  contentPageImpl = noChapterFixture;
+  tokensFixture = null;
 });
 
 let fakeNow = 0;
@@ -52,8 +69,9 @@ async function clickPlayPause() {
 }
 
 function frameNumber(): number {
-  const text = screen.getByText(/Fotograma/).textContent ?? "";
-  return Number(text.match(/Fotograma (\d+)/)?.[1]);
+  // The position scrubber's value IS the frame index (0-based); +1 keeps the 1-based display the
+  // old Fotograma text used.
+  return Number((screen.getByLabelText("Posición en el documento") as HTMLInputElement).value) + 1;
 }
 
 describe("RsvpReader", () => {
@@ -123,6 +141,59 @@ describe("RsvpReader", () => {
       await renderReadyReader();
       await clickPlayPause();
       expect(screen.queryByTestId("rsvp-context")).toBeNull();
+    });
+  });
+
+  describe("reader progress (F8-01 S6)", () => {
+    it("shows chapter, percent, and time remaining, with one tick per later chapter", async () => {
+      contentPageImpl = async () => ({
+        nodes: [
+          { stable_id: "h1", type: "heading" },
+          { stable_id: "n1", type: "paragraph" },
+          { stable_id: "h2", type: "heading" },
+          { stable_id: "n2", type: "paragraph" },
+        ],
+        next_cursor: null,
+        has_more: false,
+        version_id: "version-1",
+        language: "es",
+      });
+      await renderReadyReader();
+      const meta = screen.getByTestId("rsvp-meta");
+      expect(meta.textContent).toContain("Capítulo 1 de 2");
+      expect(meta.textContent).toContain("%");
+      expect(meta.textContent).toContain("Quedan");
+      // Chapter 2 starts at frame 3 of 6: one tick, at 60%.
+      const ticks = screen.getByTestId("rsvp-ticks").children;
+      expect(ticks).toHaveLength(1);
+      expect((ticks[0] as HTMLElement).style.left).toBe("60%");
+    });
+
+    it("degrades to a plain scrubber when chapter data is unavailable", async () => {
+      await renderReadyReader(); // the default contentPage impl throws: the degrade path
+      expect(screen.queryByTestId("rsvp-ticks")).toBeNull();
+      const meta = screen.getByTestId("rsvp-meta");
+      expect(meta.textContent).not.toContain("Capítulo");
+      expect(meta.textContent).toContain("%");
+    });
+
+    it("shows the real measured rate on pause after 3+ seconds of play", async () => {
+      // A 60-token book runs ~12 s at wpm 300: the 5 s window stays inside the run, so the
+      // second click really pauses instead of restarting an already-ended plan.
+      tokensFixture = Array.from({ length: 60 }, (_unused, index) => ({
+        node_stable_id: "n1",
+        ordinal: index,
+        span: { start: 0, end: 1 },
+        normalized_text: `p${index}`,
+      }));
+      await renderReadyReader();
+      await clickPlayPause();
+      fakeNow += 5_000;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000);
+      });
+      await clickPlayPause(); // pause: the measured rate becomes visible
+      expect(screen.getByTestId("rsvp-meta").textContent).toContain("ritmo real");
     });
   });
 
@@ -280,7 +351,7 @@ describe("RsvpReader", () => {
     });
     // Position after the rate change stays on the frame presenting the same first token.
     expect(frameNumber()).toBe(before);
-    expect(screen.getByText(/600 ppm presentadas/)).toBeDefined();
+    expect(screen.getByText(/ppm efectivas/)).toBeDefined();
   });
 
   it("seeks to the mode-switch anchor when the version matches (F3-05)", async () => {

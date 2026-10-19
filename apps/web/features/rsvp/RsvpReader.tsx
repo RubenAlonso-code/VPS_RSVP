@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import { buildPlan, POLICY_VERSION, supportLevel, type TimingPlan, type TimingToken } from "@rsvp/rsvp-engine";
-import { playbackTokens } from "@/lib/api";
+import { contentPage, playbackTokens } from "@/lib/api";
 import { classifyLoadFailure } from "@/lib/load-failure";
 import {
   actionForKey,
@@ -35,6 +35,8 @@ import { ThemeToggle } from "@/features/reader/ThemeToggle";
 import { t, type MessageKey } from "@/lib/i18n-core";
 import { isRtlLanguage } from "@/lib/reading-direction";
 import { currentSentenceRange, nextSentenceFrame, previousSentenceFrame } from "@/lib/sentences";
+import { chapterMap, type ChapterMap } from "@/lib/chapters";
+import { measuredWpm, remainingMs } from "@/lib/progress";
 import { useUiLocale } from "@/lib/ui-locale";
 import { ReadingEventRecorder } from "@/lib/reading";
 import { ModeSwitch } from "@/features/reading/ModeSwitch";
@@ -162,6 +164,13 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
   // The version's BCP-47 language — reading-direction evidence (F6-04 S3), never the UI locale.
   const [documentLanguage, setDocumentLanguage] = useState<string | null>(null);
   const [driftWarning, setDriftWarning] = useState<string | null>(null);
+  // Reader progress (F8-01, ADR 0041 D6): chapter map from the document's node list, and the
+  // real measured rate — presented words over actually elapsed play time.
+  const [chapters, setChapters] = useState<ChapterMap | null>(null);
+  const [measuredRate, setMeasuredRate] = useState<number | null>(null);
+  const shownWordsRef = useRef(0);
+  const playMsRef = useRef(0);
+  const playStartRef = useRef<number | null>(null);
   const transportRef = useRef<SchedulerTransport | null>(null);
   const planRef = useRef<TimingPlan | null>(null);
   const recorderRef = useRef<ReadingEventRecorder | null>(null);
@@ -176,17 +185,26 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
 
   const handleEvent = useCallback((event: { type: string; frameIndex?: number; lagMs?: number }) => {
     switch (event.type) {
-      case "frame":
-        setFrameIndex(event.frameIndex ?? 0);
+      case "frame": {
+        const nextIndex = event.frameIndex ?? 0;
+        setFrameIndex(nextIndex);
+        shownWordsRef.current += planRef.current?.frames[nextIndex]?.tokens.length ?? 0;
         break;
+      }
       case "paused":
         setPlaying(false);
         break;
-      case "ended":
+      case "ended": {
         setPlaying(false);
+        if (playStartRef.current !== null) {
+          playMsRef.current += performance.now() - playStartRef.current;
+          playStartRef.current = null;
+        }
+        setMeasuredRate(measuredWpm(shownWordsRef.current, playMsRef.current));
         trackEndedRef.current?.();
         persistPositionRef.current?.();
         break;
+      }
       case "drift":
         // Device scheduling failure is telemetry, never reading difficulty: say so once.
         setDriftWarning("Se detectó irregularidad del temporizador de este dispositivo; la lectura no se ve afectada.");
@@ -389,6 +407,51 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
     [documentId],
   );
 
+  // Chapter data (F8-01, ADR 0041 D6): best-effort node list walked to the end; any failure or
+  // an offline state without a download degrades the bar to a plain scrubber, never an error.
+  const chapterPlan = playback.kind === "ready" ? playback.plan : null;
+  useEffect(() => {
+    if (chapterPlan === null) {
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        let nodes: { stable_id: string; type: string }[] = [];
+        let cursor: string | undefined;
+        let complete = false;
+        for (let page = 0; page < 1000; page += 1) {
+          const response = await contentPage("", documentId, cursor);
+          nodes = nodes.concat(response.nodes as { stable_id: string; type: string }[]);
+          if (!response.has_more) {
+            complete = true;
+            break;
+          }
+          cursor = response.next_cursor ?? undefined;
+          if (cursor === undefined) {
+            break;
+          }
+        }
+        if (!cancelled) {
+          setChapters(chapterMap(nodes, chapterPlan, { complete }));
+        }
+      } catch {
+        const payload = await getDownloadedDocument(documentId).catch(() => null);
+        if (!cancelled) {
+          setChapters(
+            payload !== null
+              ? chapterMap(payload.nodes as { stable_id: string; type: string }[], chapterPlan, {
+                  complete: true,
+                })
+              : null,
+          );
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [chapterPlan, documentId]);
   // F3-05 anchor restoration, shared by the network and offline paths (round-3 finding 17):
   // a version match — or an unpinned anchor — lands the switch on the same semantic location,
   // and the anchor sets what is on screen before the first play.
@@ -412,7 +475,11 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
       if (plan === null) {
         return;
       }
-      // A fresh timeline is a fresh incident window; the stale device note must not outlive it.
+      // A fresh run measures its own rate: the words and time before it are a different run.
+      shownWordsRef.current = 0;
+      playMsRef.current = 0;
+      playStartRef.current = performance.now();
+      setMeasuredRate(null);
       setDriftWarning(null);
       send({ type: "start", plan, frameIndex });
       setPlaying(true);
@@ -424,6 +491,11 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
   const pause = useCallback(() => {
     send({ type: "pause" });
     setPlaying(false);
+    if (playStartRef.current !== null) {
+      playMsRef.current += performance.now() - playStartRef.current;
+      playStartRef.current = null;
+    }
+    setMeasuredRate(measuredWpm(shownWordsRef.current, playMsRef.current));
     trackEvent("playback_paused");
     persistPosition(frameIndex);
   }, [frameIndex, persistPosition, send, trackEvent]);
@@ -557,6 +629,14 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
   const before = pivotText.slice(0, pivotIndex);
   const pivot = [...pivotText].slice(pivotIndex, pivotIndex + 1).join("");
   const after = [...pivotText].slice(pivotIndex + 1).join("");
+  const totalFrames = plan.frames.length;
+  const safeIndex = Math.min(frameIndex, totalFrames - 1);
+  const percent = totalFrames > 1 ? Math.round((safeIndex / (totalFrames - 1)) * 100) : 100;
+  const remainingMinutes = Math.round(remainingMs(plan, safeIndex) / 60_000);
+  const remainingLabel =
+    remainingMinutes < 1 ? t(locale, "reader.underMinute") : `${remainingMinutes} min`;
+  const currentChapter = chapters !== null ? chapters.chapterOfFrame(safeIndex) + 1 : null;
+
   const wordDisplay =
     frame.tokens.length === 1 ? (
       <>
@@ -611,14 +691,22 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
           ))}
         </div>
       ) : null}
-      <p className="rsvp-frame-meta">
-        {t(locale, "reader.frameStatus", {
-          current: frameIndex + 1,
-          total: plan.frames.length,
-          wpm,
-          effective: plan.rates.effective_wpm,
-        })}
-      </p>
+      {/* Reader progress (F8-01, ADR 0041 D6): chapter, percent, and time remaining computed from
+          the plan's own durations; on pause, the real measured rate. */}
+      <div className="rsvp-frame-meta rsvp-meta" data-testid="rsvp-meta">
+        <span>
+          {currentChapter !== null
+            ? `${t(locale, "reader.chapter", { current: currentChapter, total: chapters?.count ?? 0 })} · `
+            : ""}
+          {percent} %
+        </span>
+        <span>
+          {t(locale, "reader.remaining", { time: remainingLabel })}
+          {measuredRate !== null
+            ? ` · ${t(locale, "reader.realRate", { rate: measuredRate })}`
+            : ` · ${t(locale, "reader.effectiveRate", { rate: plan.rates.effective_wpm })}`}
+        </span>
+      </div>
       {/* The timing model's support level for this document's language (F6-04 S5): an explicit
           label — validated, experimental, or unsupported — that never blocks playback. */}
       <p role="note" className="rsvp-support-level" data-testid="rsvp-support-level">
@@ -668,15 +756,24 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
         onScaleChange={handleScaleChange}
       />
       <ThemeToggle />
-      <input
-        type="range"
-        min={0}
-        max={plan.frames.length - 1}
-        value={frameIndex}
-        onChange={(event) => seek(Number(event.target.value))}
-        aria-label={t(locale, "reader.positionAria")}
-        className="rsvp-scrubber"
-      />
+      <div className="rsvp-scrubber-wrap">
+        {chapters !== null ? (
+          <div className="rsvp-ticks" data-testid="rsvp-ticks" aria-hidden="true">
+            {chapters.tickPercents.map((tick, tickIndex) => (
+              <span key={`${tick}-${tickIndex}`} style={{ left: `${tick}%` }} />
+            ))}
+          </div>
+        ) : null}
+        <input
+          type="range"
+          min={0}
+          max={plan.frames.length - 1}
+          value={frameIndex}
+          onChange={(event) => seek(Number(event.target.value))}
+          aria-label={t(locale, "reader.positionAria")}
+          className="rsvp-scrubber"
+        />
+      </div>
       <ModeSwitch
         documentId={documentId}
         currentMode="rsvp"
