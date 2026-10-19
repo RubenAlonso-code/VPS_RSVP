@@ -171,6 +171,25 @@ describe("RsvpReader", () => {
     expect(frameNumber()).toBe(6);
   });
 
+  it("a remapped key drives playback and the old key stops matching (F6-03 S1)", async () => {
+    localStorage.setItem(
+      "rsvp.reader_keymap.v1",
+      JSON.stringify({ "toggle-play": "Enter", "seek-forward": "ArrowRight", "seek-back": "ArrowLeft" }),
+    );
+    await renderReadyReader();
+    const container = screen.getByTestId("rsvp-playback");
+    container.focus();
+    await act(async () => {
+      fireEvent.keyDown(container, { key: "Enter" });
+    });
+    expect(screen.getByTestId("rsvp-play-pause").getAttribute("aria-label")).toBe("Pausar");
+    // Space no longer matches: the map is the single source of matched keys.
+    await act(async () => {
+      fireEvent.keyDown(container, { key: " " });
+    });
+    expect(screen.getByTestId("rsvp-play-pause").getAttribute("aria-label")).toBe("Pausar");
+  });
+
   it("rebuilding at a new WPM keeps the user's position", async () => {
     await renderReadyReader();
     await clickPlayPause();

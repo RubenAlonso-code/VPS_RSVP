@@ -18,6 +18,15 @@ import {
 } from "@rsvp/rsvp-engine";
 import { playbackTokens } from "@/lib/api";
 import { classifyLoadFailure } from "@/lib/load-failure";
+import {
+  actionForKey,
+  loadKeymap,
+  rebindKeymap,
+  saveKeymap,
+  type ReaderKeyAction,
+  type ReaderKeymap,
+} from "@/lib/reader-keys";
+import { KeymapControls } from "./KeymapControls";
 import { ReadingEventRecorder } from "@/lib/reading";
 import { ModeSwitch } from "@/features/reading/ModeSwitch";
 import { frameToNodeAnchor, nodeToFrameIndex } from "@/features/reading/mode-sync";
@@ -135,6 +144,8 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
   const [frameIndex, setFrameIndex] = useState(0);
   const [startFrame, setStartFrame] = useState(0);
   const [playing, setPlaying] = useState(false);
+  // The remappable key map (F6-03 S1): loaded once at mount, persisted through the reader-keys core.
+  const [keymap, setKeymap] = useState<ReaderKeymap>(() => loadKeymap());
   const [driftWarning, setDriftWarning] = useState<string | null>(null);
   const transportRef = useRef<SchedulerTransport | null>(null);
   const planRef = useRef<TimingPlan | null>(null);
@@ -454,22 +465,36 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
   // Space toggles; arrows seek. Bound on the container so the page never scrolls by accident.
   const onKeyDown = useCallback(
     (event: React.KeyboardEvent) => {
-      if (event.key === " ") {
-        event.preventDefault();
+      const action = actionForKey(event.key, keymap);
+      if (action === null) {
+        return;
+      }
+      event.preventDefault();
+      if (action === "toggle-play") {
         if (playing) {
           pause();
         } else {
           start(frameIndex || startFrame);
         }
-      } else if (event.key === "ArrowRight") {
-        event.preventDefault();
+      } else if (action === "seek-forward") {
         seek(frameIndex + 10);
-      } else if (event.key === "ArrowLeft") {
-        event.preventDefault();
+      } else {
         seek(frameIndex - 10);
       }
     },
-    [frameIndex, pause, playing, seek, start, startFrame],
+    [frameIndex, keymap, pause, playing, seek, start, startFrame],
+  );
+
+  const handleRebind = useCallback(
+    (action: ReaderKeyAction, key: string) => {
+      const result = rebindKeymap(keymap, action, key);
+      if (result.ok) {
+        setKeymap(result.map);
+        saveKeymap(result.map);
+      }
+      return result;
+    },
+    [keymap],
   );
 
   if (playback.kind === "loading") {
@@ -551,6 +576,7 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
           />
         </label>
       </div>
+      <KeymapControls keymap={keymap} onRebind={handleRebind} />
       <input
         type="range"
         min={0}
