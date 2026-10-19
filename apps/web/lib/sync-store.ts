@@ -48,24 +48,6 @@ async function withStore<T>(
   }
 }
 
-async function runInTransaction(
-  mode: IDBTransactionMode,
-  run: (store: IDBObjectStore) => void,
-): Promise<void> {
-  const db = await openDatabase();
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const transaction = db.transaction(MUTATIONS_STORE, mode);
-      run(transaction.objectStore(MUTATIONS_STORE));
-      transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error ?? new Error("indexedDB write failed"));
-      transaction.onabort = () => reject(transaction.error ?? new Error("indexedDB write aborted"));
-    });
-  } finally {
-    db.close();
-  }
-}
-
 export async function listSyncMutations(): Promise<QueuedMutation[]> {
   const rows = await withStore("readonly", (store) => store.getAll() as IDBRequest<QueuedMutation[]>);
   return rows ?? [];
@@ -74,24 +56,48 @@ export async function listSyncMutations(): Promise<QueuedMutation[]> {
 export async function enqueueSyncMutation(
   enqueued: EnqueuedMutation,
 ): Promise<{ mutation: QueuedMutation; dropped: number }> {
-  const queue = await listSyncMutations();
-  const result = enqueueMutation(queue, enqueued);
-  if (queue.length === result.queue.length && result.dropped === 0) {
-    // Idempotent: the ID was already queued; nothing to write.
-    return { mutation: result.mutation, dropped: 0 };
+  const db = await openDatabase();
+  try {
+    return await new Promise<{ mutation: QueuedMutation; dropped: number }>((resolve, reject) => {
+      const transaction = db.transaction(MUTATIONS_STORE, "readwrite");
+      const store = transaction.objectStore(MUTATIONS_STORE);
+      const getAll = store.getAll();
+      let outcome: { mutation: QueuedMutation; dropped: number } | null = null;
+      getAll.onsuccess = () => {
+        // One read-modify-write transaction (S1): the read, the bound's drop-rewrite and the
+        // write can no longer interleave with a concurrent enqueue, so a drop-rewrite can
+        // never erase one and the MAX bound can never be silently exceeded.
+        const current = getAll.result ?? [];
+        const result = enqueueMutation(current, enqueued);
+        if (current.length === result.queue.length && result.dropped === 0) {
+          // Idempotent: the ID was already queued; nothing to write.
+          outcome = { mutation: result.mutation, dropped: 0 };
+          return;
+        }
+        if (result.dropped > 0) {
+          // The bound dropped the oldest: rewrite the surviving queue in this same transaction.
+          store.clear();
+          for (const mutation of result.queue) {
+            store.put(mutation);
+          }
+        } else {
+          store.put(result.mutation);
+        }
+        outcome = { mutation: result.mutation, dropped: result.dropped };
+      };
+      transaction.oncomplete = () => {
+        if (outcome) {
+          resolve(outcome);
+        } else {
+          reject(new Error("indexedDB transaction completed without a result"));
+        }
+      };
+      transaction.onerror = () => reject(transaction.error ?? new Error("indexedDB write failed"));
+      transaction.onabort = () => reject(transaction.error ?? new Error("indexedDB write aborted"));
+    });
+  } finally {
+    db.close();
   }
-  await runInTransaction("readwrite", (store) => {
-    if (result.dropped > 0) {
-      // The bound dropped the oldest: rewrite the surviving queue in one transaction.
-      store.clear();
-      for (const mutation of result.queue) {
-        store.put(mutation);
-      }
-      return;
-    }
-    store.put(result.mutation);
-  });
-  return { mutation: result.mutation, dropped: result.dropped };
 }
 
 /**
@@ -100,12 +106,29 @@ export async function enqueueSyncMutation(
  * intent (S5) instead of both call sites reading as "confirm".
  */
 export async function removeSyncMutation(clientMutationId: string): Promise<boolean> {
-  const { removed } = confirmMutation(await listSyncMutations(), clientMutationId);
-  if (!removed) return false;
-  await runInTransaction("readwrite", (store) => {
-    store.delete(clientMutationId);
-  });
-  return true;
+  const db = await openDatabase();
+  try {
+    return await new Promise<boolean>((resolve, reject) => {
+      const transaction = db.transaction(MUTATIONS_STORE, "readwrite");
+      const store = transaction.objectStore(MUTATIONS_STORE);
+      const getAll = store.getAll();
+      let removed = false;
+      getAll.onsuccess = () => {
+        // Decide and delete inside one transaction (S3/S9): the removal can no longer race a
+        // concurrent enqueue between its read and its delete.
+        const result = confirmMutation(getAll.result ?? [], clientMutationId);
+        removed = result.removed;
+        if (removed) {
+          store.delete(clientMutationId);
+        }
+      };
+      transaction.oncomplete = () => resolve(removed);
+      transaction.onerror = () => reject(transaction.error ?? new Error("indexedDB write failed"));
+      transaction.onabort = () => reject(transaction.error ?? new Error("indexedDB write aborted"));
+    });
+  } finally {
+    db.close();
+  }
 }
 
 /** The loop-side name for the same removal, used after a successful send. */
