@@ -12,7 +12,12 @@ import { describe, expect, it } from "vitest";
 
 import { buildPlan, type TimingPlan, type TimingToken } from "@rsvp/rsvp-engine";
 
-import { nextSentenceFrame, previousSentenceFrame, sentenceStartFrames } from "./sentences";
+import {
+  currentSentenceRange,
+  nextSentenceFrame,
+  previousSentenceFrame,
+  sentenceStartFrames,
+} from "./sentences";
 
 function planOf(words: [string, string][]): TimingPlan {
   const tokens: TimingToken[] = words.map(([node, normalized_text], ordinal) => ({
@@ -60,6 +65,15 @@ describe("previousSentenceFrame", () => {
   it("stays at the top of the first sentence", () => {
     expect(previousSentenceFrame(PLAN, 0)).toBe(0);
     expect(previousSentenceFrame(PLAN, 1)).toBe(0);
+  });
+});
+
+describe("currentSentenceRange", () => {
+  it("returns the frame range of the sentence containing the index, end-exclusive", () => {
+    expect(currentSentenceRange(PLAN, 0)).toEqual([0, 4]);
+    expect(currentSentenceRange(PLAN, 3)).toEqual([0, 4]);
+    expect(currentSentenceRange(PLAN, 4)).toEqual([4, 6]);
+    expect(currentSentenceRange(PLAN, 5)).toEqual([4, 6]);
   });
 });
 

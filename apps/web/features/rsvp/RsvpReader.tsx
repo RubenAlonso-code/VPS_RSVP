@@ -34,7 +34,7 @@ import { ReadingPreferences } from "@/features/reader/ReadingPreferences";
 import { ThemeToggle } from "@/features/reader/ThemeToggle";
 import { t, type MessageKey } from "@/lib/i18n-core";
 import { isRtlLanguage } from "@/lib/reading-direction";
-import { nextSentenceFrame, previousSentenceFrame } from "@/lib/sentences";
+import { currentSentenceRange, nextSentenceFrame, previousSentenceFrame } from "@/lib/sentences";
 import { useUiLocale } from "@/lib/ui-locale";
 import { ReadingEventRecorder } from "@/lib/reading";
 import { ModeSwitch } from "@/features/reading/ModeSwitch";
@@ -542,6 +542,14 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
 
   const plan = playback.plan;
   const frame = plan.frames[Math.min(frameIndex, plan.frames.length - 1)];
+  // Pause context (F8-01 S4): the words of the sentence containing the current frame.
+  const [contextStart, contextEnd] = currentSentenceRange(plan, Math.min(frameIndex, plan.frames.length - 1));
+  const contextWords = plan.frames
+    .slice(contextStart, contextEnd)
+    .map((contextFrame, position) => ({
+      index: contextStart + position,
+      text: contextFrame.tokens.map((token) => token.normalized_text).join(" "),
+    }));
   const word = frame.tokens.map((token) => token.normalized_text).join(" ");
   const pivotToken = frame.tokens[frame.orp?.token_index ?? 0];
   const pivotText = pivotToken.normalized_text;
@@ -585,6 +593,24 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
         </p>
         <div className="rsvp-reticle rsvp-reticle-bottom" aria-hidden="true" />
       </div>
+      {/* Pause context (F8-01, ADR 0041 D4): the full sentence with the current word highlighted;
+          any word click seeks to that word's frame. Hidden while playing (S4). */}
+      {!playing ? (
+        <div className="rsvp-context" data-testid="rsvp-context">
+          {contextWords.map((word, position) => (
+            <span key={word.index}>
+              {position > 0 ? " " : null}
+              <span
+                className={`rsvp-context-word${word.index === frameIndex ? " rsvp-context-current" : ""}`}
+                data-frame={word.index}
+                onClick={() => seek(word.index)}
+              >
+                {word.text}
+              </span>
+            </span>
+          ))}
+        </div>
+      ) : null}
       <p className="rsvp-frame-meta">
         {t(locale, "reader.frameStatus", {
           current: frameIndex + 1,

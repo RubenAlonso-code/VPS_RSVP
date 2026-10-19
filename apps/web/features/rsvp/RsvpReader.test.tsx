@@ -100,6 +100,32 @@ describe("RsvpReader", () => {
     });
   });
 
+  describe("pause context sentence (F8-01 S4)", () => {
+    it("shows the full sentence with the current word highlighted while paused", async () => {
+      await renderReadyReader();
+      const context = screen.getByTestId("rsvp-context");
+      const words = Array.from(context.querySelectorAll("[data-frame]"));
+      expect(words.map((word) => word.textContent)).toEqual(["hola", "mundo,", "qué", "tal."]);
+      expect(words[0]?.classList.contains("rsvp-context-current")).toBe(true);
+      expect(words[1]?.classList.contains("rsvp-context-current")).toBe(false);
+    });
+
+    it("clicking a word in the context seeks to its frame", async () => {
+      await renderReadyReader();
+      fireEvent.click(screen.getByText("qué"));
+      expect(screen.getByTestId("rsvp-frame").textContent).toContain("qué");
+      // The highlight follows the new position.
+      const current = screen.getByTestId("rsvp-context").querySelector(".rsvp-context-current");
+      expect(current?.textContent).toBe("qué");
+    });
+
+    it("hides the context while playing", async () => {
+      await renderReadyReader();
+      await clickPlayPause();
+      expect(screen.queryByTestId("rsvp-context")).toBeNull();
+    });
+  });
+
   it("reports an honest error for a document whose token list is empty", async () => {
     const { playbackTokens } = await import("@/lib/api");
     (playbackTokens as ReturnType<typeof vi.fn>).mockResolvedValueOnce({

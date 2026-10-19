@@ -270,6 +270,33 @@ body {
   text-align: left;
 }
 
+/* Pause context (F8-01, ADR 0041 D4): the full sentence appears when paused; any word is a
+   click-to-seek target, the current one highlighted with the theme's highlight token. */
+.rsvp-context {
+  min-height: 3.2em;
+  max-width: 40rem;
+  margin: 0 auto;
+  text-align: center;
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--rsvp-muted);
+}
+
+.rsvp-context-word {
+  cursor: pointer;
+  border-radius: 4px;
+  padding: 0 1px;
+}
+
+.rsvp-context-word:hover {
+  color: var(--rsvp-ink);
+}
+
+.rsvp-context-current {
+  color: var(--rsvp-ink);
+  background: var(--rsvp-hl);
+}
+
 .rsvp-orp-still {
   animation: none;
 }

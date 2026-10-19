@@ -39,6 +39,15 @@ function sentenceStartFor(starts: number[], index: number): number {
   return start;
 }
 
+/** The frame range [start, end) of the sentence containing `index`, end-exclusive. */
+export function currentSentenceRange(plan: TimingPlan, index: number): [number, number] {
+  const starts = sentenceStartFrames(plan);
+  const start = sentenceStartFor(starts, index);
+  const position = starts.indexOf(start);
+  const end = position < starts.length - 1 ? starts[position + 1] : plan.frames.length;
+  return [start, end];
+}
+
 /** Backward navigation: the sentence's own start, or the previous sentence when already there. */
 export function previousSentenceFrame(plan: TimingPlan, index: number): number {
   const starts = sentenceStartFrames(plan);
