@@ -642,7 +642,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 
 # Phase 5 — Provider-neutral AI and source-grounded learning
 
-## [ ] F7-01 — Implement model gateway and policy boundary
+## [x] F7-01 — Implement model gateway and policy boundary
 
 - **Objective:** Centralize provider routing, privacy policy, budgets, redaction, validation, observability, and fallback eligibility.
 - **Prerequisites:** F1-01, F1-04, F4-06; SG-5.
