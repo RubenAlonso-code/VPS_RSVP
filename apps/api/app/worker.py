@@ -37,5 +37,6 @@ celery_app.conf.update(
         "app.workers.ingest",
         "app.workers.deleter",
         "app.workers.nlp_features",
+        "app.workers.enrich",
     ],
 )

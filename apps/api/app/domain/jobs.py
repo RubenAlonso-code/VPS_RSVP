@@ -48,6 +48,7 @@ class JobType(StrEnum):
     CORRECT_DOCUMENT = "correct_document"
     EXPORT_ACTIVITY = "export_activity"
     NLP_FEATURES = "nlp_features"
+    ENRICH_DOCUMENT = "enrich_document"
 
 
 class JobStatus(StrEnum):

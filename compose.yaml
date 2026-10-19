@@ -158,7 +158,7 @@ services:
       # Celery's -Q takes ONE comma-separated list; separate arguments are parsed as config
       # key-value pairs and crash the worker at startup (found by the F3-06 E2E run).
       - -Q
-      - jobs.diagnostic,jobs.ingest,jobs.delete,jobs.correct,jobs.export,jobs.nlp
+      - jobs.diagnostic,jobs.ingest,jobs.delete,jobs.correct,jobs.export,jobs.nlp,jobs.enrich
     environment:
       APP_ENV: ${APP_ENV:-development}
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is missing — run make bootstrap}
