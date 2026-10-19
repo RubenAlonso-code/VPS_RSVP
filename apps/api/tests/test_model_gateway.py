@@ -114,7 +114,9 @@ def test_recorded_spend_counts_toward_the_ceiling_and_resets_across_days() -> No
 
 def test_denied_requests_do_not_record_spend() -> None:
     ledger = BudgetLedger(daily_budget_usd=1.0)
-    gateway = ModelGatewayService(mode=GatewayMode.DISABLED, adapter=DisabledModelAdapter(), budget=ledger, clock=lambda: NOW)
+    gateway = ModelGatewayService(
+        mode=GatewayMode.DISABLED, adapter=DisabledModelAdapter(), budget=ledger, clock=lambda: NOW
+    )
     with pytest.raises(PolicyDenied):
         gateway.generate(_request())
     assert ledger.total_spend(NOW) == 0.0

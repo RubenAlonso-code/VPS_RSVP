@@ -63,7 +63,11 @@ def test_the_gateway_never_logs_prompt_or_completion_content(caplog: pytest.LogC
     gateway = ModelGatewayService(mode=GatewayMode.CLOUD, adapter=fake, budget=None)
     with caplog.at_level(logging.DEBUG):
         gateway.generate(_request())
-    leaked = [record.getMessage() for record in caplog.records if PROMPT in record.getMessage() or "respuesta secreta" in record.getMessage()]
+    leaked = [
+        record.getMessage()
+        for record in caplog.records
+        if PROMPT in record.getMessage() or "respuesta secreta" in record.getMessage()
+    ]
     assert leaked == []
 
 
