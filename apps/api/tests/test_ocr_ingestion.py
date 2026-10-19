@@ -149,6 +149,20 @@ def test_image_only_page_gains_one_ocr_paragraph_block() -> None:
     assert result.report.ocr_min_confidence == pytest.approx(0.87)
 
 
+def test_low_confidence_reading_still_replaces_and_is_surfaced() -> None:
+    """Finding 10 (round 3) decision: the replace-merge ignores the reading's confidence
+    deliberately — a candidate page has no usable native text to fall back to, so any reading
+    beats none, and the confidence is surfaced downstream in the report for quality review
+    instead of gating the merge here."""
+    engine = FakeEngine(results=[OcrPageResult(text=OCR_TEXT, confidence=0.05)])
+    result = PdfExtractor(ocr_engine=engine, ocr_options=OcrOptions(enabled=True)).extract(
+        IMAGE_ONLY_PDF, content_type=PDF_CONTENT_TYPE
+    )
+    assert result.report.ocr_used_pages == (1,)
+    assert any(OCR_TEXT in node.original_text for node in result.document.nodes)
+    assert result.report.ocr_min_confidence == pytest.approx(0.05)
+
+
 def test_ocr_text_tiles_the_text_layer() -> None:
     """OCR text participates in the layer tiling: adjacent byte spans, deterministic reruns (S3)."""
     engine = FakeEngine(results=[OcrPageResult(text=OCR_TEXT, confidence=0.8)])

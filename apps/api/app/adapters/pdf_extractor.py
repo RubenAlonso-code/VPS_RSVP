@@ -255,6 +255,11 @@ class PdfExtractor:
             if page.index in ocr_readings:
                 # Replace-merge (ADR 0025 D5): the OCR reading stands in for the page's native
                 # blocks, whose geometry was glyph soup or nothing at all.
+                # Confidence gate decision (round-3 finding 10): the merge ignores the reading's
+                # confidence deliberately — a candidate page has no usable native text to fall
+                # back to, so any reading beats none, and the confidence is surfaced downstream
+                # in report.ocr_min_confidence for quality review instead of gating here.
+                # Pinned by test_low_confidence_reading_still_replaces_and_is_surfaced.
                 text, _confidence = ocr_readings[page.index]
                 start = layer_bytes
                 byte_length = len(text.encode("utf-8"))
