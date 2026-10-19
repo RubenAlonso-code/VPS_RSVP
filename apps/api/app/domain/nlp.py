@@ -91,9 +91,7 @@ def _difficulty(words: list[str], sentence_count: int) -> DifficultyEstimate:
     avg_word_length = sum(len(word) for word in words) / len(words)
     rare_ratio = sum(1 for word in words if len(word) >= 9) / len(words)
     score = min(
-        0.5 * min(avg_sentence_length / 25, 1.0)
-        + 0.3 * min(avg_word_length / 10, 1.0)
-        + 0.2 * rare_ratio,
+        0.5 * min(avg_sentence_length / 25, 1.0) + 0.3 * min(avg_word_length / 10, 1.0) + 0.2 * rare_ratio,
         1.0,
     )
     score = round(score, 4)
@@ -163,9 +161,7 @@ def extract_features(text: str, language: str | None) -> NlpFeatures:
             chunk_sentences = _split_sentences(chunk_text)
             chunk_words = [word for sentence in chunk_sentences for word in _tokens(sentence)]
             if chunk_words:
-                chunks.append(
-                    ChunkFeatures(sentence_count=len(chunk_sentences), word_count=len(chunk_words))
-                )
+                chunks.append(ChunkFeatures(sentence_count=len(chunk_sentences), word_count=len(chunk_words)))
 
     full = profile is LanguageProfile.FULL
     if full:
@@ -208,8 +204,7 @@ def features_to_json(features: NlpFeatures) -> dict[str, object]:
         "avg_word_length": round(features.avg_word_length, 4),
         "avg_sentence_length": round(features.avg_sentence_length, 4),
         "chunks": [
-            {"sentence_count": chunk.sentence_count, "word_count": chunk.word_count}
-            for chunk in features.chunks
+            {"sentence_count": chunk.sentence_count, "word_count": chunk.word_count} for chunk in features.chunks
         ],
         "difficulty": {
             "score": features.difficulty.score,
