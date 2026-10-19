@@ -18,22 +18,32 @@ below: P1 9, P2 19, P3 8.
    offline fallback triggers on any fetch failure, including 5xx while online, masking server
    errors as an offline state. Distinguish "no connectivity" from "server answered with an
    error"; show the server error when online.
+   ✅ `2c89f4e` (+`ec1548d`) — classifyLoadFailure pins the decision by error shape; the
+   fallback and the hint apply only to network-kind failures.
 2. **`R3-logout-silent-failure` + `R3-remove-unhandled-rejection` + `R2-remove-silent`**
    (F6-01) `LogoutButton.tsx:15-26`, `DocumentLibrary.tsx:90-95` — **fix** (one batch): wipe/logout
    failures and remove-download failures vanish (unhandled rejections; the mark silently stays).
    Catch, surface with `role=alert`, keep the UI state consistent with what actually happened.
+   ✅ `cd7165e` — logout stays on the page (the session was not cleared); the offline mark
+   stays for a copy that is still there; the real reason renders under role=alert.
 3. **`R3-wipe-deletes-foreign-caches`** (F6-01) `offline-store.ts:114-119` — **fix**: the wipe
    deletes every cache, including foreign ones the SW itself declares "not ours to manage".
    Delete only caches matching the SW's own prefix.
+   ✅ `55a2823` — isOwnedCacheName lives in sw-core (decision tests) and the wipe filters
+   through it.
 4. **`R2-language-default`** (F6-01) `offline-download.ts:90-92` — **fix**: the download stores
    `language || "es"`; a content page served without language gets mislabeled as Spanish
    permanently offline. Propagate the absence honestly and let the reader treat it as unknown.
+   ✅ `39a89c6` — the payload stores null; no default is ever invented.
 5. **`R3-untyped-ocr-engine-errors`** (F4-05 ×2) `tesseract_ocr_engine.py:48-53` — **fix**: only
    TimeoutExpired/CalledProcessError/OSError are caught; any other engine failure escapes raw.
    Map engine failures to the typed `OcrUnavailable` family at the boundary.
+   ✅ `a322289` — a final except Exception maps to OcrFailed naming the original error type.
 6. **`R1-signature-freshness`** (SG-2) — **fix**: no virus-DB freshness check before scanning.
    Check the DB age at scan time against a configurable bound; on staleness follow the ADR 0027
    fail-closed posture (refuse or degrade explicitly, never scan silently with an old DB).
+   ✅ `c544216` — scan() runs --version first; stale or unparseable databases refuse
+   fail-closed via MalwareScanUnavailable (malware_signature_max_age_hours, default 48).
 
 ## Priority P2 — tests, robustness decisions, small refactors
 
@@ -101,3 +111,11 @@ below: P1 9, P2 19, P3 8.
   batched P1 (9), P2 (19), P3 (8). Count correction vs round 2's "26" recorded in the header.
   Processing follows the round-1 pattern: small batches, RED-first where behavior changes, gates,
   one work-unit commit per batch.
+- **L2** (2026-10-19) — "P1": user picked P1. All six P1 fixes processed on
+  `feature/cleanup-round3-p1`, each RED-first: `2c89f4e` offline-vs-HTTP fallback (`ec1548d`
+  re-classifies by error shape after RsvpReader's partial api mock exposed an instanceof
+  coupling), `cd7165e` visible logout/removal failures, `55a2823` owned-caches-only wipe,
+  `39a89c6` honest absent language, `a322289` typed OCR engine failures, `c544216` signature
+  freshness gate. Gates: API 775 passed / 44 skipped, web 86 passed (13 files), `make ci` green
+  (`7158caf` autofix of import order/formatting). Next: P2 (19 findings) or F6-02.
+
