@@ -11,7 +11,7 @@
  */
 
 /** The policy table this module implements; travels in `TimingSettings.policy`. */
-export const POLICY_VERSION = "orp-v1";
+export const POLICY_VERSION = "orp-v2";
 
 /** Sentence-final punctuation: the frame after it breathes longer. */
 const SENTENCE_END = new Set([".", "!", "?", "…", "。", "！？".slice(0, 1)]);

@@ -24,7 +24,7 @@ interface Harness {
 }
 
 function harness(wpm = 300, tokenCount = 5): Harness {
-  const plan = buildPlan(tokens(tokenCount), { wpm, chunk_size: 1, policy: "orp-v1" });
+  const plan = buildPlan(tokens(tokenCount), { wpm, chunk_size: 1, policy: "orp-v2" });
   let fakeNow = 0;
   let pending: (() => void) | null = null;
   const h = {
@@ -115,7 +115,7 @@ describe("SchedulerCore", () => {
   });
 
   it("reports drift once per incident when a fire is late beyond the threshold", () => {
-    const plan = buildPlan(tokens(3), { wpm: 1500, chunk_size: 1, policy: "orp-v1" });
+    const plan = buildPlan(tokens(3), { wpm: 1500, chunk_size: 1, policy: "orp-v2" });
     let fakeNow = 0;
     // A holder object defeats control-flow narrowing across the closure boundary.
     const timer: { fn: (() => void) | null } = { fn: null };
@@ -145,7 +145,7 @@ describe("SchedulerCore", () => {
   });
 
   it("the last frame is presented for its full duration before ending", () => {
-    const plan = buildPlan(tokens(2), { wpm: 300, chunk_size: 1, policy: "orp-v1" });
+    const plan = buildPlan(tokens(2), { wpm: 300, chunk_size: 1, policy: "orp-v2" });
     let fakeNow = 0;
     const timer: { fn: (() => void) | null } = { fn: null };
     const fire = (): void => {
@@ -184,7 +184,7 @@ describe("SchedulerCore", () => {
     // Synthetic empty plan: buildPlan itself refuses zero tokens, but the scheduler still guards.
     const plan = {
       version: 1,
-      settings: { wpm: 300, chunk_size: 1, policy: "orp-v1" },
+      settings: { wpm: 300, chunk_size: 1, policy: "orp-v2" },
       frames: [],
       rates: { effective_wpm: 300, total_duration_ms: 0 },
       fingerprint: "empty",

@@ -17,7 +17,7 @@ import {
 import { isCommaLike, isSentenceEnd, isUrlLike, orpCharIndex, POLICY_VERSION } from "./orp";
 
 /** Bumped on any behavioral change; see the golden-plan tests. */
-export const PLAN_VERSION = 1;
+export const PLAN_VERSION = 2;
 
 /**
  * Policy bounds and factors, all versioned through `POLICY_VERSION`. The factor caps (2x length,
@@ -31,8 +31,9 @@ const MAX_CHUNK_SIZE = 5;
 const MIN_DURATION_MS = 30;
 const MAX_DURATION_MS = 3000;
 
-/** Sentence pause: 2.2x base. Comma: 1.4x. Long words: +15% per threshold above the ORP knee. */
+/** Sentence pause: 2.2x base. Paragraph end: 1.6x. Comma: 1.4x. Long words: +15% per threshold above the ORP knee. */
 const SENTENCE_FACTOR = 2.2;
+const PARAGRAPH_FACTOR = 1.6;
 const COMMA_FACTOR = 1.4;
 const LONG_WORD_THRESHOLD = 9;
 const LONG_WORD_FACTOR = 1.15;
@@ -98,10 +99,22 @@ function punctuationFactor(word: string): number {
 }
 
 /**
- * One frame, one cause: the final factor is the larger of the length factor and the punctuation
- * factor — a sentence pause never hides behind a long word, and vice versa. The factor caps are
- * chosen so the result always lands inside [MIN_DURATION_MS, MAX_DURATION_MS] for every valid WPM;
- * the property tests prove that instead of a runtime clamp that could mask a policy bug.
+ * A node boundary is a `node_stable_id` change: the frame's last token is node-final when the next
+ * token in the list belongs to another node (or does not exist). With chunking across a boundary
+ * the frame's last token is the NEW node's token, which is not node-final — no pause (ADR 0041 D8).
+ */
+function paragraphFactor(tokens: readonly TimingToken[], index: number, chunkSize: number): number {
+  const next = tokens[index + chunkSize];
+  const last = tokens[Math.min(index + chunkSize, tokens.length) - 1];
+  return next === undefined || next.node_stable_id !== last.node_stable_id ? PARAGRAPH_FACTOR : 1;
+}
+
+/**
+ * One frame, one cause: the final factor is the largest of the length, punctuation, and paragraph
+ * factors — a sentence pause never hides behind a long word, and a paragraph end never hides
+ * behind a comma. The factor caps are chosen so the result always lands inside
+ * [MIN_DURATION_MS, MAX_DURATION_MS] for every valid WPM; the property tests prove that instead of
+ * a runtime clamp that could mask a policy bug.
  */
 
 /** Build the deterministic plan. Throws `TimingConfigError` for invalid settings or empty input. */
@@ -118,14 +131,17 @@ export function buildPlan(tokens: readonly TimingToken[], settings: TimingSettin
     const last = group[group.length - 1];
     const punctuation = punctuationFactor(last.normalized_text);
     const length = lengthFactor(last.normalized_text);
-    const factor = Math.max(length, punctuation);
+    const paragraph = paragraphFactor(tokens, start, settings.chunk_size);
+    const factor = Math.max(length, punctuation, paragraph);
     const durationMs = Math.round(base * factor);
     const reason: FrameReason =
-      factor === punctuation && punctuation > 1
+      punctuation > 1 && punctuation === factor
         ? { kind: "punctuation_pause", base_ms: base, factor: punctuation }
-        : length > 1
-          ? { kind: "length_adjusted", base_ms: base, factor: length }
-          : { kind: "base", base_ms: base };
+        : paragraph > 1 && paragraph === factor
+          ? { kind: "paragraph_end", base_ms: base, factor: paragraph }
+          : length > 1
+            ? { kind: "length_adjusted", base_ms: base, factor: length }
+            : { kind: "base", base_ms: base };
     const orp =
       group.length === 1 ? { token_index: 0, char_index: orpCharIndex(group[0].normalized_text) } : null;
     frames.push({ index, tokens: [...group], duration_ms: durationMs, orp, reason });

@@ -28,7 +28,8 @@ export interface TimingSettings {
 export type FrameReason =
   | { kind: "base"; base_ms: number }
   | { kind: "length_adjusted"; base_ms: number; factor: number }
-  | { kind: "punctuation_pause"; base_ms: number; factor: number };
+  | { kind: "punctuation_pause"; base_ms: number; factor: number }
+  | { kind: "paragraph_end"; base_ms: number; factor: number };
 
 export interface TimingFrame {
   /** Frame index, dense from 0. */

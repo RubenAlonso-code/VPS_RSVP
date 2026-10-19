@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
-import { buildPlan, supportLevel, type TimingPlan, type TimingToken } from "@rsvp/rsvp-engine";
+import { buildPlan, POLICY_VERSION, supportLevel, type TimingPlan, type TimingToken } from "@rsvp/rsvp-engine";
 import { playbackTokens } from "@/lib/api";
 import { classifyLoadFailure } from "@/lib/load-failure";
 import {
@@ -227,7 +227,7 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
         }
         // Token payloads are open objects on the wire; the canonical model closes them.
         const tokens: TimingToken[] = parseTimingTokens(response.tokens);
-        const plan = buildPlan(tokens, { wpm, chunk_size: 1, policy: "orp-v1" });
+        const plan = buildPlan(tokens, { wpm, chunk_size: 1, policy: POLICY_VERSION });
         planRef.current = plan;
         versionRef.current = response.version;
         restoreAnchor(plan, response.version);
@@ -248,7 +248,7 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
             const plan = buildPlan(parseTimingTokens(payload.tokens as Record<string, unknown>[]), {
               wpm,
               chunk_size: 1,
-              policy: "orp-v1",
+              policy: POLICY_VERSION,
             });
             planRef.current = plan;
             versionRef.current = payload.version;

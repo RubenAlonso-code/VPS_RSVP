@@ -23,7 +23,7 @@ function tokens(): TimingToken[] {
   return out;
 }
 
-const plan = buildPlan(tokens(), { wpm: 300, chunk_size: 1, policy: "orp-v1" });
+const plan = buildPlan(tokens(), { wpm: 300, chunk_size: 1, policy: "orp-v2" });
 
 describe("nodeToFrameIndex", () => {
   it("maps a token-bearing node to its first frame", () => {

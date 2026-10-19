@@ -18,7 +18,7 @@ function tokens(...words: string[]): TimingToken[] {
   }));
 }
 
-const SETTINGS = { wpm: 600, chunk_size: 1, policy: "orp-v1" } as const;
+const SETTINGS = { wpm: 600, chunk_size: 1, policy: "orp-v2" } as const;
 
 describe("settings validation", () => {
   it("refuses zero, fractional, and out-of-range WPM", () => {
@@ -40,9 +40,11 @@ describe("settings validation", () => {
 
 describe("durations", () => {
   it("gives plain words the base duration with a base reason", () => {
-    const plan = buildPlan(tokens("hola", "mundo"), SETTINGS);
-    expect(plan.frames.map((frame) => frame.duration_ms)).toEqual([100, 100]);
-    for (const frame of plan.frames) {
+    // A trailing token from the same node keeps both words non-node-final: the paragraph-end
+    // pause (F8-01) belongs to the node's last token, not to every plain word.
+    const plan = buildPlan(tokens("hola", "mundo", "sigue"), SETTINGS);
+    expect(plan.frames.slice(0, 2).map((frame) => frame.duration_ms)).toEqual([100, 100]);
+    for (const frame of plan.frames.slice(0, 2)) {
       expect(frame.reason).toEqual({ kind: "base", base_ms: 100 });
     }
     expect(baseDurationMs(600)).toBe(100);
@@ -75,14 +77,15 @@ describe("durations", () => {
   });
 
   it("gives URLs their own factor and never treats them as sentence ends", () => {
-    const plan = buildPlan(tokens("https://example.invalid/ruta"), SETTINGS);
+    // Trailing same-node token: the URL is not node-final, so its own factor is visible.
+    const plan = buildPlan(tokens("https://example.invalid/ruta", "fin"), SETTINGS);
     expect(plan.frames[0].reason).toEqual({ kind: "length_adjusted", base_ms: 100, factor: 1.3 });
   });
 
   it("keeps every duration inside the policy bounds for the whole WPM range (property)", () => {
     const words = ["a", "palabra", "incomprensibilisimamente.", "https://example.invalid/ruta", "fin.", "fin,"];
     for (let wpm = 100; wpm <= 1500; wpm += 7) {
-      const plan = buildPlan(tokens(...words), { wpm, chunk_size: 1, policy: "orp-v1" });
+      const plan = buildPlan(tokens(...words), { wpm, chunk_size: 1, policy: "orp-v2" });
       for (const frame of plan.frames) {
         expect(frame.duration_ms).toBeGreaterThanOrEqual(30);
         expect(frame.duration_ms).toBeLessThanOrEqual(3000);
@@ -94,7 +97,7 @@ describe("durations", () => {
 
 describe("chunks and ORP", () => {
   it("groups chunk_size tokens per frame and drops the per-frame ORP for chunks", () => {
-    const plan = buildPlan(tokens("a", "b", "c", "d", "e"), { wpm: 600, chunk_size: 2, policy: "orp-v1" });
+    const plan = buildPlan(tokens("a", "b", "c", "d", "e"), { wpm: 600, chunk_size: 2, policy: "orp-v2" });
     expect(plan.frames.map((frame) => frame.tokens.length)).toEqual([2, 2, 1]);
     expect(plan.frames[0].orp).toBeNull();
     expect(plan.frames[2].orp).toEqual({ token_index: 0, char_index: 0 });
@@ -106,7 +109,7 @@ describe("chunks and ORP", () => {
   });
 
   it("maps a token identity to its frame for seek", () => {
-    const plan = buildPlan(tokens("a", "b", "c"), { wpm: 600, chunk_size: 2, policy: "orp-v1" });
+    const plan = buildPlan(tokens("a", "b", "c"), { wpm: 600, chunk_size: 2, policy: "orp-v2" });
     expect(plan.frames[0].tokens.map((token) => token.ordinal)).toEqual([0, 1]);
     // Seek by identity, not by string: the second "a" in another node maps elsewhere.
     const target = { node_stable_id: "node-1", ordinal: 2, normalized_text: "c" };

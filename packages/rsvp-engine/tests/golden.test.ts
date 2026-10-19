@@ -37,16 +37,16 @@ function goldenTokens(): TimingToken[] {
 describe("golden plans", () => {
   it("reproduces the wpm=600 golden plan byte for byte", () => {
     const golden = JSON.parse(
-      readFileSync(join(HERE, "fixtures", "golden-plan-orp-v1-wpm600.json"), "utf8"),
+      readFileSync(join(HERE, "fixtures", "golden-plan-orp-v2-wpm600.json"), "utf8"),
     ) as TimingPlan;
-    const rebuilt = buildPlan(goldenTokens(), { wpm: 600, chunk_size: 1, policy: "orp-v1" });
+    const rebuilt = buildPlan(goldenTokens(), { wpm: 600, chunk_size: 1, policy: "orp-v2" });
     expect(rebuilt).toEqual(golden);
     expect(rebuilt.plan_version).toBe(PLAN_VERSION);
   });
 
   it("keeps the golden plan's invariants: totals, coverage, and ORP sanity", () => {
     const golden = JSON.parse(
-      readFileSync(join(HERE, "fixtures", "golden-plan-orp-v1-wpm600.json"), "utf8"),
+      readFileSync(join(HERE, "fixtures", "golden-plan-orp-v2-wpm600.json"), "utf8"),
     ) as TimingPlan;
     expect(golden.frames.reduce((sum, frame) => sum + frame.duration_ms, 0)).toBe(golden.total_duration_ms);
     expect(golden.frames.flatMap((frame) => frame.tokens)).toHaveLength(WORDS.length);
