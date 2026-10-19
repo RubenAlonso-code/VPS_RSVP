@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lectura RSVP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f6f4ef; --surface:#ffffff; --ink:#1c1b19; --muted:#6b6862; --faint:#cfcac0;
+    --line:#e4e0d6; --track:#e6e2d9; --pivot:#cf3426; --accent:#2f5bd3; --accent-ink:#ffffff;
+    --hl:#fde9c4; --shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.06);
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#131311; --surface:#1c1b19; --ink:#ecebe5; --muted:#9a968d; --faint:#4a4741;
+      --line:#2b2a26; --track:#2d2c28; --pivot:#ff6a58; --accent:#86a2ff; --accent-ink:#0e1122;
+      --hl:#4a3a17; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35);
+      color-scheme:dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#131311; --surface:#1c1b19; --ink:#ecebe5; --muted:#9a968d; --faint:#4a4741;
+    --line:#2b2a26; --track:#2d2c28; --pivot:#ff6a58; --accent:#86a2ff; --accent-ink:#0e1122;
+    --hl:#4a3a17; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35);
+    color-scheme:dark;
+  }
+
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+    display:flex; flex-direction:column; min-height:100vh; overflow-x:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+  button{font:inherit;color:inherit;cursor:pointer}
+  .chrome{transition:opacity .35s ease}
+  body.playing:not(.peek) .chrome{opacity:0;pointer-events:none}
+  body.playing:not(.peek){cursor:none}
+
+  /* Cabecera */
+  header{
+    display:flex; align-items:center; gap:16px; justify-content:space-between;
+    padding:16px clamp(16px,4vw,40px);
+  }
+  .back{color:var(--muted);text-decoration:none;display:inline-flex;align-items:center;gap:6px;font-size:14px}
+  .back:hover{color:var(--ink)}
+  .book{text-align:center;min-width:0}
+  .book b{display:block;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .book span{color:var(--muted);font-size:13px}
+  .icon-btn{
+    width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--surface);
+    display:grid;place-items:center;flex:none;
+  }
+  .icon-btn:hover{border-color:var(--faint)}
+  .icon-btn svg{width:18px;height:18px}
+
+  /* Escenario */
+  main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 16px;min-height:280px}
+  .stage{width:min(640px,100%);display:flex;flex-direction:column;align-items:center}
+  .reticle{position:relative;width:100%;height:1px;background:var(--line)}
+  .reticle::after{content:"";position:absolute;left:50%;width:2px;height:16px;background:var(--pivot);transform:translateX(-50%);opacity:.75}
+  .reticle.top::after{top:0}
+  .reticle.bottom::after{bottom:0}
+  .word{
+    display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+    width:100%; padding:28px 0; white-space:pre;
+    font-family:Literata,Georgia,serif; font-weight:400;
+    font-size:clamp(2.2rem,7.5vw,4.4rem); line-height:1.15; letter-spacing:.005em;
+  }
+  .pre{text-align:right}
+  .piv{color:var(--pivot);font-weight:500}
+  .post{text-align:left}
+
+  .context{
+    margin-top:28px; width:min(640px,100%); min-height:3.2em; text-align:center;
+    font-family:Literata,Georgia,serif; font-size:17px; line-height:1.6; color:var(--muted);
+    transition:opacity .25s ease;
+  }
+  body.playing .context{opacity:0}
+  .context .w{cursor:pointer;border-radius:4px;padding:0 1px}
+  .context .w:hover{color:var(--ink)}
+  .context .w.cur{color:var(--ink);background:var(--hl)}
+  .hint{margin-top:10px;font-size:13px;color:var(--muted);text-align:center}
+  kbd{font:500 12px Inter,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;background:var(--surface)}
+
+  /* Pie de controles */
+  footer{padding:8px clamp(16px,4vw,40px) 24px;width:100%}
+  .panel{max-width:760px;margin:0 auto}
+  .meta{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--muted);margin-bottom:8px;flex-wrap:wrap}
+  .meta b{color:var(--ink);font-weight:500}
+  .progress{position:relative;height:22px;cursor:pointer;touch-action:none}
+  .progress .bar{position:absolute;left:0;right:0;top:9px;height:4px;border-radius:4px;background:var(--track);overflow:hidden}
+  .progress .fill{height:100%;width:0;background:var(--accent)}
+  .progress .tick{position:absolute;top:6px;width:2px;height:10px;background:var(--bg);transform:translateX(-1px)}
+  .progress .knob{position:absolute;top:4px;width:14px;height:14px;border-radius:50%;background:var(--surface);border:2px solid var(--accent);transform:translateX(-7px);box-shadow:var(--shadow)}
+  .progress:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:6px}
+
+  .controls{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;flex-wrap:wrap}
+  .transport{display:flex;align-items:center;gap:8px}
+  .tbtn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center}
+  .tbtn:hover{border-color:var(--faint)}
+  .tbtn svg{width:20px;height:20px}
+  .play{width:56px;height:56px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);box-shadow:var(--shadow)}
+  .play svg{width:24px;height:24px}
+  .speed{display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px}
+  .speed button{width:32px;height:32px;border:0;border-radius:8px;background:transparent;font-size:18px;line-height:1}
+  .speed button:hover{background:var(--bg)}
+  .speed output{min-width:76px;text-align:center;font-variant-numeric:tabular-nums;font-weight:500}
+  .speed output small{color:var(--muted);font-weight:400}
+  .pill{height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--surface);display:inline-flex;align-items:center;gap:8px}
+  .pill:hover{border-color:var(--faint)}
+  .pill svg{width:18px;height:18px}
+
+  details.notes{max-width:760px;margin:18px auto 0;font-size:13px;color:var(--muted)}
+  details.notes summary{cursor:pointer;width:max-content}
+  details.notes ol{margin:8px 0 0;padding-left:20px}
+  details.notes li{margin:3px 0}
+
+  /* Lectura tradicional */
+  .trad{position:fixed;inset:0;background:var(--bg);overflow:auto;z-index:10;display:none}
+  .trad.open{display:block}
+  .trad-in{max-width:680px;margin:0 auto;padding:24px 16px 80px}
+  .trad-top{display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:var(--bg);padding:8px 0 12px;border-bottom:1px solid var(--line)}
+  .trad h2{font:600 13px Inter,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:36px 0 10px}
+  .trad p{font-family:Literata,Georgia,serif;font-size:19px;line-height:1.75;margin:0 0 1em}
+  .trad .w{cursor:pointer;border-radius:3px}
+  .trad .w:hover{background:var(--line)}
+  .trad .w.cur{background:var(--hl);box-shadow:0 0 0 2px var(--hl)}
+
+  @media (hover:none){ .hint{display:none} }
+  @media (max-width:560px){
+    .controls{justify-content:center}
+    .pill span{display:none}
+    .meta{font-size:12px}
+  }
+</style>
+</head>
+<body>
+
+<header class="chrome">
+  <a class="back" href="#" onclick="return false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>Biblioteca</a>
+  <div class="book"><b id="bookTitle"></b><span id="chapterName"></span></div>
+  <button class="icon-btn" id="themeBtn" title="Cambiar tema" aria-label="Cambiar tema">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+  </button>
+</header>
+
+<main>
+  <div class="stage" aria-live="off">
+    <div class="reticle top"></div>
+    <div class="word" id="word"><span class="pre"></span><span class="piv"></span><span class="post"></span></div>
+    <div class="reticle bottom"></div>
+  </div>
+  <div class="context chrome" id="context"></div>
+  <div class="hint chrome" id="hint"><kbd>Espacio</kbd> reproducir · <kbd>←</kbd><kbd>→</kbd> frase · <kbd>↑</kbd><kbd>↓</kbd> velocidad · <kbd>T</kbd> lectura tradicional</div>
+</main>
+
+<footer class="chrome">
+  <div class="panel">
+    <div class="meta">
+      <span id="metaLeft"></span>
+      <span id="metaRight"></span>
+    </div>
+    <div class="progress" id="progress" tabindex="0" role="slider" aria-label="Posición en el libro" aria-valuemin="0" aria-valuemax="100">
+      <div class="bar"><div class="fill" id="fill"></div></div>
+      <div id="ticks"></div>
+      <div class="knob" id="knob"></div>
+    </div>
+    <div class="controls">
+      <div class="speed" aria-label="Velocidad">
+        <button id="slower" aria-label="Más despacio">−</button>
+        <output id="wpmOut"></output>
+        <button id="faster" aria-label="Más deprisa">+</button>
+      </div>
+      <div class="transport">
+        <button class="tbtn" id="prevBtn" title="Frase anterior (←)" aria-label="Frase anterior">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 6v12L2.5 12zM21 6v12l-8.5-6z"/></svg>
+        </button>
+        <button class="tbtn play" id="playBtn" title="Reproducir (Espacio)" aria-label="Reproducir"></button>
+        <button class="tbtn" id="nextBtn" title="Frase siguiente (→)" aria-label="Frase siguiente">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 6v12l8.5-6zM3 6v12l8.5-6z"/></svg>
+        </button>
+      </div>
+      <button class="pill" id="tradBtn" title="Lectura tradicional (T)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5h16M4 10h16M4 15h10M4 20h12"/></svg>
+        <span>Lectura tradicional</span>
+      </button>
+    </div>
+  </div>
+  <details class="notes">
+    <summary>Qué cambia respecto a la versión actual</summary>
+    <ol>
+      <li>La palabra se alinea por su letra ORP: esa letra no se mueve nunca y las marcas guía la señalan.</li>
+      <li>ORP en rojo con contraste suficiente sobre el fondo, en claro y en oscuro.</li>
+      <li>Modo concentración: al reproducir se ocultan cabecera y controles (mueve el ratón para verlos).</li>
+      <li>Al pausar aparece la frase completa con la palabra actual; clic en cualquier palabra para saltar a ella.</li>
+      <li>Retroceder y avanzar van por frases, no por fotogramas.</li>
+      <li>Progreso pensado para el lector: capítulo, porcentaje y tiempo restante; marcas de capítulo en la barra.</li>
+      <li>Pausas proporcionales a la puntuación y a las palabras largas; la velocidad real medida se enseña al pausar.</li>
+      <li>Atajos de teclado, tema claro/oscuro y lectura tradicional que conserva la posición.</li>
+    </ol>
+  </details>
+</footer>
+
+<section class="trad" id="trad" aria-label="Lectura tradicional">
+  <div class="trad-in">
+    <div class="trad-top">
+      <b id="tradTitle"></b>
+      <button class="pill" id="tradClose">Volver a RSVP <kbd>Esc</kbd></button>
+    </div>
+    <div id="tradBody"></div>
+  </div>
+</section>
+
+<script>
+const BOOK = {
+  title: "Notas sobre la lectura rápida",
+  chapters: [
+    { title: "El ojo que salta", paragraphs: [
+      "Cuando leemos una página, los ojos no se deslizan sobre las líneas como solemos imaginar. Avanzan a saltos pequeños, se detienen un instante en una palabra y vuelven a saltar. Esas paradas se llaman fijaciones, y en ellas ocurre casi todo el trabajo de la lectura.",
+      "Entre una fijación y otra, el cerebro apenas recibe información útil. Por eso una parte del tiempo que dedicamos a leer se va en mover la mirada, no en comprender."
+    ]},
+    { title: "Una palabra cada vez", paragraphs: [
+      "La presentación visual rápida en serie propone otra cosa: que las palabras vengan al ojo, y no al revés. El texto aparece palabra a palabra en el mismo punto de la pantalla, a un ritmo constante.",
+      "Para que funcione, cada palabra se alinea por su punto óptimo de reconocimiento, una letra situada algo a la izquierda del centro. Si esa letra no se mueve, la mirada tampoco necesita moverse.",
+      "Las comas y los puntos merecen una pausa algo más larga. Sin ella, las frases se atropellan y la comprensión cae aunque la velocidad parezca alta."
+    ]},
+    { title: "Saber cuándo parar", paragraphs: [
+      "Leer más deprisa no siempre es leer mejor. Un texto técnico, un poema o un contrato piden otro ritmo, y conviene poder volver atrás sin perder el hilo.",
+      "Por eso un buen lector rápido debe dejar pausar con un gesto, mostrar la frase completa al detenerse y permitir cambiar a la lectura de siempre en cualquier momento. La herramienta acompaña; quien decide el ritmo es el lector."
+    ]}
+  ]
+};
+
+/* ---------- Tokenización ---------- */
+const W = [];               // {w, ch, sent, endPara}
+const chapterStart = [];
+let sent = 0;
+BOOK.chapters.forEach((c, ci) => {
+  chapterStart.push(W.length);
+  c.paragraphs.forEach(p => {
+    const toks = p.split(/\s+/).filter(Boolean);
+    toks.forEach((w, k) => {
+      W.push({ w, ch: ci, sent, endPara: k === toks.length - 1 });
+      if (/[.!?…]["»”)]?$/.test(w)) sent++;
+    });
+    if (!/[.!?…]["»”)]?$/.test(toks[toks.length - 1])) sent++;
+  });
+});
+const sentStart = {};
+W.forEach((t, i) => { if (!(t.sent in sentStart)) sentStart[t.sent] = i; });
+
+/* ---------- Estado ---------- */
+let idx = 0, wpm = 350, playing = false, timer = null, nextAt = 0;
+let playMs = 0, playT0 = 0, shown = 0;
+const $ = id => document.getElementById(id);
+const pre = document.querySelector(".pre"), piv = document.querySelector(".piv"), post = document.querySelector(".post");
+
+/* ---------- ORP ---------- */
+function orpIndex(n){ return n <= 1 ? 0 : n <= 5 ? 1 : n <= 9 ? 2 : n <= 13 ? 3 : 4; }
+function splitWord(w){
+  const lead = (w.match(/^[^\p{L}\p{N}]*/u) || [""])[0].length;
+  const core = w.slice(lead).replace(/[^\p{L}\p{N}]+$/u, "").length || 1;
+  const p = lead + orpIndex(core);
+  return [w.slice(0, p), w.charAt(p), w.slice(p + 1)];
+}
+
+/* ---------- Ritmo ---------- */
+function delayFor(i){
+  const t = W[i]; let m = 1;
+  const len = t.w.replace(/[^\p{L}\p{N}]/gu, "").length;
+  if (len > 8) m += 0.25;
+  if (len > 12) m += 0.25;
+  if (/[.!?…]["»”)]?$/.test(t.w)) m += 1.1;
+  else if (/[,;:]["»”)]?$/.test(t.w)) m += 0.45;
+  if (t.endPara) m += 0.6;
+  return 60000 / wpm * m;
+}
+
+/* ---------- Render ---------- */
+function show(i){
+  const [a, b, c] = splitWord(W[i].w);
+  pre.textContent = a; piv.textContent = b; post.textContent = c;
+  updateMeta();
+  if (!playing) renderContext();
+}
+function fmtMin(ms){
+  const m = Math.round(ms / 60000);
+  return m < 1 ? "menos de 1 min" : m + " min";
+}
+function updateMeta(){
+  const t = W[idx], pct = W.length > 1 ? idx / (W.length - 1) : 0;
+  let rest = 0; for (let j = idx + 1; j < W.length; j++) rest += delayFor(j);
+  $("chapterName").textContent = BOOK.chapters[t.ch].title;
+  $("metaLeft").innerHTML = `Capítulo <b>${t.ch + 1}</b> de ${BOOK.chapters.length} · <b>${Math.round(pct * 100)} %</b>`;
+  let right = `Quedan ${fmtMin(rest)}`;
+  if (!playing && playMs > 3000) right += ` · ritmo real ≈ ${Math.round(shown / (playMs / 60000))} ppm`;
+  $("metaRight").textContent = right;
+  $("fill").style.width = (pct * 100) + "%";
+  $("knob").style.left = (pct * 100) + "%";
+  $("progress").setAttribute("aria-valuenow", Math.round(pct * 100));
+}
+function renderContext(){
+  const s = W[idx].sent, el = $("context");
+  el.innerHTML = "";
+  for (let j = sentStart[s]; j < W.length && W[j].sent === s; j++){
+    const sp = document.createElement("span");
+    sp.className = "w" + (j === idx ? " cur" : "");
+    sp.textContent = W[j].w; sp.dataset.i = j;
+    el.append(sp, " ");
+  }
+}
+$("context").addEventListener("click", e => { if (e.target.dataset.i) { idx = +e.target.dataset.i; show(idx); } });
+
+/* ---------- Reproducción ---------- */
+const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>';
+const ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="4" height="14" rx="1"/><rect x="13.5" y="5" width="4" height="14" rx="1"/></svg>';
+function step(){
+  if (!playing) return;
+  show(idx); shown++;
+  nextAt += delayFor(idx);
+  timer = setTimeout(() => {
+    if (idx < W.length - 1) { idx++; step(); } else pause();
+  }, Math.max(0, nextAt - performance.now()));
+}
+function play(){
+  if (playing) return;
+  if (idx >= W.length - 1) idx = 0;
+  playing = true; document.body.classList.add("playing");
+  playT0 = performance.now(); nextAt = playT0;
+  $("playBtn").innerHTML = ICON_PAUSE; $("playBtn").setAttribute("aria-label", "Pausar");
+  step();
+}
+function pause(){
+  if (!playing) return;
+  playing = false; clearTimeout(timer);
+  playMs += performance.now() - playT0;
+  document.body.classList.remove("playing", "peek");
+  $("playBtn").innerHTML = ICON_PLAY; $("playBtn").setAttribute("aria-label", "Reproducir");
+  show(idx);
+}
+const toggle = () => playing ? pause() : play();
+function jump(i){
+  idx = Math.max(0, Math.min(W.length - 1, i));
+  if (playing) { clearTimeout(timer); nextAt = performance.now(); step(); } else show(idx);
+}
+function prevSentence(){
+  const s = W[idx].sent, start = sentStart[s];
+  jump(idx - start > 1 || s === 0 ? start : sentStart[s - 1]);
+}
+function nextSentence(){
+  const s = W[idx].sent;
+  if (sentStart[s + 1] !== undefined) jump(sentStart[s + 1]);
+}
+function setWpm(v){
+  wpm = Math.max(150, Math.min(900, v));
+  $("wpmOut").innerHTML = `${wpm} <small>ppm</small>`;
+  updateMeta();
+}
+
+/* ---------- Barra de progreso ---------- */
+chapterStart.slice(1).forEach(s => {
+  const t = document.createElement("div");
+  t.className = "tick"; t.style.left = (s / (W.length - 1) * 100) + "%";
+  $("ticks").append(t);
+});
+function seekFromEvent(e){
+  const r = $("progress").getBoundingClientRect();
+  const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+  jump(Math.round(x * (W.length - 1)));
+}
+let dragging = false;
+$("progress").addEventListener("pointerdown", e => { dragging = true; $("progress").setPointerCapture(e.pointerId); seekFromEvent(e); });
+$("progress").addEventListener("pointermove", e => { if (dragging) seekFromEvent(e); });
+$("progress").addEventListener("pointerup", () => dragging = false);
+$("progress").addEventListener("keydown", e => {
+  if (e.key === "Home") { jump(0); e.preventDefault(); }
+  if (e.key === "End") { jump(W.length - 1); e.preventDefault(); }
+});
+
+/* ---------- Lectura tradicional ---------- */
+function openTrad(){
+  pause();
+  const body = $("tradBody"); body.innerHTML = "";
+  let i = 0;
+  BOOK.chapters.forEach(c => {
+    const h = document.createElement("h2"); h.textContent = c.title; body.append(h);
+    c.paragraphs.forEach(p => {
+      const el = document.createElement("p");
+      p.split(/\s+/).filter(Boolean).forEach(w => {
+        const sp = document.createElement("span");
+        sp.className = "w" + (i === idx ? " cur" : ""); sp.textContent = w; sp.dataset.i = i++;
+        el.append(sp, " ");
+      });
+      body.append(el);
+    });
+  });
+  $("trad").classList.add("open");
+  const cur = body.querySelector(".cur");
+  if (cur) cur.scrollIntoView({ block: "center" });
+}
+function closeTrad(){ $("trad").classList.remove("open"); show(idx); }
+$("tradBody").addEventListener("click", e => { if (e.target.dataset.i) { idx = +e.target.dataset.i; closeTrad(); } });
+
+/* ---------- Eventos ---------- */
+$("playBtn").onclick = toggle;
+$("prevBtn").onclick = prevSentence;
+$("nextBtn").onclick = nextSentence;
+$("slower").onclick = () => setWpm(wpm - 25);
+$("faster").onclick = () => setWpm(wpm + 25);
+$("tradBtn").onclick = openTrad;
+$("tradClose").onclick = closeTrad;
+document.querySelector(".stage").addEventListener("click", toggle);
+
+$("themeBtn").onclick = () => {
+  const root = document.documentElement;
+  const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  root.dataset.theme = dark ? "light" : "dark";
+  try { localStorage.setItem("rsvp-theme", root.dataset.theme); } catch (e) {}
+};
+try { const t = localStorage.getItem("rsvp-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+
+let peekTimer;
+document.addEventListener("pointermove", () => {
+  if (!playing) return;
+  document.body.classList.add("peek");
+  clearTimeout(peekTimer);
+  peekTimer = setTimeout(() => document.body.classList.remove("peek"), 1800);
+});
+
+document.addEventListener("keydown", e => {
+  if ($("trad").classList.contains("open")) { if (e.key === "Escape" || e.key.toLowerCase() === "t") closeTrad(); return; }
+  if (e.target.closest && e.target.closest("button") && e.key === " ") return;
+  switch (e.key) {
+    case " ": e.preventDefault(); toggle(); break;
+    case "ArrowLeft": e.preventDefault(); prevSentence(); break;
+    case "ArrowRight": e.preventDefault(); nextSentence(); break;
+    case "ArrowUp": e.preventDefault(); setWpm(wpm + 25); break;
+    case "ArrowDown": e.preventDefault(); setWpm(wpm - 25); break;
+    case "t": case "T": openTrad(); break;
+  }
+});
+
+/* ---------- Inicio ---------- */
+$("bookTitle").textContent = BOOK.title;
+$("tradTitle").textContent = BOOK.title;
+$("playBtn").innerHTML = ICON_PLAY;
+setWpm(wpm);
+show(0);
+</script>
+</body>
+</html>
