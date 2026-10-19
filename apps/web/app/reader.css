@@ -143,7 +143,7 @@ body {
 
 .rsvp-reader pre {
   overflow-x: auto;
-  background: #f4f4f5;
+  background: var(--rsvp-surface);
   padding: 0.75rem;
   border-radius: 4px;
 }
@@ -205,19 +205,69 @@ body {
   outline: none;
 }
 
+/* Pivot-fixed stage (F8-01, ADR 0041 D1/D2): the word renders in a three-column grid — lead
+   right-aligned to the pivot column, pivot letter fixed at the center, post left-aligned — so the
+   ORP never changes screen position between words. The reticles' center marks point at it. */
+.rsvp-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+.rsvp-reticle {
+  position: relative;
+  width: 100%;
+  max-width: 40rem;
+  height: 1px;
+  background: var(--rsvp-line);
+}
+
+.rsvp-reticle::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 2px;
+  height: 16px;
+  background: var(--rsvp-pivot);
+  transform: translateX(-50%);
+  opacity: 0.75;
+}
+
+.rsvp-reticle-top::after {
+  top: 0;
+}
+
+.rsvp-reticle-bottom::after {
+  bottom: 0;
+}
+
 .rsvp-frame {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  width: 100%;
+  max-width: 40rem;
+  white-space: pre;
   font-size: calc(3rem * var(--rsvp-reader-font-scale, 1));
   line-height: 1.4;
-  text-align: center;
   min-height: 4.5rem;
   margin: 3rem 0;
   font-variant-numeric: tabular-nums;
 }
 
+.rsvp-orp-lead {
+  text-align: right;
+}
+
 .rsvp-orp {
-  color: #c0392b;
-  font-weight: 700;
+  color: var(--rsvp-pivot);
+  font-weight: 500;
+  text-align: center;
   animation: rsvp-pulse 1s ease-in-out infinite;
+}
+
+.rsvp-orp-post {
+  text-align: left;
 }
 
 .rsvp-orp-still {
@@ -235,7 +285,7 @@ body {
 }
 
 .rsvp-frame-meta {
-  color: #555;
+  color: var(--rsvp-muted);
   text-align: center;
   font-size: 0.875rem;
 }
@@ -298,7 +348,7 @@ body {
 .rsvp-upload-section {
   margin-top: 2rem;
   padding-top: 1rem;
-  border-top: 1px solid #ddd;
+  border-top: 1px solid var(--rsvp-line);
 }
 
 .rsvp-delete-button {

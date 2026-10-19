@@ -57,6 +57,24 @@ function frameNumber(): number {
 }
 
 describe("RsvpReader", () => {
+  describe("pivot-fixed word (F8-01 S1/S2)", () => {
+    it("splits the word into lead, pivot, and post spans around the ORP", async () => {
+      await renderReadyReader();
+      // "hola": orp index 1 -> lead "h", pivot "o", post "la". The three-part structure is the
+      // pin for the fixed three-column grid: the pivot letter must have its own column.
+      expect(screen.getByTestId("rsvp-orp-lead").textContent).toBe("h");
+      expect(screen.getByTestId("rsvp-orp-pivot").textContent).toBe("o");
+      expect(screen.getByTestId("rsvp-orp-post").textContent).toBe("la");
+    });
+
+    it("frames the word between top and bottom reticles with a center mark", async () => {
+      await renderReadyReader();
+      const stage = screen.getByTestId("rsvp-stage");
+      expect(stage.querySelector(".rsvp-reticle-top")).not.toBeNull();
+      expect(stage.querySelector(".rsvp-reticle-bottom")).not.toBeNull();
+    });
+  });
+
   it("reports an honest error for a document whose token list is empty", async () => {
     const { playbackTokens } = await import("@/lib/api");
     (playbackTokens as ReturnType<typeof vi.fn>).mockResolvedValueOnce({

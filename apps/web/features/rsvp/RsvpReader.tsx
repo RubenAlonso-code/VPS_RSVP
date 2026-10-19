@@ -546,11 +546,15 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
   const wordDisplay =
     frame.tokens.length === 1 ? (
       <>
-        {before}
-        <span className={`rsvp-orp${reducedMotion ? " rsvp-orp-still" : ""}`} aria-hidden="true">
+        <span className="rsvp-orp-lead" data-testid="rsvp-orp-lead">
+          {before}
+        </span>
+        <span className={`rsvp-orp${reducedMotion ? " rsvp-orp-still" : ""}`} data-testid="rsvp-orp-pivot" aria-hidden="true">
           {pivot}
         </span>
-        {after}
+        <span className="rsvp-orp-post" data-testid="rsvp-orp-post">
+          {after}
+        </span>
       </>
     ) : (
       <>{word}</>
@@ -566,9 +570,15 @@ export function RsvpReader({ documentId, initialWpm = 300, initialNodeAnchor, an
       tabIndex={-1}
       data-testid="rsvp-playback"
     >
-      <p className="rsvp-frame" data-testid="rsvp-frame" aria-live="off">
-        {wordDisplay}
-      </p>
+      {/* Pivot-fixed stage (F8-01, ADR 0041 D1): the reticles' center marks frame the word and
+          the three-column grid keeps the ORP letter at the same screen position every frame. */}
+      <div className="rsvp-stage" data-testid="rsvp-stage">
+        <div className="rsvp-reticle rsvp-reticle-top" aria-hidden="true" />
+        <p className="rsvp-frame" data-testid="rsvp-frame" aria-live="off">
+          {wordDisplay}
+        </p>
+        <div className="rsvp-reticle rsvp-reticle-bottom" aria-hidden="true" />
+      </div>
       <p className="rsvp-frame-meta">
         {t(locale, "reader.frameStatus", {
           current: frameIndex + 1,
