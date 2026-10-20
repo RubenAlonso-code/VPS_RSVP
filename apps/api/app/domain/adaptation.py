@@ -6,7 +6,7 @@ decision shapes; `decide` (T3) turns a snapshot into one bounded, reproducible r
 """
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 
 
@@ -34,6 +34,8 @@ class AdaptationPolicy:
     cooldown_days: float = 3.0
     accuracy_threshold: float = 0.7
     too_fast_window_days: float = 2.0
+    frame_drop_threshold: float = 0.05
+    retry_rate_threshold: float = 0.1
     protected_contexts: frozenset[str] = field(
         default_factory=lambda: frozenset({"calibration", "assessment", "training"})
     )
@@ -70,6 +72,16 @@ class SignalSnapshot:
 
 
 @dataclass(frozen=True)
+class DecisionInput:
+    """The reader-side state a decision needs besides the signals (D3/D6)."""
+
+    mode: AdaptationMode
+    context: str
+    current_target_wpm: float
+    last_change_at: datetime | None = None
+
+
+@dataclass(frozen=True)
 class DecisionRecord:
     """One reproducible boundary decision: action, bounded delta, reasons, evidence (D3)."""
 
@@ -81,3 +93,69 @@ class DecisionRecord:
     reasons: tuple[str, ...]
     evidence: tuple[str, ...]
     at: datetime
+
+
+def _clamp(policy: AdaptationPolicy, target: float) -> float:
+    return min(policy.max_wpm, max(policy.min_wpm, target))
+
+
+def decide(
+    policy: AdaptationPolicy,
+    decision_input: DecisionInput,
+    snapshot: SignalSnapshot,
+    now: datetime,
+) -> DecisionRecord:
+    """Map signals to one bounded, reproducible decision (D3-D7); never applies anything (D9).
+
+    Gate order is part of the contract: mode, protected context, cooldown, device firewall,
+    human evidence. Every path returns a bounded delta or a hold/suspend.
+    """
+
+    def record(
+        action: DecisionAction, delta: float, reasons: tuple[str, ...], evidence: tuple[str, ...]
+    ) -> DecisionRecord:
+        clamped = _clamp(policy, decision_input.current_target_wpm + delta)
+        return DecisionRecord(
+            policy_id=policy.policy_id,
+            action=action,
+            delta_wpm=clamped - decision_input.current_target_wpm,
+            current_target_wpm=decision_input.current_target_wpm,
+            new_target_wpm=clamped,
+            reasons=reasons,
+            evidence=evidence,
+            at=now,
+        )
+
+    if decision_input.mode is not AdaptationMode.ADAPTIVE:
+        return record(DecisionAction.HOLD, 0.0, ("adaptation_disabled",), ())
+    if decision_input.context in policy.protected_contexts:
+        return record(DecisionAction.HOLD, 0.0, ("protected_context",), ())
+    if decision_input.last_change_at is not None and now - decision_input.last_change_at < timedelta(
+        days=policy.cooldown_days
+    ):
+        return record(DecisionAction.HOLD, 0.0, ("cooldown",), ())
+
+    device = snapshot.device
+    if device is not None and (
+        (device.frame_drop_rate is not None and device.frame_drop_rate >= policy.frame_drop_threshold)
+        or (device.retry_rate is not None and device.retry_rate >= policy.retry_rate_threshold)
+    ):
+        return record(DecisionAction.SUSPEND, 0.0, ("device_degraded",), ("device",))
+
+    human = snapshot.human
+    if human is None:
+        return record(DecisionAction.HOLD, 0.0, ("missing_human_evidence",), ())
+
+    if human.too_fast_reported and now - human.observed_at <= timedelta(days=policy.too_fast_window_days):
+        return record(DecisionAction.HOLD, 0.0, ("too_fast_recent",), ("human",))
+
+    evidence: tuple[str, ...] = ("human",)
+    if human.accuracy is not None:
+        if human.accuracy < policy.accuracy_threshold:
+            delta = -policy.max_decrease_wpm
+            return record(DecisionAction.DECREASE, delta, ("low_accuracy",), evidence)
+        delta = policy.max_increase_wpm
+        return record(DecisionAction.INCREASE, delta, ("human_accuracy",), evidence)
+    if human.too_slow_reported:
+        return record(DecisionAction.DECREASE, -policy.max_decrease_wpm, ("too_slow_reported",), evidence)
+    return record(DecisionAction.HOLD, 0.0, ("insufficient_evidence",), evidence)
