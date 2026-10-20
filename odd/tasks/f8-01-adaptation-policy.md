@@ -18,12 +18,13 @@ Signals, evidence thresholds, bounds, cooldowns, exclusions, explanations, and e
 ## Tasks
 
 - **T1** [S1-S10] — ADR 0043 + this document.
-- **T2** [S1,S2] — Domain: `AdaptationPolicy` (frozen, `adapt-v1`), `HumanSignal`/`DeviceSignal`/`SignalSnapshot`, `DecisionAction`, `DecisionRecord` shape. RED→GREEN.
-- **T3** [S3-S7] — `decide()`: bounds, cooldown, protected contexts, too-fast cap, accuracy-gated increases, fixed-mode refusal, device firewall, suspend. Unit vectors. RED→GREEN.
-- **T4** [S7,S8] — Simulation harness: missing/noisy signals hold, oscillation window bound, unbounded-reaction bound, device-drift drift cases. Scenario tests.
-- **T5** [S9,S10] — Experiment assignment (stable hash, control contract) + `InMemoryDecisionLog` append-only audit. RED→GREEN.
-- **T6** [S1-S10] — Gates (`make ci`), marks, merge FF, push, memory.
+- **T2** [S1,S2] — Domain: `AdaptationPolicy` (frozen, `adapt-v1`), `HumanSignal`/`DeviceSignal`/`SignalSnapshot`, `DecisionAction`, `DecisionRecord` shape. RED→GREEN. ✅ `1dbfb1b`
+- **T3** [S3-S7] — `decide()`: bounds with post-clamp deltas, cooldown, protected contexts, too-fast cap, accuracy-gated increases, fixed-mode refusal, device firewall, suspend. Unit vectors. RED→GREEN. ✅ `7eb1a46`
+- **T4** [S7,S8] — Simulation harness: missing/noisy signals, oscillation window bound, unbounded-reaction bound, device-drift freeze. Deterministic seeded scenarios. ✅ `246dd6c`
+- **T5** [S9,S10] — Experiment assignment (stable SHA-256 per experiment/reader, control contract) + `InMemoryDecisionLog` append-only audit. RED→GREEN. ✅ `5ba46f2`
+- **T6** [S1-S10] — Gates (`make ci`), merge FF, push, memory.
 
 ## Log
 
 - **L1** (2026-10-19) — User: "F8-01" — the plan's F8-01 (adaptation policy boundary), first package of Phase 6. Scope chosen: "Esencial verificable (recomendado)" — policy schema + deterministic decision with auditable records + simulation harness as tests + control-group contract; no HTTP/UI/worker.
+- **L2** (2026-10-19) — T2–T5 closed with 46 adaptation tests (12 schema, 17 decision vectors, 5 simulation scenarios, 12 experiments/log); RED→GREEN in T2/T3/T5, fixtures-over-built-machine in T4. Honest notes: two test-side defects found and fixed during the cycle (missing `AdaptationMode` import in the simulation; drift expectation ignoring the documented cooldown-before-firewall gate order), plus one real implementation bug in T3 (delta recorded pre-clamp) caught by the ceiling/floor vectors. Gate order mode → context → cooldown → device firewall → human evidence is now contract, pinned by tests.

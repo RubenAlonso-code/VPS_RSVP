@@ -699,7 +699,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 
 # Phase 6 — Bounded adaptive RSVP
 
-## [ ] F8-01 — Define versioned adaptation policy and experiment boundary
+## [x] F8-01 — Define versioned adaptation policy and experiment boundary
 
 - **Objective:** Specify signals, evidence thresholds, bounds, cooldowns, exclusions, explanations, and experiment assignment before automatic changes are allowed.
 - **Prerequisites:** F5-01..F5-04, F7-02.
