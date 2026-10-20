@@ -14,6 +14,7 @@ from app.domain.adaptation import (
     DecisionAction,
     DecisionInput,
     DecisionRecord,
+    HumanSignal,
     SignalSnapshot,
     decide,
 )
@@ -148,7 +149,7 @@ class AdaptationController:
         )
 
     @staticmethod
-    def _signals_valid(human: object, snapshot: SignalSnapshot) -> bool:
+    def _signals_valid(human: HumanSignal, snapshot: SignalSnapshot) -> bool:
         """Out-of-range signal values are invalid, not merely noisy (D3)."""
         if human.accuracy is not None and not 0.0 <= human.accuracy <= 1.0:
             return False
