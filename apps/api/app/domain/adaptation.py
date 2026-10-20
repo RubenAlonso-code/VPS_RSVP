@@ -99,6 +99,42 @@ def _clamp(policy: AdaptationPolicy, target: float) -> float:
     return min(policy.max_wpm, max(policy.min_wpm, target))
 
 
+_REASON_COPY: dict[str, str] = {
+    "adaptation_disabled": "adaptive mode is off",
+    "protected_context": "this section is protected",
+    "cooldown": "the last change is too recent",
+    "device_degraded": "playback health is degraded",
+    "missing_human_evidence": "no reader evidence yet",
+    "insufficient_evidence": "not enough evidence to adapt",
+    "too_fast_recent": "a recent too-fast report caps changes",
+    "stale_signal": "the evidence is too old",
+    "invalid_signal": "the evidence is out of range",
+    "low_accuracy": "comprehension accuracy is below threshold",
+    "too_slow_reported": "the reader reported it too slow",
+    "human_accuracy": "reader accuracy is above threshold",
+}
+
+
+def explain_decision(record: DecisionRecord) -> str:
+    """Render one deterministic reader-facing explanation from the record alone (ADR 0045 D1).
+
+    What changed (action, signed step, from → to), why (fixed copy per reason code, unknown
+    codes rendered raw, never dropped), and the policy version. Same record, same text.
+    """
+    step = f"{abs(record.delta_wpm):g}"
+    span = f"{record.current_target_wpm:g} → {record.new_target_wpm:g}"
+    if record.action is DecisionAction.INCREASE:
+        what = f"Pacing target increased by {step} wpm ({span})."
+    elif record.action is DecisionAction.DECREASE:
+        what = f"Pacing target decreased by {step} wpm ({span})."
+    elif record.action is DecisionAction.HOLD:
+        what = f"Pacing target held at {record.current_target_wpm:g} wpm."
+    else:
+        what = "Adaptation suspended."
+    reasons = "; ".join(_REASON_COPY.get(reason, reason) for reason in record.reasons)
+    return f"{what} Reason: {reasons}. Policy {record.policy_id}."
+
+
 def decide(
     policy: AdaptationPolicy,
     decision_input: DecisionInput,
