@@ -8,6 +8,7 @@ needs: checkpoint progress, cooldown source, and append-only per-reader records.
 
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
+from enum import StrEnum
 
 from app.domain.adaptation import (
     AdaptationPolicy,
@@ -18,6 +19,7 @@ from app.domain.adaptation import (
     SignalSnapshot,
     decide,
 )
+from app.domain.errors import InvalidValue
 
 
 class InMemoryDecisionLog:
@@ -33,6 +35,25 @@ class InMemoryDecisionLog:
         return list(self._records.get(reader_key, []))
 
 
+class AdaptationEventKind(StrEnum):
+    """User-initiated control transitions over the loop (ADR 0045 D2-D4)."""
+
+    UNDO = "undo"
+    PAUSE = "pause"
+    RESUME = "resume"
+    DISABLE = "disable"
+    ENABLE = "enable"
+
+
+@dataclass(frozen=True)
+class AdaptationEvent:
+    """One user-initiated control transition; carries no accessibility fields (D5)."""
+
+    kind: AdaptationEventKind
+    at: datetime
+    detail: str
+
+
 @dataclass
 class _ReaderState:
     """One reader's loop state: checkpoint progress, cooldown source, and decisions."""
@@ -41,7 +62,7 @@ class _ReaderState:
     last_change_at: datetime | None = None
     paused: bool = False
     disabled: bool = False
-    records: list[DecisionRecord] = field(default_factory=list)
+    timeline: list[DecisionRecord | AdaptationEvent] = field(default_factory=list)
 
 
 class DecisionStore:
@@ -86,10 +107,21 @@ class DecisionStore:
         reader.last_index = checkpoint_index
         if record.action in (DecisionAction.INCREASE, DecisionAction.DECREASE):
             reader.last_change_at = record.at
-        reader.records.append(record)
+        reader.timeline.append(record)
 
     def records_for(self, reader_key: str) -> list[DecisionRecord]:
-        return list(self._reader(reader_key).records)
+        return [item for item in self._reader(reader_key).timeline if isinstance(item, DecisionRecord)]
+
+    def append_event(self, reader_key: str, event: AdaptationEvent) -> AdaptationEvent:
+        self._reader(reader_key).timeline.append(event)
+        return event
+
+    def events_for(self, reader_key: str) -> list[AdaptationEvent]:
+        return [item for item in self._reader(reader_key).timeline if isinstance(item, AdaptationEvent)]
+
+    def history(self, reader_key: str) -> list[DecisionRecord | AdaptationEvent]:
+        """Records and control events interleaved in append-only order (ADR 0045 D6)."""
+        return list(self._reader(reader_key).timeline)
 
 
 @dataclass(frozen=True)
@@ -99,6 +131,58 @@ class DecisionOutcome:
     record: DecisionRecord
     applies: bool
     checkpoint_index: int
+
+
+class AdaptationService:
+    """User-facing controls: bounded undo, pause, disable, and history (ADR 0045 D2-D4, D6)."""
+
+    def __init__(self, store: DecisionStore) -> None:
+        self.store = store
+
+    def undo(self, reader_key: str, at: datetime) -> AdaptationEvent:
+        """Revert the last applied change to its clamped prior target and pause (D2/D3)."""
+        if self.store.is_paused(reader_key) or self.store.is_disabled(reader_key):
+            raise InvalidValue("nothing to undo: the loop is paused or disabled")
+        last_applied: DecisionRecord | None = None
+        for record in self.store.records_for(reader_key):
+            if record.action in (DecisionAction.INCREASE, DecisionAction.DECREASE):
+                last_applied = record
+        if last_applied is None:
+            raise InvalidValue("nothing to undo: no applied change")
+        self.store.pause(reader_key, at)
+        return self.store.append_event(
+            reader_key,
+            AdaptationEvent(
+                kind=AdaptationEventKind.UNDO,
+                at=at,
+                detail=f"pacing target restored to {last_applied.current_target_wpm:g} wpm",
+            ),
+        )
+
+    def pause(self, reader_key: str, at: datetime) -> AdaptationEvent:
+        self.store.pause(reader_key, at)
+        return self.store.append_event(reader_key, AdaptationEvent(AdaptationEventKind.PAUSE, at, "adaptation paused"))
+
+    def resume(self, reader_key: str, at: datetime) -> AdaptationEvent:
+        self.store.resume(reader_key, at)
+        return self.store.append_event(
+            reader_key, AdaptationEvent(AdaptationEventKind.RESUME, at, "adaptation resumed")
+        )
+
+    def disable(self, reader_key: str, at: datetime) -> AdaptationEvent:
+        self.store.disable(reader_key, at)
+        return self.store.append_event(
+            reader_key, AdaptationEvent(AdaptationEventKind.DISABLE, at, "adaptation disabled (fixed mode)")
+        )
+
+    def enable(self, reader_key: str, at: datetime) -> AdaptationEvent:
+        self.store.enable(reader_key, at)
+        return self.store.append_event(
+            reader_key, AdaptationEvent(AdaptationEventKind.ENABLE, at, "adaptation enabled")
+        )
+
+    def history(self, reader_key: str) -> list[DecisionRecord | AdaptationEvent]:
+        return self.store.history(reader_key)
 
 
 class AdaptationController:
