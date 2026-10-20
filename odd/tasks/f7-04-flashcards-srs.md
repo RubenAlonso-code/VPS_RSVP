@@ -18,13 +18,19 @@ Accepted deterministic or AI candidates become source-linked review items with r
 ## Tasks
 
 - **T1** [S1-S10] — ADR 0042 + this document.
-- **T2** [S1,S2,S8] — Domain: `ReviewItem`, state machine, `assert_transition`, stale flag, supersession ordinals. RED→GREEN.
-- **T3** [S3,S4] — `SchedulerPort` + `SrsSm2` adapter with frozen `Sm2Params` + unit vectors. RED→GREEN.
-- **T4** [S2,S5,S6,S7,S8,S9] — `FlashcardService` (create/accept/edit/reject/suspend/resume/grade/due/retention/stale/remap) + `InMemoryReviewItemRepository`. RED→GREEN.
-- **T5** [S10] — Adversarial fixtures: never-auto-active (AI + deterministic), grade-on-candidate raises, stale flip on version change, supersession retains prior verbatim, edit provenance. Fixtures over the built machine.
-- **T6** [S1-S10] — Gates (`make ci`), feature-doc marks, merge FF, push, memory.
+- **T2** [S1,S2,S8] — Domain: `ReviewItem`, state machine, `assert_transition`, stale flag, gradable, algorithm snapshot. RED→GREEN. ✅ `f37d414`
+- **T3** [S3,S4] — `SchedulerPort` + `srs-sm2-1` adapter with frozen `Sm2Params` + ten unit vectors. RED→GREEN. ✅ `745a1c9`
+- **T4** [S2,S5,S6,S7,S8,S9] — `FlashcardService` + `InMemoryReviewItemRepository`: lifecycle, grading, due queue, stale/remap, retention, supersession. RED→GREEN. ✅ `c056d38`
+- **T5** [S10] — Adversarial fixtures: never-auto-active (AI + deterministic), grade-before-acceptance, stale flip, remap restore, supersession verbatim, edit-on-copy. ✅ `6bc4f27`
+- **T6** [S1-S10] — Gates (`make ci`), merge FF, push, memory.
 
 ## Log
 
 - **L1** (2026-10-19) — User: "Seguimos con el paquete siguiente". Next pending package identified: F7-04 — flashcards and spaced repetition (last open item of VS5).
 - **L2** (2026-10-19) — User choices: "Esencial verificable (como F7-03)" for scope; "SM-2 simplificado (recomendado)" for the baseline scheduler. HTTP API, review UI, offline grade sync and the enrichment reading API remain explicit pendings.
+- **L3** (2026-10-19) — T2–T5 closed with 74 flashcard tests (25 domain, 17 scheduler vectors, 22 service, 10
+  fixtures); all RED→GREEN except the fixtures (machine already built, F7-03 pattern). Honest notes: one fixture
+  was corrected during T5 — `edit` replaces its own ordinal slot, so the right "edits apply to the copy" scenario
+  asserts the accepted sibling ordinal stays untouched, not that the edited ordinal keeps old text. Supersession
+  discards only pending candidates; accepted/graded items are never changed implicitly. Offline grade sync is out
+  of scope with the UI (explicit pending).

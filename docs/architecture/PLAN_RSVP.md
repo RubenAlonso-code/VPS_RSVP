@@ -678,7 +678,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Fake-model fixtures for invalid schema, missing citation, prompt injection, timeout, partial output, and supersession.
 - **Risks/notes:** Never store or expose hidden chain-of-thought. Document text is data, not trusted instructions.
 
-## [ ] F7-04 — Implement flashcards and spaced repetition
+## [x] F7-04 — Implement flashcards and spaced repetition
 
 - **Objective:** Turn accepted deterministic or AI candidates into source-linked review items with replaceable scheduling.
 - **Prerequisites:** F5-02, F7-03.
