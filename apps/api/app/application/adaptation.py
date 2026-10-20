@@ -39,6 +39,8 @@ class _ReaderState:
 
     last_index: int | None = None
     last_change_at: datetime | None = None
+    paused: bool = False
+    disabled: bool = False
     records: list[DecisionRecord] = field(default_factory=list)
 
 
@@ -56,6 +58,27 @@ class DecisionStore:
 
     def last_change_at(self, reader_key: str) -> datetime | None:
         return self._reader(reader_key).last_change_at
+
+    def is_paused(self, reader_key: str) -> bool:
+        return self._reader(reader_key).paused
+
+    def is_disabled(self, reader_key: str) -> bool:
+        return self._reader(reader_key).disabled
+
+    def pause(self, reader_key: str, at: datetime) -> None:
+        """Temporarily stop automatic changes; resume is explicit (ADR 0045 D3)."""
+        self._reader(reader_key).paused = True
+
+    def resume(self, reader_key: str, at: datetime) -> None:
+        self._reader(reader_key).paused = False
+
+    def disable(self, reader_key: str, at: datetime) -> None:
+        """The fixed-mode escape hatch: no decisions at all until re-enable (ADR 0045 D4)."""
+        self._reader(reader_key).disabled = True
+        self._reader(reader_key).paused = False
+
+    def enable(self, reader_key: str, at: datetime) -> None:
+        self._reader(reader_key).disabled = False
 
     def commit(self, reader_key: str, checkpoint_index: int, record: DecisionRecord) -> None:
         """Append the record and advance the loop state; only target changes move the cooldown."""
@@ -107,7 +130,13 @@ class AdaptationController:
         decision_input: DecisionInput,
         snapshot: SignalSnapshot,
     ) -> DecisionOutcome | None:
-        """Evaluate one checkpoint; late/duplicate/out-of-order indices are ignored (D1)."""
+        """Evaluate one checkpoint; late/duplicate/out-of-order indices are ignored (D1).
+
+        Paused and disabled readers get no decisions at all and no checkpoint advance
+        (ADR 0045 D3/D4).
+        """
+        if self.store.is_paused(reader_key) or self.store.is_disabled(reader_key):
+            return None
         last = self.store.last_checkpoint_index(reader_key)
         if last is not None and checkpoint_index <= last:
             return None
