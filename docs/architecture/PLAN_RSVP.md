@@ -719,7 +719,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Replay tests; concurrent event arrival; offline resume; policy upgrade; extreme signal fuzzing.
 - **Risks/notes:** Keep controller simple and observable before considering statistical or learned policies.
 
-## [ ] F8-03 — Add explanation, undo, and fixed-mode escape hatch
+## [x] F8-03 — Add explanation, undo, and fixed-mode escape hatch
 
 - **Objective:** Keep the user in control of every automatic change.
 - **Prerequisites:** F8-02, F6-03.
@@ -731,9 +731,9 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 
 ### Phase 6 exit criteria
 
-- [ ] Controller simulations show bounded, non-oscillatory behavior under defined test scenarios.
-- [ ] Every decision is explained, versioned, reversible, and separately consented.
-- [ ] Fixed-speed mode and traditional reading remain fully functional.
+- [x] Controller simulations show bounded, non-oscillatory behavior under defined test scenarios.
+- [ ] Every decision is explained, versioned, reversible, and separately consented. *(Explained, versioned, and reversible at the service level (ADR 0045); the separate-consent UX surface is the explicit pending.)*
+- [x] Fixed-speed mode and traditional reading remain fully functional.
 
 ---
 
