@@ -6,10 +6,17 @@ log stays as the audit substrate for F8-03; the store adds the loop state the co
 needs: checkpoint progress, cooldown source, and append-only per-reader records.
 """
 
-from dataclasses import dataclass, field
-from datetime import datetime
+from dataclasses import dataclass, field, replace
+from datetime import datetime, timedelta
 
-from app.domain.adaptation import DecisionAction, DecisionRecord
+from app.domain.adaptation import (
+    AdaptationPolicy,
+    DecisionAction,
+    DecisionInput,
+    DecisionRecord,
+    SignalSnapshot,
+    decide,
+)
 
 
 class InMemoryDecisionLog:
@@ -59,3 +66,101 @@ class DecisionStore:
 
     def records_for(self, reader_key: str) -> list[DecisionRecord]:
         return list(self._reader(reader_key).records)
+
+
+@dataclass(frozen=True)
+class DecisionOutcome:
+    """One evaluated checkpoint: the record plus whether it may be applied (D5)."""
+
+    record: DecisionRecord
+    applies: bool
+    checkpoint_index: int
+
+
+class AdaptationController:
+    """Checkpoint-gated evaluation of the adaptation boundary (D1-D5, D7).
+
+    Simple and observable: guards answer bounded holds without calling decide(), the store
+    owns the cooldown, and control-bucket readers get computed-and-logged decisions that
+    carry applies=False. Nothing here rewrites a playback plan (D6).
+    """
+
+    def __init__(
+        self,
+        store: DecisionStore,
+        policy: AdaptationPolicy,
+        *,
+        max_signal_age_days: float = 7.0,
+        control_readers: frozenset[str] = frozenset(),
+    ) -> None:
+        self.store = store
+        self._policy = policy
+        self._max_signal_age_days = max_signal_age_days
+        self._control_readers = control_readers
+
+    def evaluate(
+        self,
+        reader_key: str,
+        checkpoint_index: int,
+        at: datetime,
+        decision_input: DecisionInput,
+        snapshot: SignalSnapshot,
+    ) -> DecisionOutcome | None:
+        """Evaluate one checkpoint; late/duplicate/out-of-order indices are ignored (D1)."""
+        last = self.store.last_checkpoint_index(reader_key)
+        if last is not None and checkpoint_index <= last:
+            return None
+        record = self._guarded_decision(reader_key, at, decision_input, snapshot)
+        self.store.commit(reader_key, checkpoint_index, record)
+        applies = (
+            record.action in (DecisionAction.INCREASE, DecisionAction.DECREASE)
+            and reader_key not in self._control_readers
+        )
+        return DecisionOutcome(record=record, applies=applies, checkpoint_index=checkpoint_index)
+
+    def _guarded_decision(
+        self,
+        reader_key: str,
+        at: datetime,
+        decision_input: DecisionInput,
+        snapshot: SignalSnapshot,
+    ) -> DecisionRecord:
+        """Staleness and validity guards answer holds; everything else goes through decide()."""
+        human = snapshot.human
+        if human is not None:
+            if at - human.observed_at > timedelta(days=self._max_signal_age_days):
+                return self._hold(decision_input, ("stale_signal",), at)
+            if not self._signals_valid(human, snapshot):
+                return self._hold(decision_input, ("invalid_signal",), at)
+        effective = replace(decision_input, last_change_at=self.store.last_change_at(reader_key))
+        return decide(self._policy, effective, snapshot, at)
+
+    def _hold(self, decision_input: DecisionInput, reasons: tuple[str, ...], at: datetime) -> DecisionRecord:
+        return DecisionRecord(
+            policy_id=self._policy.policy_id,
+            action=DecisionAction.HOLD,
+            delta_wpm=0.0,
+            current_target_wpm=decision_input.current_target_wpm,
+            new_target_wpm=decision_input.current_target_wpm,
+            reasons=reasons,
+            evidence=(),
+            at=at,
+        )
+
+    @staticmethod
+    def _signals_valid(human: object, snapshot: SignalSnapshot) -> bool:
+        """Out-of-range signal values are invalid, not merely noisy (D3)."""
+        if human.accuracy is not None and not 0.0 <= human.accuracy <= 1.0:
+            return False
+        if (human.measured_wpm is not None and human.measured_wpm <= 0.0) or (
+            human.target_wpm is not None and human.target_wpm <= 0.0
+        ):
+            return False
+        device = snapshot.device
+        if device is not None:
+            for rate in (device.frame_drop_rate, device.retry_rate):
+                if rate is not None and not 0.0 <= rate <= 1.0:
+                    return False
+            if device.median_latency_ms is not None and device.median_latency_ms < 0.0:
+                return False
+        return True
