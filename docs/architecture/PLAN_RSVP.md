@@ -709,7 +709,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Policy unit/property tests; noisy/missing signals; oscillation simulations; device-drift cases.
 - **Risks/notes:** No efficacy claim without controlled evidence. Fixed mode remains a complete product path.
 
-## [ ] F8-02 — Implement adaptive timing control loop
+## [x] F8-02 — Implement adaptive timing control loop
 
 - **Objective:** Apply bounded timing-plan changes at safe boundaries while preserving deterministic session playback.
 - **Prerequisites:** F3-02, F8-01.

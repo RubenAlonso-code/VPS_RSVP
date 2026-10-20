@@ -17,11 +17,12 @@ Apply bounded timing-plan changes at safe boundaries while preserving determinis
 ## Tasks
 
 - **T1** [S1-S9] — ADR 0044 + this document.
-- **T2** [S3,S4] — `DecisionStore`: checkpoint index tracking, cooldown persistence (only increase/decrease move `last_change_at`), append-only records with copies. RED→GREEN.
-- **T3** [S1,S2,S5,S6] — `AdaptationController`: checkpoint gating, staleness firewall, invalid-signal guard, control gate (`applies`), cooldown injection. RED→GREEN.
-- **T4** [S7,S8,S9] — Replay, concurrent-arrival, and extreme-signal fuzzing scenarios over the built loop.
-- **T5** [S1-S9] — Gates (`make ci`), marks, merge FF, push, memory.
+- **T2** [S3,S4] — `DecisionStore`: checkpoint index tracking, cooldown persistence (only increase/decrease move `last_change_at`), append-only records with copies. RED→GREEN. ✅ `2870362`
+- **T3** [S1,S2,S5,S6] — `AdaptationController`: checkpoint gating, staleness firewall, invalid-signal guard, control gate (`applies`), cooldown injection. RED→GREEN. ✅ `8211b0c`
+- **T4** [S7,S8,S9] — Replay, concurrent-arrival, and extreme-signal fuzzing scenarios over the built loop. ✅ `0e15a83`
+- **T5** [S1-S9] — Gates (`make ci`), merge FF, push, memory.
 
 ## Log
 
 - **L1** (2026-10-19) — User: "F8-02" — the plan's F8-02 (adaptive timing control loop). Scope chosen: "Esencial verificable (recomendado)" — controller + decision store server-side with staleness/replay/fuzzing tests; engine/client segment rebuild, HTTP, and persistent storage stay explicit pendings.
+- **L2** (2026-10-19) — T2–T4 closed with 31 new loop tests (9 store, 18 controller, 4 scenarios; 77/77 across the whole adaptation suite); RED→GREEN in T2/T3, fixtures-over-built-loop in T4. Honest notes: three test-side defects caught during the cycle — the age-limit fixture had no actionable evidence (HOLD was correct), the control tests passed constructor kwargs the controller never accepted (`experiment_id`/`buckets`; the essential contract is `control_readers` membership resolved by the caller), and the scenario file initially shipped a nonsense assertion plus a dead placeholder, both removed. T3's commit message initially said F8-01; amended before push (8211b0c). The store rewrite of `application/adaptation.py` was done whole-file (dataclass-order gotcha) with F8-01 tests confirmed intact.
