@@ -1,0 +1,112 @@
+# Production overlay for the RSVP stack (F9-03, ADR 0049). Applied ON TOP of compose.yaml and the
+# host overlay — the pilot host applies infra/compose/local.yaml beneath this file:
+#
+#   docker compose -f compose.yaml -f infra/compose/local.yaml -f infra/compose/prod.yaml
+#
+# Deltas only: per-service hardening, security-relevant environment, and the release migration job.
+# Topology, images, health checks, ports, resource limits, restart policy, and log rotation are
+# inherited; a production difference in any of those belongs in a reviewed diff of this file or a
+# host overlay, never in an unreviewed environment variable.
+#
+# TLS stays outside the stack: `tailscale serve` terminates it in front of the loopback-only
+# entrypoint (infra/compose/local.yaml), exactly as in every other environment.
+
+services:
+  # Release migration job (ADR 0049 D3): `alembic upgrade head` runs once per deploy, before any
+  # application process starts, in the SAME image the api runs — one dependency tree, no drift.
+  # It is idempotent, so a re-run of a healthy release is a no-op; a failed migration exits
+  # non-zero and leaves api and worker stopped (service_completed_successfully is not met) — the
+  # release is visibly down, never half-up. Schema changes stay forward-only in deployment; the
+  # additive-migrations policy is what makes an application rollback safe without a DB downgrade.
+  # alembic.ini and migrations/ are volume-mounted read-only, exactly like `make migrate` mounts
+  # them, so the release runs the repository's reviewed migrations and nothing else.
+  migrate:
+    build:
+      context: ./apps/api
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is missing — run make bootstrap}
+    volumes:
+      - ./apps/api/alembic.ini:/app/alembic.ini:ro
+      - ./apps/api/migrations:/app/migrations:ro
+    networks:
+      - backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges
+
+  api:
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      # Fail-closed production posture (ADR 0049 D4): forced here, not defaulted, so this overlay
+      # cannot blend into a development deployment. The application-side invariant (Settings,
+      # config.py) is the independent backstop: a production environment with an insecure cookie
+      # refuses to start even without this overlay.
+      APP_ENV: production
+      SESSION_COOKIE_SECURE: "true"
+
+  worker:
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  web:
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  # Caddy writes only to its declared volumes (/data, /config); the Caddyfile is a read-only bind.
+  proxy:
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  # Data services get no-new-privileges but keep their default capabilities and writable root
+  # filesystem: their entrypoints need them (postgres initialises its data directory at first
+  # boot; garage prepares its metadata directory), their data lives in volumes anyway, and an
+  # overlay that claimed read_only here would lie — it would break first boot instead of
+  # hardening anything (ADR 0049 D2).
+  postgres:
+    security_opt:
+      - no-new-privileges
+
+  redis:
+    security_opt:
+      - no-new-privileges
+
+  garage:
+    security_opt:
+      - no-new-privileges
+
+  garage-init:
+    security_opt:
+      - no-new-privileges

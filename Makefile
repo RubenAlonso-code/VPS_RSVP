@@ -4,6 +4,12 @@ SHELL := /bin/bash
 COMPOSE_FILES := -f compose.yaml -f infra/compose/local.yaml $(COMPOSE_EXTRA_FILES)
 COMPOSE := docker compose $(COMPOSE_FILES)
 
+# Production deploy (F9-03, ADR 0049): the host overlay stays beneath the production overlay, so
+# ports, limits, and restart policy keep describing THIS host while prod.yaml carries hardening,
+# the release migration job, and forced security environment.
+PROD_COMPOSE_FILES := $(COMPOSE_FILES) -f infra/compose/prod.yaml
+PROD_COMPOSE := docker compose $(PROD_COMPOSE_FILES)
+
 # Tool images are pinned by version, not by `latest`, so a scan result is reproducible and a change in
 # a scanner's behaviour is a deliberate upgrade.
 GITLEAKS_IMAGE ?= zricethezav/gitleaks:v8.30.1
@@ -16,7 +22,7 @@ PY := $(VENV)/bin
 PY_REQUIREMENTS := apps/api/requirements.txt apps/api/requirements-dev.txt
 
 .DEFAULT_GOAL := help
-.PHONY: help bootstrap build up down logs ps health shell-api clean-data \
+.PHONY: help bootstrap build up up-prod down down-prod logs ps health shell-api clean-data \
         contracts contracts-check client client-check test-contract \
         tools lint format typecheck test secrets audit scan-images ci checks \
         migrate migration seed storage-cleanup test-schema test-storage test-jobs test-e2e test-smoke
@@ -39,8 +45,14 @@ build: ## Build the container images
 up: ## Start the stack in the background
 	$(COMPOSE) up -d --build
 
+up-prod: ## Deploy with the production overlay (F9-03): hardening + release migration job
+	$(PROD_COMPOSE) up -d --build
+
 down: ## Stop the stack without deleting data
 	$(COMPOSE) down
+
+down-prod: ## Stop the production deployment (same files as up-prod, so it sees `migrate` too)
+	$(PROD_COMPOSE) down
 
 logs: ## Follow application logs
 	$(COMPOSE) logs -f --tail=100
