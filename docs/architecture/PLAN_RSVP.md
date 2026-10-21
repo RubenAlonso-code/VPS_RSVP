@@ -739,7 +739,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 
 # Phase 7 — Operations, security, deployment, and pilot readiness
 
-## [ ] F9-01 — Complete security and privacy hardening
+## [x] F9-01 — Complete security and privacy hardening
 
 - **Objective:** Close the platform threat model across uploads, rendering, tenants, providers, costs, exports, and deletion.
 - **Prerequisites:** All applicable security gates and implemented surfaces.
