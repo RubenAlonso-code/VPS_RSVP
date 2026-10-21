@@ -28,6 +28,24 @@ _URL_WITH_QUERY = re.compile(r"(https?://[^\s?]*)\?[^\s]*")
 
 _REDACTED_QUERY_SUFFIX = r"\1?<redacted>"
 
+# A credential assignment (`password=hunter2`, `api_key: sk-...`) inside one whitespace-delimited
+# token. Free text such as error reasons occasionally echoes a failed call's configuration; the
+# key names cover the credential vocabulary, and the value is replaced whole. Over-redaction is
+# safe: a redactor that hides a non-secret is preferable to one that leaks a secret.
+_SECRET_ASSIGNMENT = re.compile(
+    r"\b(password|passwd|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|token|authorization)"
+    r"(\s*[:=]\s*)([^\s,;&]+)",
+    re.IGNORECASE,
+)
+
+_SECRET_ASSIGNMENT_SUFFIX = r"\1\2<redacted>"
+
+# A bearer token after its scheme keyword (HTTP `Authorization: Bearer ...`). Bearer tokens are
+# capabilities just like presigned URLs; the value is replaced, the scheme is kept investigable.
+_BEARER_TOKEN = re.compile(r"\bBearer\s+[^\s,;&]{8,}", re.IGNORECASE)
+
+_BEARER_SUFFIX = "Bearer <redacted>"
+
 _ELLIPSIS = "\u2026"
 
 
@@ -38,15 +56,21 @@ def redact_audit_text(value: str) -> str:
 
     1. Every `http://` or `https://` URL that carries a query string has the query replaced with
        `?<redacted>`, removing signatures, credentials, and other bearer material a URL might carry.
-    2. Control whitespace (newlines, tabs, and their whitespace relatives) is flattened to single
+    2. Bearer tokens (`Authorization: Bearer ...`) have their value replaced with `<redacted>`;
+       a bearer token is a capability exactly like a signed URL.
+    3. Credential assignments (`password=hunter2`, `api_key: sk-...`) have their value replaced
+       with `<redacted>` — error reasons sometimes echo the configuration that failed.
+    4. Control whitespace (newlines, tabs, and their whitespace relatives) is flattened to single
        spaces — the same characters `normalize_title` refuses, flattened rather than refused because
        this helper must never raise.
-    3. The result is bounded to `MAX_AUDIT_REASON_LENGTH` with a trailing ellipsis when longer.
+    5. The result is bounded to `MAX_AUDIT_REASON_LENGTH` with a trailing ellipsis when longer.
 
     Resource identifiers (`resource_type`, `resource_id`) are opaque application-minted ids and do not
     pass through this helper; only free text does.
     """
     candidate = _URL_WITH_QUERY.sub(_REDACTED_QUERY_SUFFIX, value)
+    candidate = _BEARER_TOKEN.sub(_BEARER_SUFFIX, candidate)
+    candidate = _SECRET_ASSIGNMENT.sub(_SECRET_ASSIGNMENT_SUFFIX, candidate)
     candidate = " ".join(candidate.split())
     if len(candidate) > MAX_AUDIT_REASON_LENGTH:
         return candidate[: MAX_AUDIT_REASON_LENGTH - 1] + _ELLIPSIS
