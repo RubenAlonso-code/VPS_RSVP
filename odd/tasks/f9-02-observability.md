@@ -13,13 +13,14 @@ Structured allowlisted logging, request/job trace continuity, minimal metrics, r
 
 ## Tasks
 
-- **T1** [S1,S3] — ADR 0048 + this feature doc.
-- **T2** [S2,S3] — `StructuredLogger` with allowlist + redaction tests (RED→GREEN).
-- **T3** [S2] — Trace continuity: request→audit/error events and job lifecycle events share ids, proven by tests (RED→GREEN where new code exists).
-- **T4** [S4] — `/api/metricsz` endpoint + counters + tests (RED→GREEN).
-- **T5** [S5] — `docs/runbooks/`: six runbooks + `alerts.md`.
+- **T1** [S1,S3] — ADR 0048 + this feature doc. ✅ `299d591`
+- **T2** [S2,S3] — `StructuredLogger` with allowlist + redaction tests (RED→GREEN); `redact_audit_text` gains bearer-token and credential-assignment passes, one shared path. ✅ `dc33c1c`
+- **T3** [S2] — Trace continuity: `request_completed` events in the correlation middleware and `ObservabilityProgressBus` mirroring every job transition, wired into all runtime compositions; tests pin the identifier chain (RED→GREEN). ✅ `9bab3ff`
+- **T4** [S4] — `/api/metricsz` + `MetricsRegistry` (allowlisted counters, full-vocabulary snapshot), middleware/login wiring, rate-limiter exclusion (RED→GREEN). ✅ `a07b6b1`
+- **T5** [S5] — `docs/runbooks/`: six runbooks + `alerts.md` (8 alerts, provisional thresholds marked for pilot calibration). ✅ `bf6f243`
 - **T6** [S1-S6] — Gates (`make ci`), marks, merge FF, push, memory.
 
 ## Log
 
 - **L1** (2026-10-19) — User: "F9-02" — the plan's F9-02 (observability, dashboards, alerts, and runbooks). Scope chosen: "Esencial verificable (recomendado)" (ninth consecutive time): essential-verifiable only; OTel SDK, dashboards, alert routing, and automated failure injection stay operator pendings.
+- **L2** (2026-10-19) — T2–T5 closed with 27 new tests (structured logging allowlist/redaction, trace continuity, metrics registry/endpoint) and 2 strengthened domain redaction passes; full API suite 1080 passed, mypy 129 files clean. Honest notes: the acceptance criterion "logs exclude document text, prompts, answers" is enforced structurally — content has no allowlisted field, and prose in `detail` remains the caller's documented responsibility (no redactor can classify arbitrary text); failure injection and the runbook tabletop are operator pendings (S6), as is alert routing; metrics are per-process with reset-on-restart semantics documented at the endpoint.

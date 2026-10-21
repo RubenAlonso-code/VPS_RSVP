@@ -749,7 +749,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Authorization matrix, malicious archives, stored XSS, SSRF, parser isolation, prompt injection, cost abuse, secret rotation exercises.
 - **Risks/notes:** Legal/privacy review must match actual audience and regions; this plan cannot substitute for it.
 
-## [ ] F9-02 — Implement observability, dashboards, alerts, and runbooks
+## [x] F9-02 — Implement observability, dashboards, alerts, and runbooks
 
 - **Objective:** Make failures diagnosable without logging sensitive content.
 - **Prerequisites:** F1-04, F1-05 and each deployed adapter.
