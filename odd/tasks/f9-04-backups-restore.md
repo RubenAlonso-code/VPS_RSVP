@@ -1,0 +1,47 @@
+# F9-04 — Backups, restore, and data consistency checks
+
+Recover PostgreSQL and object content into an isolated environment with verified references; make
+restore demonstrated rather than assumed. Scope: "Esencial verificable" (eleventh consecutive
+choice). Product decision recorded: **RPO 24h** (daily backup); RTO measured by the drill, not
+fabricated. Operator pendings: PITR/WAL archiving, offsite replica, automated scheduling, key
+rotation.
+
+## Specs
+
+- **S1** — Backup job (`infra/backup/`): encrypted daily artifacts — `pg_dump` of the live
+  database, per-object S3 download of the bucket, configuration metadata + integrity manifest —
+  with `BACKUP_ENCRYPTION_KEY` from `.env`; no secret or plaintext artifact lands in the backups
+  directory (D1–D3).
+- **S2** — Corrupted backup fails loudly at restore: decryption + integrity checks run before any
+  database or storage target is touched (D3).
+- **S3** — Restore demonstrated into a throwaway database and throwaway Garage prefix, never the
+  live stack; the in-place path is documented but not the acceptance (D4).
+- **S4** — Consistency checker: pure domain classification (missing / orphan / mismatch) + adapter
+  + `make check-consistency` against the real stack (D5).
+- **S5** — Retention 30 days documented to match the deletion policy; threat-model T18 and the
+  privacy doc updated to the exact statement (D6).
+- **S6** — Exercise record template under `docs/deploy/backup-exercises/`; the live drill fills one
+  with measured RTO and checker output (D6).
+- **S7** — Acceptance per plan: restore demonstrated, secrets not plaintext with backups, retention
+  matches deletion policy; verification per plan: isolated restore, missing/orphan detection,
+  corrupted-backup failure, key-access procedure documented.
+
+## Tasks
+
+- **T1** [S1-S7] — ADR 0050 + this feature doc.
+- **T2** [S1,S2] — Backup job: script + Makefile targets, manifest, corrupted-backup detection
+  tests (RED→GREEN where logic exists).
+- **T3** [S4] — Consistency checker: pure domain (RED→GREEN) + S3 adapter + `make
+  check-consistency`.
+- **T4** [S3,S7] — Restore runbook: isolated drill procedure, in-place disaster path, key-access
+  procedure.
+- **T5** [S5,S6] — Retention statement (privacy doc + threat model T18) + exercise record template.
+- **T6** [S3,S6,S7] — Live drills (backup on the stack → isolated restore → consistency check →
+  corrupted-backup failure), gates, marks, merge FF, push, memory.
+
+## Log
+
+- **L1** (2026-10-19) — User: "F09-04" — the plan's F9-04 (backups, restore, and data consistency
+  checks). Scope chosen: "Esencial verificable (recomendado)" (eleventh consecutive time) with
+  **RPO diario 24h** as the recorded recovery objective (second question in the same ask; the plan
+  forbids fabricating numbers).
