@@ -759,7 +759,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Failure injection; trace continuity; redaction test; runbook tabletop.
 - **Risks/notes:** Define SLOs from observed needs; do not invent targets before pilot evidence.
 
-## [ ] F9-03 — Build production deployment and release process
+## [x] F9-03 — Build production deployment and release process
 
 - **Objective:** Deploy the same artifacts through controlled migrations and reversible releases.
 - **Prerequisites:** F0-04, F9-01, F9-02.

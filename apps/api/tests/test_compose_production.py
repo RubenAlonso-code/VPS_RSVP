@@ -28,6 +28,7 @@ _FILES = [
     "infra/compose/prod.yaml",
 ]
 
+
 @lru_cache(maxsize=1)
 def _production_services() -> dict[str, dict] | None:
     """Resolved service map of the production overlay.
@@ -46,12 +47,12 @@ def _production_services() -> dict[str, dict] | None:
         timeout=120,
     )
     if proc.returncode != 0:
-        raise AssertionError(
-            "the production compose overlay does not resolve: " + proc.stderr.strip()
-        )
+        raise AssertionError("the production compose overlay does not resolve: " + proc.stderr.strip())
     return json.loads(proc.stdout)["services"]
 
+
 _configured = _production_services  # resolved config present == module can run
+
 
 @skipUnless(_configured(), "a resolvable production compose config (Docker CLI + .env) is required")
 class ProductionComposeOverlay(TestCase):
@@ -67,9 +68,7 @@ class ProductionComposeOverlay(TestCase):
         self.assertEqual(migrate["restart"], "no")
         # Same image the api runs: one dependency tree, no drift (ADR 0049 D3). compose config
         # resolves build contexts to absolute paths, so compare identity, not the literal string.
-        self.assertEqual(
-            migrate["build"]["context"], self.services["api"]["build"]["context"]
-        )
+        self.assertEqual(migrate["build"]["context"], self.services["api"]["build"]["context"])
 
     def test_migrate_runs_the_reviewed_migrations_read_only(self) -> None:
         ro_mounts = [v for v in self.services["migrate"]["volumes"] if v.get("read_only")]
