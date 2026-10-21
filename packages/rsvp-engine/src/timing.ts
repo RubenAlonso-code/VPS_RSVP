@@ -174,3 +174,58 @@ export function frameIndexForToken(plan: TimingPlan, token: TimingToken): number
   }
   return null;
 }
+
+/**
+ * The first frame after `fromFrame` that starts a sentence — the previous frame's last token ends
+ * one — or null when no such boundary exists. Rebuilding at a sentence start keeps a rate change
+ * from splitting the sentence being read: the safe boundary of the ADR 0044 pending.
+ */
+export function nextSentenceBoundaryFrame(plan: TimingPlan, fromFrame: number): number | null {
+  for (let boundary = fromFrame + 1; boundary <= plan.frames.length; boundary += 1) {
+    const previous = plan.frames[boundary - 1];
+    const last = previous.tokens[previous.tokens.length - 1];
+    if (last !== undefined && isSentenceEnd(last.normalized_text)) {
+      return boundary;
+    }
+  }
+  return null;
+}
+
+/**
+ * Segment rebuild (the ADR 0044 pending, engine side): apply new settings from a frame boundary
+ * without re-timing the played prefix. Frames before `fromFrame` are carried over verbatim —
+ * history is never rewritten — and the suffix is rebuilt by `buildPlan` at the new settings, with
+ * dense indices re-based onto the plan. The result records the origin in `rebuilt_from_frame`;
+ * the plan version is unchanged because `buildPlan`'s own behavior is unchanged. Rebuilding at
+ * `plan.frames.length` is the identity: there is nothing left to re-time.
+ */
+export function rebuildPlanSegment(
+  plan: TimingPlan,
+  fromFrame: number,
+  settings: TimingSettings,
+): TimingPlan {
+  if (!Number.isInteger(fromFrame) || fromFrame < 0 || fromFrame > plan.frames.length) {
+    throw new TimingConfigError(`rebuild boundary ${fromFrame} is not a frame index of the plan`);
+  }
+  if (fromFrame === plan.frames.length) {
+    return plan;
+  }
+  const suffixTokens = plan.frames.slice(fromFrame).flatMap((frame) => frame.tokens);
+  const suffix = buildPlan(suffixTokens, settings);
+  const frames = [
+    ...plan.frames.slice(0, fromFrame),
+    ...suffix.frames.map((frame) => ({ ...frame, index: frame.index + fromFrame })),
+  ];
+  const total = frames.reduce((sum, frame) => sum + frame.duration_ms, 0);
+  const words = frames.reduce((sum, frame) => sum + frame.tokens.length, 0);
+  const effective = total === 0 ? settings.wpm : Math.round((words / (total / 60_000)) * 100) / 100;
+  return {
+    plan_version: plan.plan_version,
+    settings: { ...settings },
+    frames,
+    total_duration_ms: total,
+    rates: { presented_wpm: settings.wpm, effective_wpm: effective },
+    settings_fingerprint: settingsFingerprint(settings, plan.frames.flatMap((frame) => frame.tokens)),
+    rebuilt_from_frame: fromFrame,
+  };
+}

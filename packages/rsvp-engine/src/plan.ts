@@ -59,6 +59,8 @@ export interface TimingPlan {
   rates: PlanRates;
   /** SHA-256 over the canonical JSON of the inputs, for audit and cache identity. */
   settings_fingerprint: string;
+  /** Set when frames [rebuilt_from_frame, end) were re-timed after the plan was first built (ADR 0044 pending). */
+  rebuilt_from_frame?: number;
 }
 
 /** Raised for invalid configuration or impossible inputs; the plan is never silently "fixed". */
