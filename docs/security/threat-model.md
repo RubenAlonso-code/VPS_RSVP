@@ -33,7 +33,7 @@
 | T15 | Supply chain | SAST / SBOM | **Operator-pending** — not wired into CI yet (owner: operations); bandit/sbom-tool candidates named in runbook | — (absence is the finding) | Wire gates; treat findings like T14 |
 | T16 | Storage | Quota exhaustion by a tenant | **Operator-pending** — no per-tenant byte quotas yet (owner: API); upload size caps exist at the endpoint layer | Storage metrics — not dashboarded yet (F9-02 will) | Quota refusal response; F9-02 wires the alert |
 | T17 | Exports | Data exfiltration via export surface | **Implemented** — exports are authenticated, tenant-scoped, and audited (F5-06; `test_export_api.py`) | Export audit events | Revoke sessions; review audit trail |
-| T18 | Deletion | Incomplete erasure | **Implemented** — deletion and deduplication foundations with audit (F2-05/F5-06; `test_deletion.py`) | Deletion audit events | Re-run deletion; document residual (backups) in privacy doc |
+| T18 | Deletion | Incomplete erasure | **Implemented** — deletion and deduplication foundations with audit (F2-05/F5-06; `test_deletion.py`); backups retain deleted data for the 30-day retention window (F9-04, ADR 0050 D6) | Deletion audit events | Re-run deletion; state the retention window from the privacy doc |
 | T19 | Availability | DDoS / edge abuse | **Operator-pending** — WAF/edge protection outside this repository (owner: operations) | Provider dashboards | Enable edge rules; rate limits (T8) buy time in-process |
 | T20 | Process | Incident response | **Operator-pending** — incident procedure and drill not yet exercised (owner: operations); audit events (F1-05) are the evidence base | — | Write and drill the runbook before pilot |
 

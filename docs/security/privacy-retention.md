@@ -29,7 +29,10 @@
 
 - **Audit events (F1-05)** are append-only by design: they are the evidence base for the threat model's detection and response columns (see `threat-model.md`). A retention window for them is an **operator decision pending** — the default is indefinite until an operator policy exists.
 - **Superseded AI artifacts** are retained for provenance until their document is deleted.
-- **Backups** are a residual outside this repository's scope: deletion is not backup deletion. An operator backup policy must state its own retention and erase cycles (**operator-pending**, threat model T18).
+- **Backups** (F9-04, ADR 0050): daily encrypted backups with a **30-day retention window**. A
+  completed deletion erases the live copy immediately; the data ages out of backups as the
+  containing daily backup cycles out of retention. Threat model T18's response says exactly this —
+  say so plainly if a user asks.
 
 ## What leaves the system
 
@@ -40,5 +43,5 @@
 
 - **Account deletion flow**: document and analytics deletion exist; a complete self-service account-erasure journey is a pending surface.
 - **Audit-event retention window**: operator decision pending.
-- **Backup erase cycles**: operator policy pending.
+- **Backup erase cycles**: 30-day retention (F9-04, ADR 0050 D6); offsite replicas and key rotation remain operator pendings.
 - **Legal/privacy review**: required before pilot; must match audience and regions. This document is an input to that review, not its conclusion.

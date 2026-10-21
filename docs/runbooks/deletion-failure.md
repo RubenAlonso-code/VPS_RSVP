@@ -26,4 +26,4 @@ Immediate escalation to operations on any A6: this is a privacy commitment (see 
 ## Notes
 
 - Deletion events are append-only audit rows; they are the record that an erasure happened and what it covered.
-- Backups are a documented residual outside this flow (threat-model T18, privacy doc): a completed deletion does not reach backups until the operator backup policy exists — say so plainly if a user asks.
+- Backups retain deleted data for the 30-day retention window (F9-04, ADR 0050 D6, privacy doc): a completed deletion erases the live copy immediately, and the data ages out of encrypted backups as the daily backup cycles out of retention — say exactly that if a user asks.
