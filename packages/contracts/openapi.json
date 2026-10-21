@@ -3674,6 +3674,42 @@
         ]
       }
     },
+    "/api/metricsz": {
+      "get": {
+        "description": "In-process counters since process start: requests by terminal status class, rate-limited rejections, and authentication outcomes. Counters reset on restart and are per-process; a shared metrics store is an operator pending.",
+        "operationId": "metricsz_api_metricsz_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "title": "Response Metricsz Api Metricsz Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier."
+          }
+        },
+        "summary": "Process-local metrics",
+        "tags": [
+          "health"
+        ]
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "description": "Verifies credentials and starts a session. The session identifier is set in an `HttpOnly` cookie together with a CSRF token; the body reports only session metadata. Every failure — unknown account, wrong password, suspended account, malformed address — returns the same 401.",
