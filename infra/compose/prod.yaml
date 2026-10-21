@@ -81,9 +81,15 @@ services:
       - /tmp
 
   # Caddy writes only to its declared volumes (/data, /config); the Caddyfile is a read-only bind.
+  # The caddy image ships cap_net_bind_service as a FILE capability (setcap) so it can bind :80
+  # without root: with cap_drop ALL the kernel cannot apply it and exec fails with "operation not
+  # permitted" (found by the F9-03 live rehearsal). NET_BIND_SERVICE is the one capability given
+  # back — the minimum that lets the binary exec and bind its port (ADR 0049 D2).
   proxy:
     cap_drop:
       - ALL
+    cap_add:
+      - NET_BIND_SERVICE
     security_opt:
       - no-new-privileges
     read_only: true

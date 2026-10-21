@@ -94,6 +94,13 @@ class ProductionComposeOverlay(TestCase):
             self.assertTrue(service["read_only"], name)
             self.assertIn("/tmp", service["tmpfs"], name)
 
+    def test_proxy_gets_only_the_capability_it_needs(self) -> None:
+        # The caddy image ships cap_net_bind_service as a file capability; without NET_BIND_SERVICE
+        # in the bounding set exec fails (F9-03 rehearsal). It must be the ONLY capability added.
+        self.assertEqual(self.services["proxy"]["cap_add"], ["NET_BIND_SERVICE"])
+        for name in ("api", "worker", "web"):
+            self.assertNotIn("cap_add", self.services[name], name)
+
     def test_data_services_keep_entrypoint_capabilities(self) -> None:
         # Their entrypoints need default capabilities (postgres initialises its data dir at first
         # boot); they still must not escalate privileges (ADR 0049 D2).
