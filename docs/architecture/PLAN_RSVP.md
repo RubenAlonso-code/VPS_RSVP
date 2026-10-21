@@ -769,7 +769,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Staging deployment; rolling/recreate upgrade as appropriate; failed migration rehearsal; prior-version rollback.
 - **Risks/notes:** Kubernetes is optional. Do not adopt it without operational need and ownership.
 
-## [ ] F9-04 — Implement backups, restore, and data consistency checks
+## [x] F9-04 — Implement backups, restore, and data consistency checks
 
 - **Objective:** Recover PostgreSQL and object content into an isolated environment with verified references.
 - **Prerequisites:** F9-03.

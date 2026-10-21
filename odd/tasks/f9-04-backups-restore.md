@@ -28,16 +28,21 @@ rotation.
 
 ## Tasks
 
-- **T1** [S1-S7] — ADR 0050 + this feature doc.
-- **T2** [S1,S2] — Backup job: script + Makefile targets, manifest, corrupted-backup detection
-  tests (RED→GREEN where logic exists).
-- **T3** [S4] — Consistency checker: pure domain (RED→GREEN) + S3 adapter + `make
-  check-consistency`.
-- **T4** [S3,S7] — Restore runbook: isolated drill procedure, in-place disaster path, key-access
-  procedure.
-- **T5** [S5,S6] — Retention statement (privacy doc + threat model T18) + exercise record template.
-- **T6** [S3,S6,S7] — Live drills (backup on the stack → isolated restore → consistency check →
-  corrupted-backup failure), gates, marks, merge FF, push, memory.
+- **T1** [S1-S7] — ADR 0050 + this feature doc. ✅ `38f4d4d`
+- **T2** [S1,S2] — Backup job: `infra/backup/backup.sh` (hot pg_dump → gzip → openssl AES-256;
+  bucket streamed through the ObjectStorage port; placeholder-only metadata; sha256 manifest;
+  30-day retention) + `verify.sh` + `list_keys` added to the port additively + exporter
+  round-trip tests. ✅ `c6a0015`
+- **T3** [S4] — Consistency checker: pure domain (RED→GREEN, 6 tests) + `app.check_consistency`
+  + `make check-consistency`. ✅ `947844b`
+- **T4** [S3,S7] — Object restore through the port (round-trip GREEN) + `RESTORE_PREFIX` drill
+  isolation + `docs/runbooks/restore.md` (key-access, isolated drill, in-place path). ✅ `9809125`
+- **T5** [S5,S6] — 30-day retention in privacy doc, threat model T18, deletion runbook +
+  exercise TEMPLATE. ✅ `82af559`
+- **T6** [S3,S6,S7] — Live drills on the stack (first backup `20261021T223104Z` verified; isolated
+  restore 12/12 byte-identical, ~10 s RTO on the tiny pilot dataset; corrupted backup fails exit 1;
+  `check-consistency` 0 defects), exercise record committed, gitleaks false positive audited
+  (`.gitleaksignore` + `_CHUNK` constant). Gates green. Marks, merge, push, memory.
 
 ## Log
 
@@ -45,3 +50,11 @@ rotation.
   checks). Scope chosen: "Esencial verificable (recomendado)" (eleventh consecutive time) with
   **RPO diario 24h** as the recorded recovery objective (second question in the same ask; the plan
   forbids fabricating numbers).
+- **L2** (2026-10-21) — Live rehearsal findings, all fixed: (1) the api image predated the backup
+  module — `make build` before `make backup`; the deploy path rebuilds anyway. (2) `verify.sh`'s
+  decrypt helper dropped its arguments (bash -x: openssl ran without `-in`); fixed with `"$@"`
+  (`63c1df3`) — the backup artifact was intact throughout. (3) gitleaks flagged the inline
+  `chunk_size=1` literal as generic-api-key; fixed with a module constant plus an audited
+  `.gitleaksignore` entry for the historical commit. Drill evidence: isolated restore 12/12
+  byte-identical against the restored database's digests, ~10 s total RTO (re-measure at scale),
+  corrupted backup exit 1 before any target touched, `make check-consistency` 0 defects.
