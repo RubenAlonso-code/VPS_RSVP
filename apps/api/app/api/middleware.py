@@ -17,6 +17,7 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.requests import Request
 from starlette.responses import Response
 
+from app.adapters.observability.metrics import STATUS_CLASS_COUNTERS
 from app.adapters.observability.structured import StructuredLogger
 
 REQUEST_ID_HEADER = "X-Request-ID"
@@ -55,5 +56,14 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
             status=response.status_code,
             duration_ms=round((time.perf_counter() - started) * 1000),
         )
+        registry = getattr(request.app.state, "metrics", None)
+        if registry is not None:
+            status_class = f"requests_{response.status_code // 100}xx"
+            # Only terminal classes are counted; informational and redirect statuses stay out of
+            # the counter vocabulary rather than being force-fitted into it.
+            if status_class in STATUS_CLASS_COUNTERS:
+                registry.increment(status_class)
+            if response.status_code == 429:
+                registry.increment("rate_limited_total")
         response.headers[REQUEST_ID_HEADER] = request_id
         return response

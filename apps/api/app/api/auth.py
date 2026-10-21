@@ -106,10 +106,16 @@ def login(
             request_id=request_id_of(request),
         )
     except AuthenticationFailed:
+        registry = getattr(request.app.state, "metrics", None)
+        if registry is not None:
+            registry.increment("auth_failure_total")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Authentication failed.",
         ) from None
+    registry = getattr(request.app.state, "metrics", None)
+    if registry is not None:
+        registry.increment("auth_success_total")
     issue_session_cookies(response, session.id)
     return SessionStarted(
         user_id=session.user_id,

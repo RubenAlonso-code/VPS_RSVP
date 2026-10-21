@@ -17,6 +17,7 @@ from app.api.schemas import LoginRequest
 
 _HEALTH_PREFIX = "/api/healthz"
 _LOGIN_PATH = "/api/v1/auth/login"
+_METRICS_PATH = "/api/metricsz"
 
 
 class RateLimiter:
@@ -72,7 +73,7 @@ def api_rate_guard(request: Request) -> None:
     if limiters is None:
         return
     path = request.url.path
-    if path.startswith(_HEALTH_PREFIX) or path == _LOGIN_PATH:
+    if path.startswith(_HEALTH_PREFIX) or path in (_LOGIN_PATH, _METRICS_PATH):
         return
     key = f"api:{client_key_of(request)}"
     if not limiters.api.allow(key, datetime.now(UTC)):

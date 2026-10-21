@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from fastapi import Depends, FastAPI
 
+from app.adapters.observability.metrics import MetricsRegistry
 from app.adapters.rate_limit import RateLimiter, RateLimiters, api_rate_guard
 from app.adapters.runtime import (
     build_assessment_service,
@@ -45,6 +46,7 @@ from app.api.exports import router as export_router
 from app.api.health import router as health_router
 from app.api.insights import router as insights_router
 from app.api.jobs import router as jobs_router
+from app.api.metrics import router as metrics_router
 from app.api.middleware import RequestIdMiddleware
 from app.api.openapi import build_openapi_schema
 from app.api.progress import router as progress_router
@@ -139,8 +141,11 @@ def create_app(
             api=RateLimiter(settings.rate_limit_api_per_minute, 60.0),
         )
     app.state.rate_limiters = rate_limiters
+    # F9-02 (ADR 0048 D4): process-local counters behind /api/metricsz.
+    app.state.metrics = MetricsRegistry()
     register_error_handlers(app)
     app.include_router(health_router)
+    app.include_router(metrics_router)
     app.include_router(auth_router)
     app.include_router(uploads_router)
     app.include_router(documents_router)
