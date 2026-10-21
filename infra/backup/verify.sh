@@ -27,7 +27,7 @@ echo "verifying $DIR"
 # Integrity first: every manifest entry must match byte for byte.
 sha256sum -c manifest.sha256
 
-dec() { openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_ENCRYPTION_KEY; }
+dec() { openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_ENCRYPTION_KEY "$@"; }
 
 # Decryption + archive structure: plaintext again exists only in the pipe.
 dec -in db.sql.gz.enc | gzip -t
