@@ -16,8 +16,9 @@ enforces.
 
 from __future__ import annotations
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 
+from app.adapters.rate_limit import RateLimiter, RateLimiters, api_rate_guard
 from app.adapters.runtime import (
     build_assessment_service,
     build_calibration_service,
@@ -124,9 +125,20 @@ def create_app(
         # Declared on the application so that the envelope is part of the generated contract for every
         # operation, and so the schema it references is present in components.
         responses={"default": {"model": ErrorEnvelope, "description": ERROR_ENVELOPE_DESCRIPTION}},
+        # Global API rate window (F9-01, ADR 0046 D1): dependency-based so 429s flow through the
+        # regular error handlers into the standard envelope.
+        dependencies=[Depends(api_rate_guard)],
     )
 
     app.add_middleware(RequestIdMiddleware)
+    rate_limiters: RateLimiters | None = None
+    if settings.rate_limit_enabled:
+        rate_limiters = RateLimiters(
+            login_client=RateLimiter(settings.rate_limit_login_per_window, settings.rate_limit_window_seconds),
+            login_email=RateLimiter(settings.rate_limit_login_per_window, settings.rate_limit_window_seconds),
+            api=RateLimiter(settings.rate_limit_api_per_minute, 60.0),
+        )
+    app.state.rate_limiters = rate_limiters
     register_error_handlers(app)
     app.include_router(health_router)
     app.include_router(auth_router)

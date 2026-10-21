@@ -13,8 +13,9 @@ does not have.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
+from app.adapters.rate_limit import login_rate_guard
 from app.api.errors import request_id_of
 from app.api.schemas import (
     AccountCreated,
@@ -95,6 +96,7 @@ def login(
     request: Request,
     response: Response,
     identity: IdentityServiceDep,
+    _: None = Depends(login_rate_guard),
 ) -> SessionStarted:
     """Authenticate, set the session cookies, and report the session metadata."""
     try:

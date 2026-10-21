@@ -95,6 +95,13 @@ class Settings(BaseSettings):
     # any deployed environment must set this to true. See app/api/security.py.
     session_cookie_secure: bool = False
 
+    # Rate limiting (F9-01, ADR 0046 D1/D2). In-process sliding windows; a shared store for
+    # horizontal scale is an operator pending. Login is strict (brute force); the API is generous.
+    rate_limit_enabled: bool = True
+    rate_limit_login_per_window: int = 10
+    rate_limit_window_seconds: float = 900.0
+    rate_limit_api_per_minute: int = 240
+
 
 @lru_cache
 def get_settings() -> Settings:
