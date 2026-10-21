@@ -1,0 +1,6 @@
+# Known gitleaks false positives (auditable suppression; the secret-scan gate stays on).
+# c6a0015 introduced `chunk_size=1 << 20` inline in a keyword argument; the generic-api-key rule
+# matched the key=value entropy pattern. No secret exists there — the value is a read chunk size.
+# The working tree now uses a module constant (_CHUNK), but gitleaks scans committed content, so
+# the historical fingerprint stays ignored here.
+c6a0015f3b37c2174452095999c526e0ef7525f3:apps/api/app/backup_objects.py:generic-api-key:34

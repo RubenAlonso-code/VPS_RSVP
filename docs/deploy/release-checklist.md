@@ -14,8 +14,9 @@ at the end.
 2. **Pin the release identity.** Record the git sha — it names the release for the rest of this
    document (`RELEASE_SHA`).
 3. **Backup checkpoint.** A release that runs migrations touches the database. Confirm a fresh
-   backup exists (F9-04 owns automated backups; until then this is a manual `pg_dump` from the
-   running postgres container, documented in `docs/runbooks/data-inconsistency.md`).
+   encrypted backup exists and verifies: `make backup && make verify-backup` (F9-04, ADR 0050),
+   and run `make check-consistency` — 0 defects is the gate. Retention is 30 days; the exercise
+   records under `docs/deploy/backup-exercises/` document the rehearsed restore path.
 
 ## Deploy
 
