@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -101,6 +102,21 @@ class Settings(BaseSettings):
     rate_limit_login_per_window: int = 10
     rate_limit_window_seconds: float = 900.0
     rate_limit_api_per_minute: int = 240
+
+    @model_validator(mode="after")
+    def _production_requires_secure_session_cookie(self) -> Settings:
+        """Fail closed on an insecurely configured production environment (F9-03 S4, ADR 0049 D4).
+
+        The default stays False so local plain-HTTP development and the test client keep working;
+        a deployed environment serves over TLS, so its session cookie must carry Secure. This is a
+        loud refusal at settings construction, not a silent override.
+        """
+        if self.app_env == "production" and not self.session_cookie_secure:
+            raise ValueError(
+                "session_cookie_secure must be true when app_env is 'production' — a deployed "
+                "environment serves over TLS (ADR 0049 D4)"
+            )
+        return self
 
 
 @lru_cache
