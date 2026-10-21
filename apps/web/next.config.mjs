@@ -6,7 +6,8 @@ const nextConfig = {
   poweredByHeader: false,
   // VS2 render half (ADR 0021 decision 6): the CSP bounds what any stored text could do even if a
   // future regression dropped React's escaping. Inline styles/scripts are Next.js runtime needs
-  // today; everything else is same-origin, no frames, no remote bases.
+  // today; everything else is same-origin, no frames, no remote bases. F9-01 (ADR 0046 D3) adds
+  // the remaining declaration headers: nosniff, referrer policy, and a minimal permissions policy.
   async headers() {
     return [
       {
@@ -17,6 +18,9 @@ const nextConfig = {
             value:
               "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
           },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
       },
     ];
