@@ -30,15 +30,22 @@ Kubernetes (plan: not without ownership), broader environment validation.
 
 ## Tasks
 
-- **T1** [S1-S7] — ADR 0049 + this feature doc.
-- **T2** [S1,S2,S4] — `infra/compose/prod.yaml` overlay (hardening + security env) and Makefile
-  prod targets wired through the existing overlay mechanism.
-- **T3** [S3] — `migrate` one-shot release job in the overlay + structural compose tests
-  (RED→GREEN, skip when Docker is unavailable).
-- **T4** [S4] — Production settings invariant in `app/settings/config.py` + tests (RED→GREEN).
-- **T5** [S6] — `docs/deploy/release-checklist.md` (deploy, drills, rollback).
-- **T6** [S5,S7] — Live rehearsal (prod deploy, failed migration, rollback), gates, marks,
-  merge FF, push, memory.
+- **T1** [S1-S7] — ADR 0049 + this feature doc. ✅ `77c3610`
+- **T2** [S1,S2,S4] — `infra/compose/prod.yaml` (per-service hardening with commented exceptions,
+  forced `APP_ENV=production` / `SESSION_COOKIE_SECURE=true`) + `make up-prod` / `down-prod`;
+  resolved config verified. ✅ `5e0f98f`
+- **T3** [S3] — `migrate` one-shot release job (same api image, gates api/worker) + 7 structural
+  compose tests; RED demonstrated by removing the service; test fails loudly on a broken overlay
+  instead of skipping. ✅ `54fa935`
+- **T4** [S4] — Fail-closed production invariant in `Settings` (production + insecure cookie
+  refuses to start); RED observed, 3/3 green, ruff + mypy clean. ✅ `c8660a9`
+- **T5** [S6] — `docs/deploy/release-checklist.md`; 62 relative links verified by `make checks`.
+  ✅ `c9892eb`
+- **T6** [S5,S7] — Live rehearsal: prod deploy healthy after the caddy capability fix
+  (`aa32f6f`); failed-migration drill (migrate exited 1, api never started, healthz 502);
+  rollback drill exposed and fixed the rebuild-on-rollback flaw (`5657669`); round trip healthy.
+  Contract regeneration for the F9-02 metricsz endpoint (additive). Gates green. Marks, merge,
+  push, memory.
 
 ## Log
 
@@ -46,3 +53,13 @@ Kubernetes (plan: not without ownership), broader environment validation.
   process). Scope chosen: "Esencial verificable (recomendado)" (tenth consecutive time): prod
   overlay, migration release job, fail-closed env validation, release checklist with rehearsed
   drills; image registry, CI/CD automation, and Kubernetes stay operator pendings.
+- **L2** (2026-10-19) — Rehearsal findings, all fixed and committed: (1) caddy's cap_net_bind_service
+  is a FILE capability — with `cap_drop: ALL` exec fails (`operation not permitted`); the overlay
+  gives NET_BIND_SERVICE back as the proxy's only added capability, pinned by a structural test.
+  (2) Rollback by retag requires `--no-build`: `make up-prod` rebuilds from the working tree and
+  would overwrite the previous image; `make up-prod-no-build` added, checklist corrected.
+  (3) The compose structural test originally skipped on an unresolvable overlay — now a loud
+  failure. (4) `contracts-check` exposed that the F9-02 metricsz endpoint never reached the
+  golden contract; regenerated additively (36 insertions, 0 removals). Drill evidence: failed
+  migration → `migrate` exited 1, api never started, healthz 502 (down, not half-up); rollback
+  and restore round trip healthy (healthz and metricsz 200).
