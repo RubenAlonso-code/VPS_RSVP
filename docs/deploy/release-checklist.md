@@ -46,7 +46,10 @@ at the end.
    consumed by an older app.
 9. **Rollback to the previous release.** From a state the previous release never saw:
    - App-level (bad code, healthy schema — the usual case):
-     `docker tag rsvp-api:<PREV_SHA> rsvp-api && docker tag rsvp-web:<PREV_SHA> rsvp-web && make up-prod`.
+     `docker tag rsvp-api:<PREV_SHA> rsvp-api && docker tag rsvp-web:<PREV_SHA> rsvp-web \
+      && make up-prod-no-build`.
+     `--no-build` is essential: `make up-prod` would REBUILD from the working tree and silently
+     overwrite the image you just retagged (found by the F9-03 rollback rehearsal).
      The database stays: the additive-migrations policy (forward-only deployments) keeps older app
      versions compatible with a newer schema. Do not run `alembic downgrade` as part of a rollback.
    - If the previous release's images were not tagged (step 4 skipped): rebuild from
