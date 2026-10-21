@@ -2,7 +2,7 @@
 
 A deterministic sliding-window limiter backs two surfaces: the login endpoint (strict window,
 keyed on both client and credential so rotating IPs still exhaust the per-email window) and the
-API surface (generous window keyed on the session identity when present, else the client).
+API surface (generous window keyed on the client; the session cookie is attacker-controlled).
 Exceeding a limit answers the standard 429 envelope — no new failure vocabulary. The store is
 in-memory (single-process scope); a shared store for horizontal scale is an operator pending.
 """
@@ -14,7 +14,6 @@ from datetime import UTC, datetime, timedelta
 from fastapi import Depends, HTTPException, Request, status
 
 from app.api.schemas import LoginRequest
-from app.api.security import SESSION_COOKIE_NAME
 
 _HEALTH_PREFIX = "/api/healthz"
 _LOGIN_PATH = "/api/v1/auth/login"
@@ -68,15 +67,14 @@ def _limiters_of(request: Request) -> RateLimiters | None:
 
 
 def api_rate_guard(request: Request) -> None:
-    """Global API window: identity key when a session cookie is present, client key otherwise."""
+    """Global API window keyed on the client; the session cookie never keys a limit."""
     limiters = _limiters_of(request)
     if limiters is None:
         return
     path = request.url.path
     if path.startswith(_HEALTH_PREFIX) or path == _LOGIN_PATH:
         return
-    identity = request.cookies.get(SESSION_COOKIE_NAME)
-    key = f"api:{identity}" if identity else f"api:{client_key_of(request)}"
+    key = f"api:{client_key_of(request)}"
     if not limiters.api.allow(key, datetime.now(UTC)):
         raise _deny()
 

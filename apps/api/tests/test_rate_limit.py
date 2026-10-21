@@ -101,6 +101,11 @@ class TestApiLimiting:
         assert codes[-1] == 429
         assert codes[-1] != 401
 
+    def test_api_window_ignores_rotated_cookie_values(self) -> None:
+        client = TestClient(create_app(identity_service=build_harness().service))
+        codes = [client.get("/api/v1/documents", cookies={"rsvp_session": f"fake-{i}"}).status_code for i in range(241)]
+        assert codes[-1] == 429
+
     def test_health_is_never_rate_limited(self) -> None:
         harness = build_harness()
         client = TestClient(create_app(identity_service=harness.service))
