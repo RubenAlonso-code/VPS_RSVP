@@ -2,19 +2,26 @@
 
 Every request carries a correlation identifier: supplied by the caller when it is well formed, and
 generated otherwise. It is echoed in the response header and embedded in every error envelope, so a
-reported failure can be located in the logs without guessing.
+reported failure can be located in the logs without guessing. F9-02 (ADR 0048 D3): each completed
+request also emits one structured `request_completed` event carrying the same id, so a trace is a
+matter of filtering by identifier.
 """
 
 from __future__ import annotations
 
 import re
+import time
 from uuid import uuid4
 
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.requests import Request
 from starlette.responses import Response
 
+from app.adapters.observability.structured import StructuredLogger
+
 REQUEST_ID_HEADER = "X-Request-ID"
+
+_EVENTS = StructuredLogger()
 
 # Accepted inbound identifiers are restricted to a conservative character set and a bounded length.
 # A caller-supplied value ends up in log lines and response headers, so it is treated as untrusted
@@ -40,6 +47,13 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         request_id = resolve_request_id(request.headers.get(REQUEST_ID_HEADER))
         request.state.request_id = request_id
+        started = time.perf_counter()
         response = await call_next(request)
+        _EVENTS.event(
+            "request_completed",
+            request_id=request_id,
+            status=response.status_code,
+            duration_ms=round((time.perf_counter() - started) * 1000),
+        )
         response.headers[REQUEST_ID_HEADER] = request_id
         return response

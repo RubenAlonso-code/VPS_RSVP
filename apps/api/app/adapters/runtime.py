@@ -40,6 +40,7 @@ from app.adapters.memory.uploads import (
 )
 from app.adapters.model_gateway import BudgetLedger, DisabledModelAdapter, ModelGatewayService
 from app.adapters.observability.audit import DatabaseAuditLog, LoggingAuditLog
+from app.adapters.observability.progress import ObservabilityProgressBus
 from app.adapters.ocr_engine import OcrOptions
 from app.adapters.routing_extractor import BinaryRoutingExtractor, RoutingExtractor
 from app.adapters.security.passwords import Pbkdf2PasswordHasher
@@ -271,16 +272,18 @@ def build_job_service(
 
     engine = create_engine(database_url) if database_url else None
 
+    # F9-02 (ADR 0048 D3): every progress broadcast is mirrored as a structured event before the
+    # real bus sees it, so a bus failure cannot cost the observability record.
     if progress is not None:
-        resolved_progress: JobProgressBus | None = progress
+        resolved_progress = ObservabilityProgressBus(progress)
     elif redis_url:
         # Deferred import: compositions without a redis_url (and the hermetic unit suite) never touch
         # the redis client, exactly as the S3 composition defers boto3.
         from app.adapters.redis_progress import RedisProgressBus
 
-        resolved_progress = RedisProgressBus(redis_url)
+        resolved_progress = ObservabilityProgressBus(RedisProgressBus(redis_url))
     else:
-        resolved_progress = InMemoryJobProgressBus()
+        resolved_progress = ObservabilityProgressBus(InMemoryJobProgressBus())
 
     return JobService(
         jobs=SqlAlchemyJobRepository(engine) if engine else InMemoryJobRepository(),
