@@ -22,7 +22,7 @@ PY := $(VENV)/bin
 PY_REQUIREMENTS := apps/api/requirements.txt apps/api/requirements-dev.txt
 
 .DEFAULT_GOAL := help
-.PHONY: help bootstrap build up up-prod down down-prod up-prod-no-build backup verify-backup logs ps health shell-api clean-data \
+.PHONY: help bootstrap build up up-prod down down-prod up-prod-no-build backup verify-backup check-consistency logs ps health shell-api clean-data \
         contracts contracts-check client client-check test-contract \
         tools lint format typecheck test secrets audit scan-images ci checks \
         migrate migration seed storage-cleanup test-schema test-storage test-jobs test-e2e test-smoke
@@ -62,6 +62,9 @@ backup: ## Create an encrypted backup (db + objects + metadata) under backups/ (
 
 verify-backup: ## Verify a backup's integrity: make verify-backup DIR=backups/<stamp> (default latest)
 	./infra/backup/verify.sh $(DIR)
+
+check-consistency: ## Report DB↔storage drift (missing/orphan/mismatch); exit 1 on defects (F9-04)
+	$(COMPOSE) run --rm --no-deps -T api python -m app.check_consistency
 
 logs: ## Follow application logs
 	$(COMPOSE) logs -f --tail=100
