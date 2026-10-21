@@ -168,3 +168,11 @@ class S3ObjectStorage:
                 )
                 deleted += len(batch) - len(response.get("Errors", []))
         return deleted
+
+    def list_keys(self, *, bucket: str, prefix: str) -> Iterator[str]:
+        # list_objects_v2 returns keys in ascending UTF-8 binary order, which matches the port's
+        # contract; pagination keeps memory flat on a large bucket.
+        paginator = self._client.get_paginator("list_objects_v2")
+        for page in paginator.paginate(Bucket=bucket, Prefix=prefix):
+            for contents in page.get("Contents", []):
+                yield str(contents["Key"])

@@ -242,6 +242,14 @@ class ObjectStorage(Protocol):
         """Delete every object under `prefix` and return how many were deleted."""
         ...
 
+    def list_keys(self, *, bucket: str, prefix: str) -> Iterator[str]:
+        """Yield every object key under `prefix`, in ascending lexicographic order.
+
+        Backup (F9-04) and consistency (F9-04 S4) consume this; it is a full-enumeration verb,
+        not a hot-path one, so implementations may paginate rather than batch.
+        """
+        ...
+
 
 class DocumentRepository(Protocol):
     """Storage for documents, tenant-scoped on read.

@@ -102,6 +102,12 @@ class InMemoryObjectStorage:
         self._content_types.pop((bucket, key), None)
         self._etags.pop((bucket, key), None)
 
+    def list_keys(self, *, bucket: str, prefix: str) -> Iterator[str]:
+        """Every key under `prefix`, ascending — the backup/consistency enumeration verb."""
+        for b, key in sorted(self._objects):
+            if b == bucket and key.startswith(prefix):
+                yield key
+
     def delete_prefix(self, *, bucket: str, prefix: str) -> int:
         victims = [key for (b, key) in self._objects if b == bucket and key.startswith(prefix)]
         for key in victims:

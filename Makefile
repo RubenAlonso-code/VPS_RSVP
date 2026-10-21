@@ -22,7 +22,7 @@ PY := $(VENV)/bin
 PY_REQUIREMENTS := apps/api/requirements.txt apps/api/requirements-dev.txt
 
 .DEFAULT_GOAL := help
-.PHONY: help bootstrap build up up-prod down down-prod up-prod-no-build logs ps health shell-api clean-data \
+.PHONY: help bootstrap build up up-prod down down-prod up-prod-no-build backup verify-backup logs ps health shell-api clean-data \
         contracts contracts-check client client-check test-contract \
         tools lint format typecheck test secrets audit scan-images ci checks \
         migrate migration seed storage-cleanup test-schema test-storage test-jobs test-e2e test-smoke
@@ -56,6 +56,12 @@ down-prod: ## Stop the production deployment (same files as up-prod, so it sees 
 
 up-prod-no-build: ## Start the production stack from the already-built images (rollback path)
 	$(PROD_COMPOSE) up -d --no-build
+
+backup: ## Create an encrypted backup (db + objects + metadata) under backups/ (F9-04, ADR 0050)
+	./infra/backup/backup.sh
+
+verify-backup: ## Verify a backup's integrity: make verify-backup DIR=backups/<stamp> (default latest)
+	./infra/backup/verify.sh $(DIR)
 
 logs: ## Follow application logs
 	$(COMPOSE) logs -f --tail=100

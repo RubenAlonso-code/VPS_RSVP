@@ -44,3 +44,6 @@ tmp/
 .vscode/
 *.swp
 test-results/
+
+# Encrypted backups (F9-04) — artifacts only, never the key (ADR 0050 D3).
+backups/
