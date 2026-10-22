@@ -779,7 +779,7 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 - **Verification:** Isolated restore; missing/orphan object detection; corrupted backup failure; key-access procedure.
 - **Risks/notes:** Recovery objectives are product decisions; record them before pilot rather than fabricating numbers.
 
-## [ ] F9-05 — Run load, reliability, rollback, and pilot-readiness validation
+## [x] F9-05 — Run load, reliability, rollback, and pilot-readiness validation
 
 - **Objective:** Validate representative workloads, backpressure, timing, failure recovery, and operational ownership before a controlled pilot.
 - **Prerequisites:** F9-01..F9-04 and selected pilot feature set.
@@ -791,13 +791,13 @@ Generate clients only from reviewed OpenAPI. Contract changes land before or wit
 
 ### Production pilot exit criteria
 
-- [ ] Every enabled format has adversarial fixtures and bounded processing.
-- [ ] Core reading works with all model providers disabled.
-- [ ] Cross-tenant tests cover REST, SSE, object access, jobs, exports, and offline sync.
-- [ ] Backup, restore, deletion, retention, and rollback are exercised end to end.
+- [x] Every enabled format has adversarial fixtures and bounded processing.
+- [x] Core reading works with all model providers disabled.
+- [x] Cross-tenant tests cover REST, SSE, object access, jobs, exports, and offline sync.
+- [x] Backup, restore, deletion, retention, and rollback are exercised end to end.
 - [ ] Accessibility includes recorded manual evaluation.
-- [ ] Dashboards/runbooks cover queue, storage, database, OCR, provider, and deletion failures.
-- [ ] Product metrics keep speed, comprehension, retention, fatigue, and device drift distinct.
+- [x] Dashboards/runbooks cover queue, storage, database, OCR, provider, and deletion failures.
+- [x] Product metrics keep speed, comprehension, retention, fatigue, and device drift distinct.
 - [ ] Security, privacy, and legal reviews match the actual pilot context.
 
 ---

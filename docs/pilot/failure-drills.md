@@ -30,13 +30,18 @@ turn unhealthy. Jobs already claimed keep running. Recovery: `docker start rsvp-
 re-request ingestion — the idempotent collapse republishes the queued row (documented recovery
 path), or use the stuck-jobs republish.
 
-**Alerts**: A1 (stuck jobs: `queued` without progress), A7 (5xx spike).
+**Alerts**: A1 (stuck jobs: `queued` without progress), A7 (5xx spike). Observed: the failed
+request surfaced as 500 + audit event (A7 evidence in the logs); A1 applies to the queued row if
+left unrepublished — the drill recovered within seconds, below the 15-min threshold, as designed.
 
-**Observed (2026-10-22, F9-05 T6)**: — pending —
-
----
-
-## D2 — Garage (object storage) down
+**Observed (2026-10-22, F9-05 T6)**: matches expected. With Redis stopped, upload and completion
+still worked (they never touch the broker); the ingestion request failed with the documented 5xx
+envelope (500 `internal_error`, `request_id` in the response, audit row recorded). Drift from the
+expectation: the api/worker Compose health status stayed `healthy` with the broker down — the
+health checks gate startup (`depends_on`) but do not probe the broker, so a live broker outage is
+visible only through failed requests and A1, not through `docker compose ps`. Recorded as an
+operator note. Recovery verified: `docker start`, re-request ingestion → 202 (idempotent collapse
+republished the queued row) → `ready` → content 200; the document was then deleted cleanly.
 
 ```
 docker stop rsvp-garage-1
@@ -54,7 +59,12 @@ Compose health check (storage probe) turns unhealthy.
 **Alerts**: A7 (5xx spike). A3 (data inconsistency) only if a checker runs during the outage and
 misreads absence as loss — the F9-04 checker distinguishes presence; no false A3 expected.
 
-**Observed (2026-10-22, F9-05 T6)**: — pending —
+**Observed (2026-10-22, F9-05 T6)**: matches expected. With Garage stopped, starting an upload
+failed closed with the 5xx envelope (500 `internal_error` on the upload-session POST — the
+multipart session cannot be created without storage); nothing half-written. Canonical content
+reads of already-ingested documents kept answering 200 during the outage (verified on three
+`ready` documents) — the canonical lives in Postgres, not in Garage, exactly as documented.
+Recovery verified: `docker start rsvp-garage-1` → next upload completes normally.
 
 ---
 
@@ -76,7 +86,13 @@ outage duration. The stuck-jobs runbook is the escalation path if a drained job 
 NOT have fired yet; the drill validates the mechanism (queue age growth), the alert fires on real
 outages.
 
-**Observed (2026-10-22, F9-05 T6)**: — pending —
+**Observed (2026-10-22, F9-05 T6)**: matches expected. With the worker stopped, ingestion
+requests still answered 202 (the broker accepts work) and the document stayed `pending` —
+backpressure by design, no error surface, no wrong result. Recovery verified: `docker start
+rsvp-worker-1` drained the queue; the pending document went `ready` with content 200. The F9-05
+load window also produced a REAL stuck-job instance (see known-limits: the large-document
+ingestion grind) that was handled exactly through this runbook — restart, orphan rows released
+with audit, queue hygiene — which is the runbook's own acceptance test.
 
 ---
 

@@ -35,3 +35,14 @@ dashboards/alert routing.
 - **L1** (2026-10-22) — User: "F9-05" — the plan's F9-05. Scope chosen: "Esencial verificable
   (recomendado)" (twelfth consecutive time); pilot feature set chosen in the same ask: "Solo
   lectura esencial (recomendado)" — core reading with MODEL_MODE=disabled.
+- **L2** (2026-10-22, T6 evidence) — Live execution on the production overlay. Load: reader
+  5,585 req / 0 errors / p95 47.7 ms / 93 rps; E2E 0 errors with ingest wait p95 2.29 s; 300 KB
+  E2E ingest wait 12.5 s. **Defect found and fixed in-package:** ingestion marked `ready` before
+  persisting the canonical version (commit `0f7f012`, order contract pinned by test). **Defect
+  found, filed as follow-up (own package):** provenance normalizer is ~14 s/MB extraction
+  (24.9 M buffer appends for a 2 MB doc); 2 MB ingestion exceeds 8 minutes — pilot cap ~300 KB
+  recorded in known-limits. The resulting stuck-worker incident was recovered exactly through the
+  stuck-jobs runbook (drill acceptance for A1's mechanism). Drills D1-D3: all matched expectations,
+  one drift note (compose health checks do not probe the broker). Rollback rehearsal re-run both
+  directions. Login rate limiter engaged against the operator's own repeated logins during drills
+  (A8 mechanism confirmed). Soak re-run recorded below when it completed.

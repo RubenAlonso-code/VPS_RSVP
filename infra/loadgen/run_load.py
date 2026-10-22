@@ -170,7 +170,9 @@ def _sample_markdown(size_bytes: int, salt: str) -> str:
 async def _e2e_worker(run: LoadRun, deadline: float, size_bytes: int, interval: float) -> None:
     while time.monotonic() < deadline:
         text = _sample_markdown(size_bytes, uuid.uuid4().hex)
-        await _create_and_ingest(run, title=f"load-{uuid.uuid4().hex[:8]}", text=text)
+        _, wait = await _create_and_ingest(run, title=f"load-{uuid.uuid4().hex[:8]}", text=text)
+        if wait is not None:
+            run.ingest_waits.append(wait)
         if interval:
             await asyncio.sleep(interval)
 
@@ -232,11 +234,13 @@ async def _run(args: argparse.Namespace) -> dict[str, object]:
             if reader_document is None:
                 raise SystemExit("reader scenario needs at least one ingested document")
         elif args.scenario == "large":
-            await _create_and_ingest(
+            _, wait = await _create_and_ingest(
                 runs[0],
                 title=f"load-large-{uuid.uuid4().hex[:8]}",
                 text=_sample_markdown(int(LARGE_DOC_MB * 1024 * 1024), uuid.uuid4().hex),
             )
+            if wait is not None:
+                runs[0].ingest_waits.append(wait)
 
         if args.scenario == "reader":
             await asyncio.gather(*[_reader_worker(run, deadline, reader_document or "", args.interval) for run in runs])
