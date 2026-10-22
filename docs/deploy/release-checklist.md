@@ -75,3 +75,12 @@ at the end.
 - Automated backups and consistency checks: F9-04.
 - Broader production environment validation beyond the cookie invariant (model budgets, OCR
   enablement posture): documented at adoption time in ADR 0049's consequences.
+
+## Drill records
+
+- **2026-10-22 — Rollback rehearsal (F9-05 T4, step 12).** Deployed the feature HEAD
+  (`9725e74`, images tagged `rsvp-api:9725e74` / `rsvp-web:9725e74`), rolled back to the previous
+  release (`269bbea`) with the retag + `up-prod-no-build` path, then rolled forward again.
+  Both directions: all seven services healthy, `healthz`/`metricsz` 200, running image identity
+  verified with `docker inspect` against the retagged sha. Functional probe on the new release:
+  60-paragraph document ingest → `ready` → content 200 (the F9-05 ingestion-order fix live).
