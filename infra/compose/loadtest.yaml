@@ -1,0 +1,17 @@
+# Load-test window overlay (F9-05, ADR 0051 D2).
+#
+# Applied ONLY during a load-test window, on top of the production overlay:
+#   docker compose -f infra/compose/prod.yaml -f infra/compose/loadtest.yaml up -d api
+# and reverted with:
+#   docker compose -f infra/compose/prod.yaml up -d api
+#
+# Why: the per-IP rate limiter (F9-01, 240 req/min) rejects machine-speed load from the single
+# generator IP before the application is exercised. A load test against the limiter measures the
+# limiter, not the service. This overlay raises the ceiling for the window; the limiter stays
+# enabled so its path is still exercised. The 429 storm observed without this overlay is itself
+# recorded as backpressure evidence in docs/pilot/known-limits.md.
+services:
+  api:
+    environment:
+      RATE_LIMIT_API_PER_MINUTE: "20000"
+      RATE_LIMIT_LOGIN_PER_WINDOW: "100"
