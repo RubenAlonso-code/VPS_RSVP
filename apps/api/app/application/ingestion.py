@@ -310,8 +310,10 @@ class IngestionService:
             result = self._extractor.extract(decoded.text, content_type=reference.content_type)
             fallback_latin1 = decoded.fallback_latin1
 
-        self._mark_ready(processing, job_id)
-        return self._persist_or_confirm(
+        # Persist FIRST, then mark ready: `ready` promises "a canonical version is persisted and
+        # validated", so marking before persisting opened a window where a concurrent reader saw
+        # `ready` but content answered 422 (found by the F9-05 load test, ADR 0051).
+        outcome = self._persist_or_confirm(
             document_id=document_id,
             result=result,
             reference=reference,
@@ -320,6 +322,8 @@ class IngestionService:
             request_id=request_id,
             action="run_ingestion",
         )
+        self._mark_ready(processing, job_id)
+        return outcome
 
     def _persist_or_confirm(
         self,

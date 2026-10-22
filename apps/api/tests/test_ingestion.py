@@ -448,6 +448,39 @@ def test_run_ingestion_persists_version_one_and_marks_ready(world: IngestionWorl
     assert stored.document.original_length == len(world.original)
 
 
+def test_run_ingestion_persists_canonical_before_marking_ready(world: IngestionWorld) -> None:
+    """Order contract: `ready` may only become visible after the canonical version is committed.
+
+    Found by the F9-05 load test: the worker marked processing READY before persisting the
+    canonical version, so a concurrent reader saw `ready` and then content 422
+    ("document has no canonical versions yet") until the persistence transaction landed.
+    """
+
+    events: list[str] = []
+    real_save_version = world.canonical.save_version
+
+    def save_version_recorder(*args: object, **kwargs: object) -> object:
+        events.append("save_version")
+        return real_save_version(*args, **kwargs)  # type: ignore[arg-type]
+
+    world.canonical.save_version = save_version_recorder  # type: ignore[method-assign]
+
+    real_processing_save = world.processing.save
+
+    def processing_save_recorder(processing: object) -> None:
+        if processing.status.value == "ready":
+            events.append("mark_ready")
+        real_processing_save(processing)  # type: ignore[arg-type]
+
+    world.processing.save = processing_save_recorder  # type: ignore[method-assign]
+
+    requested = world.service.request_ingestion(actor=_actor(), document_id=DOCUMENT)
+    world.jobs.claim(job_id=requested.job_id)
+    world.service.run_ingestion(document_id=DOCUMENT, tenant_id=TENANT, job_id=requested.job_id)
+
+    assert events == ["save_version", "mark_ready"]
+
+
 def test_rerun_of_persisted_bytes_never_duplicates(world: IngestionWorld) -> None:
     requested = world.service.request_ingestion(actor=_actor(), document_id=DOCUMENT)
     world.jobs.claim(job_id=requested.job_id)
