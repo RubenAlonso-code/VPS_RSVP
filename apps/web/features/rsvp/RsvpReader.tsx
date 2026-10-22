@@ -9,7 +9,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 
 import {
   buildPlan,
@@ -195,13 +195,6 @@ export function RsvpReader({
   const planRef = useRef<TimingPlan | null>(null);
   const recorderRef = useRef<ReadingEventRecorder | null>(null);
   const versionRef = useRef<number | null>(null);
-  const reducedMotion = useMemo(
-    () =>
-      typeof window !== "undefined" &&
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-    [],
-  );
 
   const handleEvent = useCallback((event: { type: string; frameIndex?: number; lagMs?: number }) => {
     switch (event.type) {
@@ -710,7 +703,7 @@ export function RsvpReader({
         <span className="rsvp-orp-lead" data-testid="rsvp-orp-lead">
           {before}
         </span>
-        <span className={`rsvp-orp${reducedMotion ? " rsvp-orp-still" : ""}`} data-testid="rsvp-orp-pivot" aria-hidden="true">
+        <span className="rsvp-orp" data-testid="rsvp-orp-pivot" aria-hidden="true">
           {pivot}
         </span>
         <span className="rsvp-orp-post" data-testid="rsvp-orp-post">
@@ -799,6 +792,7 @@ export function RsvpReader({
           onClick={() => (playing ? pause() : start(frameIndex || startFrame))}
           aria-label={playing ? t(locale, "reader.pause") : t(locale, "reader.play")}
           data-testid="rsvp-play-pause"
+          className="rsvp-play"
         >
           {playing ? "⏸" : "▶"}
         </button>

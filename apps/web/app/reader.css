@@ -267,7 +267,6 @@ body {
   color: var(--rsvp-pivot);
   font-weight: 500;
   text-align: center;
-  animation: rsvp-pulse 1s ease-in-out infinite;
 }
 
 .rsvp-orp-post {
@@ -300,20 +299,6 @@ body {
 .rsvp-context-current {
   color: var(--rsvp-ink);
   background: var(--rsvp-hl);
-}
-
-.rsvp-orp-still {
-  animation: none;
-}
-
-@keyframes rsvp-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.55;
-  }
 }
 
 .rsvp-frame-meta {
@@ -355,8 +340,8 @@ body {
 }
 
 .rsvp-drift {
-  color: #7a5c00;
-  background: #fff7dd;
+  color: var(--rsvp-ink);
+  background: var(--rsvp-hl);
   border-radius: 4px;
   padding: 0.25rem 0.75rem;
   text-align: center;
@@ -372,19 +357,55 @@ body {
   flex-wrap: wrap;
 }
 
+/* Transport buttons carry the maqueta's designed footer (fidelity audit): 44×44 bordered tiles,
+   the play/pause a 56×56 circular accent button. High-contrast overrides below re-add borders. */
 .rsvp-controls button {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--rsvp-line);
+  background: var(--rsvp-surface);
+  display: grid;
+  place-items: center;
   font-size: 1.125rem;
-  padding: 0.375rem 0.75rem;
+  padding: 0;
   cursor: pointer;
+}
+
+.rsvp-controls button:hover {
+  border-color: var(--rsvp-faint);
+}
+
+.rsvp-controls .rsvp-play {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 1px solid var(--rsvp-accent);
+  background: var(--rsvp-accent);
+  color: var(--rsvp-accent-ink);
+  box-shadow: var(--rsvp-shadow);
+}
+
+.rsvp-controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  background: var(--rsvp-surface);
+  border: 1px solid var(--rsvp-line);
+  border-radius: 12px;
+  padding: 0.25rem 0.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
 }
 
 .rsvp-scrubber {
   width: 100%;
+  accent-color: var(--rsvp-accent);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rsvp-orp {
-    animation: none;
+  .rsvp-chrome {
+    transition: none;
   }
 }
 
@@ -392,7 +413,7 @@ body {
   display: inline-block;
   margin: 0.5rem auto;
   padding: 0.375rem 0.875rem;
-  border: 1px solid #bbb;
+  border: 1px solid var(--rsvp-line);
   border-radius: 999px;
   text-decoration: none;
   color: inherit;
@@ -400,7 +421,7 @@ body {
 }
 
 .rsvp-mode-switch:hover {
-  border-color: #666;
+  border-color: var(--rsvp-faint);
 }
 
 .rsvp-reader-switch {
@@ -416,8 +437,8 @@ body {
 }
 
 .rsvp-delete-button {
-  color: #8b1a1a;
-  border: 1px solid #c99;
+  color: var(--rsvp-pivot);
+  border: 1px solid var(--rsvp-pivot);
   border-radius: 4px;
   background: none;
   padding: 0.25rem 0.75rem;
@@ -431,7 +452,7 @@ body {
 }
 
 .rsvp-delete-error {
-  color: #8b1a1a;
+  color: var(--rsvp-pivot);
 }
 
 /* Manual high contrast (F6-03 S3): an explicit toggle for contexts the OS preference misses. */
@@ -448,7 +469,7 @@ body {
    moving the pointer peeks the chrome for 1.8 s, and keyboard focus always pulls it back —
    focus-within ensures focus is never invisible (F6-03 pin). */
 .rsvp-chrome {
-  transition: opacity 0.35s ease;
+  transition: opacity 0.25s ease;
 }
 
 .rsvp-playing .rsvp-chrome {
@@ -481,6 +502,14 @@ body {
   .rsvp-playback button,
   .rsvp-reader button {
     border: 2px solid currentColor;
+  }
+
+  /* The accent play button must not lose visibility in high contrast: this selector outranks
+     .rsvp-controls's own so the play tile keeps a surface background and a strong border. */
+  .rsvp-playback .rsvp-controls button {
+    background: var(--rsvp-surface);
+    color: #000;
+    border: 2px solid #000;
   }
 }
 
