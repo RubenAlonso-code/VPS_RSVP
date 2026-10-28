@@ -40,6 +40,15 @@ while IFS='|' read -r service state health exit_code; do
         failures=$((failures + 1))
       fi
       ;;
+    migrate)
+      # One-shot release migration job (prod overlay): expected to have exited 0.
+      if [ "$state" = "exited" ] && [ "$exit_code" = "0" ]; then
+        note="migrations applied"
+      else
+        note="migration job did NOT complete successfully"
+        failures=$((failures + 1))
+      fi
+      ;;
     *)
       if [ "$state" != "running" ]; then
         note="not running"
