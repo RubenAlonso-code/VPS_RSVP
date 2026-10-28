@@ -29,7 +29,8 @@ let tokensFixture: Record<string, unknown>[] | null = null;
 const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: pushMock }) }));
 
-vi.mock("@/lib/api", () => ({
+vi.mock("@/lib/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api")>()),
   playbackTokens: vi.fn(async (_baseUrl: string, documentId: string) => ({
     document_id: documentId,
     version_id: "version-1",

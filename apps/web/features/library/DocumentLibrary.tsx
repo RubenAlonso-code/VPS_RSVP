@@ -16,6 +16,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 
 import { listDocuments, type DocumentSummary } from "@/lib/api";
+import { isUnauthenticated, redirectToLogin } from "@/lib/auth-redirect";
 import { ContentWalkError, downloadDocumentForOffline } from "@/lib/offline-download";
 import { QuotaExceededError, deleteDownloadedDocument, listDownloadedIds } from "@/lib/offline-store";
 import { t, type MessageKey, type UiLocale } from "@/lib/i18n-core";
@@ -51,6 +52,11 @@ export function DocumentLibrary({ baseUrl }: DocumentLibraryProps) {
       const response = await listDocuments(baseUrl);
       setState({ kind: "ready", documents: response.documents });
     } catch (error) {
+      // CHECK 1.7: an expired/absent session is a redirect, not a raw error with an upload form.
+      if (isUnauthenticated(error)) {
+        redirectToLogin();
+        return;
+      }
       setState({
         kind: "error",
         message: error instanceof Error ? error.message : t(locale, "library.unknownError"),

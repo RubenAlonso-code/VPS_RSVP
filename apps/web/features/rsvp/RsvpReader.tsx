@@ -20,6 +20,7 @@ import {
   type TimingToken,
 } from "@rsvp/rsvp-engine";
 import { contentPage, playbackTokens } from "@/lib/api";
+import { isUnauthenticated, redirectToLogin } from "@/lib/auth-redirect";
 import { classifyLoadFailure } from "@/lib/load-failure";
 import {
   actionForKey,
@@ -267,6 +268,11 @@ export function RsvpReader({
         setPlayback({ kind: "ready", plan });
       } catch (error) {
         if (cancelled) {
+          return;
+        }
+        // CHECK 1.7: a 401 means the session is gone — go to login instead of a raw error.
+        if (isUnauthenticated(error)) {
+          redirectToLogin();
           return;
         }
         // Offline fallback (F6-01, ADR 0034 D3): a downloaded document reads its stored copy only

@@ -16,6 +16,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 
 import { asCanonicalNodes, contentPage, type CanonicalNode, type ContentPageResponse } from "@/lib/api";
+import { isUnauthenticated, redirectToLogin } from "@/lib/auth-redirect";
 import { getDownloadedDocument } from "@/lib/offline-store";
 import { CanonicalBlock, ReaderLinkScope } from "@/features/reader/CanonicalBlocks";
 import { ModeSwitch } from "@/features/reading/ModeSwitch";
@@ -104,6 +105,11 @@ export function TraditionalReader({ baseUrl, documentId, initialAnchor }: Tradit
           };
         });
       } catch (error) {
+        // CHECK 1.7: a 401 means the session is gone — go to login instead of a raw error.
+        if (isUnauthenticated(error)) {
+          redirectToLogin();
+          return;
+        }
         // Offline fallback (F6-01, ADR 0034 D3/D7): a downloaded document renders its stored copy
         // when the initial load fails — the download always collected every page, so there is
         // nothing more to load. Without a download the state stays honest: the real error plus
