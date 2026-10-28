@@ -145,7 +145,11 @@ below: P1 9, P2 19, P3 8.
 
 ## Log
 
-- **L1** (2026-10-19) — "1" (user picked backlog triage over starting F6-02). This document is
+- **L1** (2026-10-19) — "Continua con el punto 2" (estado del proyecto, backlog de F6-02).
+  Verified already closed end-to-end: commits `53ad65e`, `5c6813b`, `3ad9d18` on main, pushed;
+  closure recorded in `cleanup-informational-findings-4.md` L2 and this doc's L5. Only residual
+  doc hygiene fixed here: the ten checkboxes above were left unchecked after L5 — flipped to
+  `[x]` with no content change. This document is
   the round-3 triage: 36 open informational findings (24 from round 2 + 12 from the F6-01 review),
   batched P1 (9), P2 (19), P3 (8). Count correction vs round 2's "26" recorded in the header.
   Processing follows the round-1 pattern: small batches, RED-first where behavior changes, gates,
@@ -164,16 +168,16 @@ From native review `review-598eb7e31491e027` (APPROVED, medium; authority burned
 by the closure record; full reviewer prose is in the native store revision `sha256:eb7316f0…`,
 so triage starts from the locations below. None blocks the merge.
 
-- [ ] R1-001 — risk, WARNING — `apps/web/lib/sync-store.ts:84-107`
-- [ ] R1-002 — risk, SUGGESTION — `apps/web/lib/use-sync-loop.ts:24-37`
-- [ ] R1-003 — risk, SUGGESTION — `apps/web/lib/sync-store.ts:104-113`
-- [ ] R2-best-cast — readability, SUGGESTION — `apps/web/lib/sync-policies.ts:70`
-- [ ] R2-discard-confirm-name — readability, WARNING — `apps/web/lib/use-sync-loop.ts:71-77`
-- [ ] R2-event-csrf-asymmetry — readability, SUGGESTION — `apps/web/lib/use-sync-loop.ts:32-47`
-- [ ] R3-002 — reliability, WARNING — `apps/web/lib/use-sync-loop.ts:24-32`
-- [ ] R3-003 — reliability, WARNING — `apps/web/features/rsvp/RsvpReader.tsx:298-310`
-- [ ] R3-004 — reliability, WARNING — `apps/web/lib/sync-store.ts:106-114`
-- [ ] R3-005 — reliability, WARNING — `apps/web/lib/use-sync-loop.ts:24-28`
+- [x] R1-001 — risk, WARNING — `apps/web/lib/sync-store.ts:84-107`
+- [x] R1-002 — risk, SUGGESTION — `apps/web/lib/use-sync-loop.ts:24-37`
+- [x] R1-003 — risk, SUGGESTION — `apps/web/lib/sync-store.ts:104-113`
+- [x] R2-best-cast — readability, SUGGESTION — `apps/web/lib/sync-policies.ts:70`
+- [x] R2-discard-confirm-name — readability, WARNING — `apps/web/lib/use-sync-loop.ts:71-77`
+- [x] R2-event-csrf-asymmetry — readability, SUGGESTION — `apps/web/lib/use-sync-loop.ts:32-47`
+- [x] R3-002 — reliability, WARNING — `apps/web/lib/use-sync-loop.ts:24-32`
+- [x] R3-003 — reliability, WARNING — `apps/web/features/rsvp/RsvpReader.tsx:298-310`
+- [x] R3-004 — reliability, WARNING — `apps/web/lib/sync-store.ts:106-114`
+- [x] R3-005 — reliability, WARNING — `apps/web/lib/use-sync-loop.ts:24-28`
 
 (R3-001, reliability CRITICAL at `lib/sync-store.ts:71-96`, was refuted by the refuter and is
 not an open item. Count: 27 + 10 = **37 open**.)
