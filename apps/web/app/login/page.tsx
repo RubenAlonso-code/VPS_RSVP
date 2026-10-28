@@ -64,6 +64,7 @@ export default function LoginPage() {
         </div>
       ) : null}
       <form
+        className="rsvp-auth-form"
         aria-label={t(locale, "login.formAria")}
         onSubmit={(event) => {
           event.preventDefault();
@@ -84,6 +85,7 @@ export default function LoginPage() {
       </form>
       <h2>{t(locale, "login.signUp")}</h2>
       <form
+        className="rsvp-auth-form"
         aria-label={t(locale, "login.signUpAria")}
         onSubmit={(event) => {
           event.preventDefault();

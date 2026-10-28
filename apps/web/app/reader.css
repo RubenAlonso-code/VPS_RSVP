@@ -436,6 +436,64 @@ body {
   border-top: 1px solid var(--rsvp-line);
 }
 
+/* CHECK section-1 finding: the login/register forms were unstyled inline labels — easy to mix
+   up which form is which. Stacked fields in two distinct cards, same palette as the readers. */
+.rsvp-auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  max-width: 22rem;
+  margin-bottom: 1.75rem;
+  padding: 1.25rem;
+  background: var(--rsvp-surface);
+  border: 1px solid var(--rsvp-line);
+  border-radius: 12px;
+  box-shadow: var(--rsvp-shadow);
+}
+
+.rsvp-auth-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-weight: 500;
+}
+
+.rsvp-auth-form input {
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--rsvp-line);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.rsvp-auth-form input:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 1px;
+}
+
+.rsvp-auth-form button {
+  align-self: flex-start;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--rsvp-line);
+  border-radius: 999px;
+  background: var(--rsvp-accent);
+  color: var(--rsvp-accent-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rsvp-auth-form button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.rsvp-nav-account {
+  color: var(--rsvp-faint);
+  font-size: 0.875rem;
+}
+
 .rsvp-delete-button {
   color: var(--rsvp-pivot);
   border: 1px solid var(--rsvp-pivot);
