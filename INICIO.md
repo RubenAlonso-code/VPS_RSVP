@@ -39,8 +39,9 @@ Comandos útiles del día a día:
 1. Abre **http://127.0.0.1:8080/login**.
 2. En el formulario de **registro** indica: *slug del tenant* (el nombre de tu organización o
    espacio personal), *correo*, *nombre visible* y *contraseña*.
-3. Si el tenant ya existe el registro responde 409 y la página cae directamente en el **login**:
-   entra con el mismo correo y contraseña.
+3. Si la cuenta u organización ya existe el registro responde 409 y se muestra el error: **no**
+   se entra automáticamente. Inicia sesión en el formulario de entrada con tu correo y
+   contraseña. Las contraseñas nuevas requieren al menos 10 caracteres.
 
 La sesión se guarda en una cookie de primera parte (mismo origen, a través del proxy de Next.js);
 no hay tokens en URLs.

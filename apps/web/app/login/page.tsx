@@ -12,7 +12,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { login, register } from "@/lib/api";
+import { ApiError, login, register } from "@/lib/api";
 import { t } from "@/lib/i18n-core";
 import { API_BASE_URL } from "@/lib/config";
 import { useUiLocale } from "@/lib/ui-locale";
@@ -41,12 +41,15 @@ export default function LoginPage() {
           displayName: String(form.get("displayName") ?? ""),
           tenantSlug: String(form.get("tenantSlug") ?? ""),
         });
-        // Register may answer 409 when the tenant exists; fall through and try the login.
       }
       await login(API_BASE_URL, { email, password });
       router.push("/");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t(locale, "login.submitError"));
+      if (cause instanceof ApiError && cause.code === "register_conflict") {
+        setError(t(locale, "login.registerConflict"));
+      } else {
+        setError(cause instanceof Error ? cause.message : t(locale, "login.submitError"));
+      }
     } finally {
       setBusy(false);
     }

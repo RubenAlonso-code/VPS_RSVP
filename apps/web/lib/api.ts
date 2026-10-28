@@ -129,7 +129,11 @@ export async function register(
     password: input.password,
     tenant_slug: input.tenantSlug,
   });
-  if (!response.ok && response.status !== 409) {
+  if (!response.ok) {
+    if (response.status === 409) {
+      // CHECK 1.3: never fall through to a silent login; surface the conflict instead.
+      throw new ApiError(response.status, "register_conflict", await safeMessage(response));
+    }
     throw new ApiError(response.status, "register_failed", await safeMessage(response));
   }
   return { ok: response.ok };

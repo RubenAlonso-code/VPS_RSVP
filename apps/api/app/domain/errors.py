@@ -38,8 +38,12 @@ class AccountAlreadyExists(InvalidValue):
     refusing to tell a legitimate person that their own account exists, which requires an
     email-verification flow to resolve properly. That flow is not in this package.
 
-    Known gap, recorded rather than papered over: registration enumerates addresses. Closing it is a
-    follow-up, and until then this class carries a message describing the caller's own input.
+    Known gap, narrowed rather than papered over: registration still enumerates addresses to a
+    determined prober (a 409 with a random tenant slug implies the address exists). What is
+    uniform now: duplicate email and duplicate tenant slug answer the identical generic 409, and
+    the web surfaces a dedicated conflict message instead of silently logging the caller in
+    (CHECK 1.3, 2026-10-28). Closing the residual probe requires the email-verification flow,
+    which is still not in this package.
     """
 
 
