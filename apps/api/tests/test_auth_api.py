@@ -69,6 +69,28 @@ def _error_of(response) -> ErrorBody:
 # --------------------------------------------------------------------- registration
 
 
+def test_registration_rejects_a_short_password_without_creating_an_account(client) -> None:
+    http, db = client
+    response = http.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "short@example.invalid",
+            "display_name": "Ada",
+            "password": "1234",
+            "tenant_slug": "short-pw",
+        },
+    )
+    assert response.status_code == 422
+    # No account was created (CHECK 1.2: the weak registration must not sign the user in).
+    assert (
+        http.post(
+            "/api/v1/auth/login",
+            json={"email": "short@example.invalid", "password": "1234"},
+        ).status_code
+        == 401
+    )
+
+
 def test_registration_creates_account_and_tenant(client) -> None:
     http, _ = client
     response = http.post(

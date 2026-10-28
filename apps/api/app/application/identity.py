@@ -43,6 +43,7 @@ DEFAULT_SESSION_TTL = timedelta(hours=12)
 # A password longer than this is not a password. The bound exists so that a request carrying a megabyte
 # of "password" is refused before it reaches the hasher, not to protect the hasher's cost, which does not
 # depend on input length.
+MIN_PASSWORD_LENGTH = 10
 MAX_PASSWORD_LENGTH = 1024
 
 # The password the timing-equalisation hash is built from. It never matches a real credential: its only
@@ -349,5 +350,9 @@ class IdentityService:
     def _assert_password_acceptable(password: str) -> None:
         if not password:
             raise InvalidValue("password must not be empty")
+        if len(password) < MIN_PASSWORD_LENGTH:
+            raise InvalidValue(
+                f"password must be at least {MIN_PASSWORD_LENGTH} characters"
+            )
         if len(password) > MAX_PASSWORD_LENGTH:
             raise InvalidValue("password is too long")

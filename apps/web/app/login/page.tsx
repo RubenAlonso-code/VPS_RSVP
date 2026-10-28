@@ -30,6 +30,11 @@ export default function LoginPage() {
     const password = String(form.get("password") ?? "");
     try {
       if (action === "register") {
+        if (password.length < 10) {
+          setError(t(locale, "login.passwordMinLength"));
+          setBusy(false);
+          return;
+        }
         await register(API_BASE_URL, {
           email,
           password,
@@ -92,7 +97,13 @@ export default function LoginPage() {
         </label>
         <label>
           {t(locale, "login.password")}
-          <input name="password" type="password" required autoComplete="new-password" />
+          <input
+            name="password"
+            type="password"
+            required
+            minLength={10}
+            autoComplete="new-password"
+          />
         </label>
         <label>
           {t(locale, "login.tenantSlug")}

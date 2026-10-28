@@ -93,7 +93,7 @@ class RegisterRequest(BaseModel):
     )
     password: str = Field(
         description="The account password. Sent once; never returned by any endpoint.",
-        min_length=1,
+        min_length=10,
         max_length=1024,
     )
     tenant_slug: str = Field(

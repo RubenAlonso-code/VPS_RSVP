@@ -101,11 +101,16 @@ class TestRegistration:
         with pytest.raises(InvalidValue):
             harness.register(email=bad_email)
 
-    @pytest.mark.parametrize("bad_password", ["", "x" * 5000])
+    @pytest.mark.parametrize("bad_password", ["", "x" * 5000, "123456789", "12345678"])
     def test_rejects_an_unacceptable_password(self, bad_password: str) -> None:
         harness = build_harness()
         with pytest.raises(InvalidValue):
             harness.register(password=bad_password)
+
+    def test_accepts_a_minimum_length_password(self) -> None:
+        harness = build_harness()
+        registered = harness.register(password="x" * 10)
+        assert registered.user.id
 
     def test_rejects_an_unusable_tenant_identifier(self) -> None:
         harness = build_harness()
