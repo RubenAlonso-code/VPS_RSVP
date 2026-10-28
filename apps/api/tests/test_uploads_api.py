@@ -23,7 +23,7 @@ from app.adapters.memory.uploads import (
 )
 from app.api.schemas import ErrorEnvelope
 from app.application.uploads import UploadService
-from app.domain.identity import CONSENT_VERSION, Role, Session, User, UserStatus
+from app.domain.identity import CONSENT_VERSION, Role, Session, User, UserStatus, session_token_hash
 from app.domain.uploads import upload_object_key
 from app.main import create_app
 from fastapi.testclient import TestClient
@@ -92,7 +92,7 @@ def build_api() -> UploadApiHarness:
         clock=clock,
         tenant_id=registered.json()["tenant_id"],
         user_id=registered.json()["user_id"],
-        headers={"Authorization": f"Bearer {session.id}"},
+        headers={"Authorization": f"Bearer {session.token}"},
     )
 
 
@@ -140,6 +140,7 @@ def _stranger_session_headers(api: UploadApiHarness, *, same_tenant: bool) -> di
         identity_users = api.http.app.state.identity_service._users
         identity_users.add(user)
         now = datetime.now(UTC)
+        token = "colleague-session-token"
         session = Session(
             id="colleague-session",
             user_id=user.id,
@@ -148,9 +149,11 @@ def _stranger_session_headers(api: UploadApiHarness, *, same_tenant: bool) -> di
             expires_at=now + timedelta(hours=1),
             revoked_at=None,
             consent_version=CONSENT_VERSION,
+            token_hash=session_token_hash(token),
+            token=token,
         )
         api.http.app.state.identity_service._sessions.add(session)
-        return {"Authorization": f"Bearer {session.id}"}
+        return {"Authorization": f"Bearer {session.token}"}
 
     http = api.http
     registered = http.post(

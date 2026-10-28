@@ -77,7 +77,7 @@ class IdentityHarness:
 
     def actor_for(self, session: Session) -> Actor:
         """Resolve the actor behind a session."""
-        return self.service.resolve_actor(session_id=session.id)
+        return self.service.resolve_actor(session_id=session.token)
 
 
 def build_harness(

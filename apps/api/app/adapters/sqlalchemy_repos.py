@@ -188,6 +188,8 @@ class SessionRow(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     consent_version: Mapped[str] = mapped_column(String(63))
+    # CHECK section-1 security finding: only the SHA-256 of the presented token reaches storage.
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
 
 
 class AuditEventRow(Base):
@@ -235,6 +237,7 @@ def _to_domain_session(row: SessionRow) -> Session:
         expires_at=row.expires_at,
         revoked_at=row.revoked_at,
         consent_version=row.consent_version,
+        token_hash=row.token_hash,
     )
 
 
@@ -385,6 +388,7 @@ class SqlAlchemySessionRepository:
                     expires_at=session_row.expires_at,
                     revoked_at=session_row.revoked_at,
                     consent_version=session_row.consent_version,
+                    token_hash=session_row.token_hash,
                 )
             )
             try:
@@ -392,9 +396,9 @@ class SqlAlchemySessionRepository:
             except IntegrityError as error:
                 raise ValueError(f"session {session_row.id} already exists") from error
 
-    def get(self, session_id: str) -> Session | None:
+    def get_by_token_hash(self, token_hash: str) -> Session | None:
         with SqlSession(self._engine) as session:
-            row = session.get(SessionRow, _as_uuid(session_id))
+            row = session.query(SessionRow).filter(SessionRow.token_hash == token_hash).one_or_none()
             return _to_domain_session(row) if row is not None else None
 
     def save(self, session_row: Session) -> None:

@@ -83,27 +83,30 @@ class InMemoryCredentialRepository:
 
 
 class InMemorySessionRepository:
-    """Sessions by identifier."""
+    """Sessions by identifier and by token hash; the plaintext token is never stored."""
 
     def __init__(self) -> None:
         self._by_id: dict[str, Session] = {}
+        self._by_token_hash: dict[str, Session] = {}
 
     def add(self, session: Session) -> None:
         if session.id in self._by_id:
             raise ValueError(f"session {session.id} already exists")
         self._by_id[session.id] = session
+        self._by_token_hash[session.token_hash] = session
 
-    def get(self, session_id: str) -> Session | None:
-        return self._by_id.get(session_id)
+    def get_by_token_hash(self, token_hash: str) -> Session | None:
+        return self._by_token_hash.get(token_hash)
 
     def save(self, session: Session) -> None:
         self._by_id[session.id] = session
+        self._by_token_hash[session.token_hash] = session
 
     def revoke_all_for_user(self, user_id: str, revoked_at: datetime) -> int:
         revoked = 0
         for session_id, session in list(self._by_id.items()):
             if session.user_id == user_id and session.revoked_at is None:
-                self._by_id[session_id] = Session(
+                revoked_session = Session(
                     id=session.id,
                     user_id=session.user_id,
                     tenant_id=session.tenant_id,
@@ -111,7 +114,10 @@ class InMemorySessionRepository:
                     expires_at=session.expires_at,
                     revoked_at=revoked_at,
                     consent_version=session.consent_version,
+                    token_hash=session.token_hash,
                 )
+                self._by_id[session_id] = revoked_session
+                self._by_token_hash[session.token_hash] = revoked_session
                 revoked += 1
         return revoked
 

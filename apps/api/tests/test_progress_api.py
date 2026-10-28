@@ -95,7 +95,7 @@ def build_api() -> ProgressApiHarness:
         bus=bus,
         audit=audit,
         tenant_id=registered.json()["tenant_id"],
-        headers={"Authorization": f"Bearer {session.id}"},
+        headers={"Authorization": f"Bearer {session.token}"},
     )
 
 

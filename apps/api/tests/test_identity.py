@@ -14,7 +14,7 @@ from app.adapters.memory.identity import CountingIdGenerator, FixedClock
 from app.adapters.security.passwords import DEFAULT_ITERATIONS, Pbkdf2PasswordHasher
 from app.application.identity import IdentityService
 from app.domain.errors import AccountAlreadyExists, AuthenticationFailed, InvalidValue
-from app.domain.identity import CONSENT_VERSION, Role, Session, UserStatus, normalize_email
+from app.domain.identity import CONSENT_VERSION, Role, Session, UserStatus, normalize_email, session_token_hash
 from tests.helpers import (
     BASE_TIME,
     DEFAULT_PASSWORD,
@@ -54,6 +54,25 @@ class TestRegistration:
         assert account.user.status is UserStatus.ACTIVE
         assert account.user.tenant_id == account.tenant.id
         assert account.user.created_at == BASE_TIME
+
+    def test_session_token_is_never_stored_as_the_session_identifier(self) -> None:
+        """CHECK section-1 security finding: the cookie value was literally sessions.id.
+
+        The presented token must be a secret that only its SHA-256 hash reaches storage, so a
+        database or backup leak cannot be replayed as live sessions.
+        """
+        harness = build_harness()
+        harness.register()
+        session = harness.login()
+
+        assert session.token is not None
+        assert session.token != session.id
+        # The token resolves; the internal identifier does not authenticate.
+        actor = harness.service.resolve_actor(session_id=session.token)
+        assert actor.user_id == session.user_id
+        with pytest.raises(AuthenticationFailed):
+            # Presenting the stored identifier is not authentication: the token is the secret.
+            harness.service.resolve_actor(session_id=session.id)
 
     def test_normalises_the_address_so_case_cannot_create_a_second_account(self) -> None:
         harness = build_harness()
@@ -256,11 +275,11 @@ class TestActorResolution:
         session = harness.login()
 
         harness.clock.advance(timedelta(minutes=29))
-        assert harness.service.resolve_actor(session_id=session.id).user_id == session.user_id
+        assert harness.service.resolve_actor(session_id=session.token).user_id == session.user_id
 
         harness.clock.advance(timedelta(minutes=1))
         with pytest.raises(AuthenticationFailed):
-            harness.service.resolve_actor(session_id=session.id)
+            harness.service.resolve_actor(session_id=session.token)
 
     def test_a_session_is_invalid_exactly_at_its_expiry_moment(self) -> None:
         harness = build_harness(session_ttl=timedelta(minutes=10))
@@ -268,29 +287,29 @@ class TestActorResolution:
         session = harness.login()
 
         harness.clock.set(session.expires_at - timedelta(microseconds=1))
-        assert harness.service.resolve_actor(session_id=session.id) is not None
+        assert harness.service.resolve_actor(session_id=session.token) is not None
 
         harness.clock.set(session.expires_at)
         with pytest.raises(AuthenticationFailed):
-            harness.service.resolve_actor(session_id=session.id)
+            harness.service.resolve_actor(session_id=session.token)
 
     def test_a_revoked_session_does_not_resolve(self) -> None:
         harness = build_harness()
         harness.register()
         session = harness.login()
-        harness.service.revoke_session(session_id=session.id)
+        harness.service.revoke_session(session_id=session.token)
 
         with pytest.raises(AuthenticationFailed):
-            harness.service.resolve_actor(session_id=session.id)
+            harness.service.resolve_actor(session_id=session.token)
 
     def test_a_revoked_session_does_not_become_valid_again_when_the_clock_moves(self) -> None:
         harness = build_harness()
         harness.register()
         session = harness.login()
-        harness.service.revoke_session(session_id=session.id)
+        harness.service.revoke_session(session_id=session.token)
         harness.clock.advance(timedelta(seconds=1))
         with pytest.raises(AuthenticationFailed):
-            harness.service.resolve_actor(session_id=session.id)
+            harness.service.resolve_actor(session_id=session.token)
 
     def test_a_session_whose_holder_is_missing_does_not_resolve(self) -> None:
         harness = build_harness()
@@ -298,7 +317,7 @@ class TestActorResolution:
         session = harness.login()
         harness.users._by_id.clear()
         with pytest.raises(AuthenticationFailed):
-            harness.service.resolve_actor(session_id=session.id)
+            harness.service.resolve_actor(session_id=session.token)
 
     def test_a_session_whose_tenant_disagrees_with_its_holder_does_not_resolve(self) -> None:
         # Inconsistent state between a session and its holder. The safe answer is to trust neither.
@@ -315,13 +334,13 @@ class TestActorResolution:
             created_at=account.user.created_at,
         )
         with pytest.raises(AuthenticationFailed):
-            harness.service.resolve_actor(session_id=session.id)
+            harness.service.resolve_actor(session_id=session.token)
 
     def test_every_resolution_failure_is_the_same_error(self) -> None:
         harness = build_harness()
         harness.register()
         session = harness.login()
-        harness.service.revoke_session(session_id=session.id)
+        harness.service.revoke_session(session_id=session.token)
 
         for session_id in (None, "unknown", session.id):
             with pytest.raises(AuthenticationFailed) as caught:
@@ -342,13 +361,13 @@ class TestRevocation:
         harness.register()
         session = harness.login()
 
-        harness.service.revoke_session(session_id=session.id)
-        first = harness.sessions.get(session.id)
+        harness.service.revoke_session(session_id=session.token)
+        first = harness.sessions.get_by_token_hash(session_token_hash(session.token))
         assert isinstance(first, Session) and first.revoked_at == BASE_TIME
 
         harness.clock.advance(timedelta(hours=1))
-        harness.service.revoke_session(session_id=session.id)
-        second = harness.sessions.get(session.id)
+        harness.service.revoke_session(session_id=session.token)
+        second = harness.sessions.get_by_token_hash(session_token_hash(session.token))
         assert isinstance(second, Session) and second.revoked_at == first.revoked_at
 
     def test_revoking_all_sessions_leaves_none_usable(self) -> None:
@@ -360,14 +379,14 @@ class TestRevocation:
         assert revoked == 3
         for session in sessions:
             with pytest.raises(AuthenticationFailed):
-                harness.service.resolve_actor(session_id=session.id)
+                harness.service.resolve_actor(session_id=session.token)
 
     def test_revoking_all_sessions_reports_only_the_active_ones(self) -> None:
         harness = build_harness()
         account = harness.register()
         first = harness.login()
         harness.login()
-        harness.service.revoke_session(session_id=first.id)
+        harness.service.revoke_session(session_id=first.token)
 
         assert harness.service.revoke_all_sessions(user_id=account.user.id) == 1
 
@@ -381,8 +400,8 @@ class TestRevocation:
         first = harness.login()
         second = harness.login()
 
-        harness.service.revoke_session(session_id=first.id)
-        assert harness.service.resolve_actor(session_id=second.id) is not None
+        harness.service.revoke_session(session_id=first.token)
+        assert harness.service.resolve_actor(session_id=second.token) is not None
 
 
 class TestTwoTenantFixture:
@@ -395,8 +414,8 @@ class TestTwoTenantFixture:
 
     def test_each_session_resolves_only_to_its_own_tenant(self) -> None:
         fixture = build_two_tenants()
-        resolved_first = fixture.harness.service.resolve_actor(session_id=fixture.first_session.id)
-        resolved_second = fixture.harness.service.resolve_actor(session_id=fixture.second_session.id)
+        resolved_first = fixture.harness.service.resolve_actor(session_id=fixture.first_session.token)
+        resolved_second = fixture.harness.service.resolve_actor(session_id=fixture.second_session.token)
 
         assert resolved_first.tenant_id == fixture.first_actor.tenant_id
         assert resolved_second.tenant_id == fixture.second_actor.tenant_id
@@ -404,11 +423,11 @@ class TestTwoTenantFixture:
 
     def test_revoking_one_tenants_session_does_not_touch_the_other(self) -> None:
         fixture = build_two_tenants()
-        fixture.harness.service.revoke_session(session_id=fixture.first_session.id)
+        fixture.harness.service.revoke_session(session_id=fixture.first_session.token)
 
         with pytest.raises(AuthenticationFailed):
-            fixture.harness.service.resolve_actor(session_id=fixture.first_session.id)
-        assert fixture.harness.service.resolve_actor(session_id=fixture.second_session.id) is not None
+            fixture.harness.service.resolve_actor(session_id=fixture.first_session.token)
+        assert fixture.harness.service.resolve_actor(session_id=fixture.second_session.token) is not None
 
     def test_the_fixture_type_is_the_documented_one(self) -> None:
         assert isinstance(build_two_tenants(), TwoTenantFixture)

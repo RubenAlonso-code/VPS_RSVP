@@ -116,7 +116,11 @@ def login(
     registry = getattr(request.app.state, "metrics", None)
     if registry is not None:
         registry.increment("auth_success_total")
-    issue_session_cookies(response, session.id)
+    if session.token is None:
+        # A session rehydrated from storage cannot issue cookies: a wiring bug, not a client error.
+        # Letting it surface unhandled keeps it out of the error envelope and loud in the logs.
+        raise RuntimeError("session has no token; it was not issued by authenticate()")
+    issue_session_cookies(response, session.token)
     return SessionStarted(
         user_id=session.user_id,
         tenant_id=session.tenant_id,

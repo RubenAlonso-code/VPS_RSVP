@@ -7,6 +7,7 @@ without either knowing about the other.
 
 from __future__ import annotations
 
+import hashlib
 import unicodedata
 from dataclasses import dataclass
 from datetime import datetime
@@ -139,6 +140,16 @@ class PasswordCredential:
     updated_at: datetime
 
 
+def session_token_hash(token: str) -> str:
+    """The only form of a session token that ever reaches storage.
+
+    CHECK section-1 security finding: the presented token was literally `sessions.id`, so anyone who
+    read the database or a backup held live sessions. SHA-256 of a high-entropy token is safe to
+    store and fast to look up; the token itself rides once to the transport and is forgotten.
+    """
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
 @dataclass(frozen=True, slots=True)
 class Session:
     """A logged-in browser session, or an issued token.
@@ -155,6 +166,11 @@ class Session:
     expires_at: datetime
     revoked_at: datetime | None
     consent_version: str
+    # CHECK section-1 security finding: storage holds only the SHA-256 of the presented token.
+    # `token` rides once from creation to the transport that sets the cookie; it is never
+    # persisted and is None on any session rehydrated from storage.
+    token_hash: str = ""
+    token: str | None = None
 
     def is_valid_at(self, moment: datetime) -> bool:
         """Whether this session may authenticate a request at `moment`."""

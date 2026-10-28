@@ -125,11 +125,15 @@ class CredentialRepository(Protocol):
 
 
 class SessionRepository(Protocol):
-    """Storage for sessions."""
+    """Storage for sessions.
+
+    Lookups are by the SHA-256 hash of the presented token (CHECK section-1 security finding): the
+    plaintext token never reaches storage, so a database or backup leak cannot be replayed.
+    """
 
     def add(self, session: Session) -> None: ...
 
-    def get(self, session_id: str) -> Session | None: ...
+    def get_by_token_hash(self, token_hash: str) -> Session | None: ...
 
     def save(self, session: Session) -> None:
         """Persist a change to an existing session, used for revocation."""

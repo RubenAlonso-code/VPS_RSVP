@@ -70,7 +70,7 @@ def _error_of(response) -> ErrorBody:
 
 
 def test_registration_rejects_a_short_password_without_creating_an_account(client) -> None:
-    http, db = client
+    http, _ = client
     response = http.post(
         "/api/v1/auth/register",
         json={
@@ -214,7 +214,7 @@ def test_me_accepts_a_bearer_session_without_any_cookie(client) -> None:
     http, harness = client
     _register(http)
     session = harness.login(email="owner@example.invalid")
-    response = http.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {session.id}"})
+    response = http.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {session.token}"})
     assert response.status_code == 200
     assert response.json()["user_id"] == session.user_id
 
@@ -238,9 +238,9 @@ def test_a_revoked_session_and_a_live_one_fail_identically_once_revoked(client) 
     http, harness = client
     _register(http)
     session = harness.login(email="owner@example.invalid")
-    headers = {"Authorization": f"Bearer {session.id}"}
+    headers = {"Authorization": f"Bearer {session.token}"}
 
-    harness.service.revoke_session(session_id=session.id)
+    harness.service.revoke_session(session_id=session.token)
     revoked = http.get("/api/v1/auth/me", headers=headers)
     unknown = http.get("/api/v1/auth/me", headers={"Authorization": "Bearer not-a-session"})
     assert revoked.status_code == 401
@@ -277,7 +277,7 @@ def test_bearer_logout_needs_no_csrf_token(client) -> None:
     http, harness = client
     _register(http)
     session = harness.login(email="owner@example.invalid")
-    headers = {"Authorization": f"Bearer {session.id}"}
+    headers = {"Authorization": f"Bearer {session.token}"}
     assert http.post("/api/v1/auth/logout", headers=headers).status_code == 204
 
 

@@ -63,8 +63,8 @@ def build_api() -> TokensApiHarness:
         http=http,
         canonical=canonical,
         documents=documents,
-        headers={"Authorization": f"Bearer {session.id}"},
-        stranger_headers={"Authorization": f"Bearer {stranger.id}"},
+        headers={"Authorization": f"Bearer {session.token}"},
+        stranger_headers={"Authorization": f"Bearer {stranger.token}"},
     )
 
 

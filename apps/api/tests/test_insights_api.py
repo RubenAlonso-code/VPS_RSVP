@@ -92,7 +92,7 @@ def build_api(canonical: object | None = None, *, add_documents: bool = True) ->
     session = identity.login(email="owner@example.invalid")
     identity.register(email="other@example.invalid", display_name="Other", tenant_slug="other-co")
     stranger = identity.login(email="other@example.invalid")
-    me = http.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {session.id}"}).json()
+    me = http.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {session.token}"}).json()
     if add_documents:
         for document_id, title in [(DOC_1, "First"), (DOC_2, "Second")]:
             documents.add(
@@ -109,8 +109,8 @@ def build_api(canonical: object | None = None, *, add_documents: bool = True) ->
         documents=documents,
         reading=reading,
         assessments=assessments,
-        headers={"Authorization": f"Bearer {session.id}"},
-        stranger_headers={"Authorization": f"Bearer {stranger.id}"},
+        headers={"Authorization": f"Bearer {session.token}"},
+        stranger_headers={"Authorization": f"Bearer {stranger.token}"},
         tenant_id=me["tenant_id"],
         user_id=me["user_id"],
     )

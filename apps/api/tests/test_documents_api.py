@@ -110,8 +110,8 @@ def build_api() -> LibraryApiHarness:
         http=http,
         documents=documents,
         processing=processing,
-        headers={"Authorization": f"Bearer {session.id}"},
-        stranger_headers={"Authorization": f"Bearer {stranger.id}"},
+        headers={"Authorization": f"Bearer {session.token}"},
+        stranger_headers={"Authorization": f"Bearer {stranger.token}"},
         tenant_id=tenant_id,
         user_id=user_id,
     )

@@ -72,7 +72,7 @@ def build_api() -> JobApiHarness:
         clock=clock,
         tenant_id=registered.json()["tenant_id"],
         user_id=registered.json()["user_id"],
-        headers={"Authorization": f"Bearer {session.id}"},
+        headers={"Authorization": f"Bearer {session.token}"},
     )
 
 

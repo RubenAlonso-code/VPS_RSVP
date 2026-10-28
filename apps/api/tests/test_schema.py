@@ -331,14 +331,14 @@ class PopulatedRoundTripTest(SchemaTestBase):
         first = build_identity_service(database_url=self.database.url, hasher=_fast_hasher())
         account = first.register(email=email, display_name="Round Trip", password=password, tenant_slug=slug)
         session = first.authenticate(email=email, password=password)
-        actor = first.resolve_actor(session_id=session.id)
-        first.revoke_session(session_id=session.id)
+        actor = first.resolve_actor(session_id=session.token)
+        first.revoke_session(session_id=session.token)
 
         second = build_identity_service(database_url=self.database.url, hasher=_fast_hasher())
         # The fresh service re-reads the session and its holder from storage; a revoked session must
         # fail to resolve exactly because both rows survived with the revocation intact.
         with self.assertRaises(AuthenticationFailed):
-            second.resolve_actor(session_id=session.id)
+            second.resolve_actor(session_id=session.token)
 
         # Explicit row checks through the public repositories, so the assertions do not depend on
         # the use cases having a code path that touches every table.

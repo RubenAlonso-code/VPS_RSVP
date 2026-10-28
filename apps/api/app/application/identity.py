@@ -34,6 +34,7 @@ from app.domain.identity import (
     normalize_display_name,
     normalize_email,
     normalize_slug,
+    session_token_hash,
 )
 
 logger = logging.getLogger(__name__)
@@ -209,6 +210,7 @@ class IdentityService:
             raise AuthenticationFailed()
 
         now = self._clock.now()
+        token = self._identifiers.new_id()
         session = Session(
             id=self._identifiers.new_id(),
             user_id=user.id,
@@ -217,6 +219,8 @@ class IdentityService:
             expires_at=now + self._session_ttl,
             revoked_at=None,
             consent_version=CONSENT_VERSION,
+            token_hash=session_token_hash(token),
+            token=token,
         )
         self._sessions.add(session)
         self._audit.record(
@@ -240,7 +244,7 @@ class IdentityService:
         if not session_id:
             raise AuthenticationFailed()
 
-        session = self._sessions.get(session_id)
+        session = self._sessions.get_by_token_hash(session_token_hash(session_id))
         if session is None:
             self._audit.record(
                 action="resolve_actor", outcome="denied", reason="unknown session", request_id=request_id
@@ -314,7 +318,7 @@ class IdentityService:
         has nothing to gain from knowing: the outcome they want is that the session is not usable
         afterwards, which is true either way.
         """
-        session = self._sessions.get(session_id)
+        session = self._sessions.get_by_token_hash(session_token_hash(session_id))
         if session is None:
             self._audit.record(action="revoke_session", outcome="noop", reason="unknown session", request_id=request_id)
             return
@@ -329,6 +333,7 @@ class IdentityService:
                     expires_at=session.expires_at,
                     revoked_at=self._clock.now(),
                     consent_version=session.consent_version,
+                    token_hash=session.token_hash,
                 )
             )
         self._audit.record(
@@ -359,8 +364,6 @@ class IdentityService:
         if not password:
             raise InvalidValue("password must not be empty")
         if len(password) < MIN_PASSWORD_LENGTH:
-            raise InvalidValue(
-                f"password must be at least {MIN_PASSWORD_LENGTH} characters"
-            )
+            raise InvalidValue(f"password must be at least {MIN_PASSWORD_LENGTH} characters")
         if len(password) > MAX_PASSWORD_LENGTH:
             raise InvalidValue("password is too long")

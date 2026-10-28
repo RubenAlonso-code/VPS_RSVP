@@ -170,7 +170,7 @@ def build_api() -> ExportApiHarness:
     session = identity.login(email="owner@example.invalid")
     identity.register(email="other@example.invalid", display_name="Other", tenant_slug="other-co")
     stranger = identity.login(email="other@example.invalid")
-    me = http.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {session.id}"}).json()
+    me = http.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {session.token}"}).json()
     documents.add(
         Document(
             id=DOC,
@@ -190,8 +190,8 @@ def build_api() -> ExportApiHarness:
         storage=storage,
         clock=clock,
         export_service=export_service,
-        headers={"Authorization": f"Bearer {session.id}"},
-        stranger_headers={"Authorization": f"Bearer {stranger.id}"},
+        headers={"Authorization": f"Bearer {session.token}"},
+        stranger_headers={"Authorization": f"Bearer {stranger.token}"},
         tenant_id=me["tenant_id"],
         user_id=me["user_id"],
     )

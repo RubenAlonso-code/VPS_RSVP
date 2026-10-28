@@ -157,8 +157,8 @@ def build_api() -> ContentApiHarness:
         ),
         documents=documents,
         canonical=canonical,
-        headers={"Authorization": f"Bearer {session.id}"},
-        stranger_headers={"Authorization": f"Bearer {stranger.id}"},
+        headers={"Authorization": f"Bearer {session.token}"},
+        stranger_headers={"Authorization": f"Bearer {stranger.token}"},
     )
 
 

@@ -57,8 +57,8 @@ def build_api() -> TrainingApiHarness:
         http=http,
         plans=plans,
         calibrations=calibrations,
-        headers={"Authorization": f"Bearer {session.id}"},
-        stranger_headers={"Authorization": f"Bearer {stranger.id}"},
+        headers={"Authorization": f"Bearer {session.token}"},
+        stranger_headers={"Authorization": f"Bearer {stranger.token}"},
     )
 
 

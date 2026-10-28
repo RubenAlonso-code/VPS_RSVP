@@ -61,7 +61,7 @@ def build_api() -> ReadingApiHarness:
         )
     )
     owner_session = identity.login(email="owner@example.invalid")
-    owner_headers = {"Authorization": f"Bearer {owner_session.id}"}
+    owner_headers = {"Authorization": f"Bearer {owner_session.token}"}
     http.post(
         "/api/v1/auth/register",
         json={
@@ -76,7 +76,7 @@ def build_api() -> ReadingApiHarness:
         http=http,
         reading=reading,
         headers=owner_headers,
-        stranger_headers={"Authorization": f"Bearer {stranger_session.id}"},
+        stranger_headers={"Authorization": f"Bearer {stranger_session.token}"},
     )
 
 
