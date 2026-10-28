@@ -295,7 +295,15 @@ class IdentityService:
             )
             raise AuthenticationFailed()
 
-        return Actor(user_id=user.id, tenant_id=user.tenant_id, role=user.role)
+        tenant = self._tenants.get(user.tenant_id)
+        return Actor(
+            user_id=user.id,
+            tenant_id=user.tenant_id,
+            role=user.role,
+            email=user.email,
+            display_name=user.display_name,
+            tenant_slug=tenant.slug if tenant is not None else None,
+        )
 
     # ------------------------------------------------------------------ revocation
 

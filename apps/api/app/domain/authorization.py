@@ -44,6 +44,11 @@ class Actor:
     user_id: str
     tenant_id: str
     role: Role
+    # Profile context for actor-describing endpoints (`/auth/me`). Optional because resolution sites
+    # that only need authorization can omit them; `resolve_actor` always fills them.
+    email: str | None = None
+    display_name: str | None = None
+    tenant_slug: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

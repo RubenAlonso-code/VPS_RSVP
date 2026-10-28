@@ -204,6 +204,10 @@ def test_me_resolves_the_cookie_session(client) -> None:
     assert body["user_id"] == registered["user_id"]
     assert body["tenant_id"] == registered["tenant_id"]
     assert body["role"] == "owner"
+    # CHECK 1.4/section-1 finding: the header must be able to say WHICH account is signed in.
+    assert body["email"] == "owner@example.invalid"
+    assert body["display_name"] == "Ada"
+    assert body["tenant_slug"] == "acme"
 
 
 def test_me_accepts_a_bearer_session_without_any_cookie(client) -> None:

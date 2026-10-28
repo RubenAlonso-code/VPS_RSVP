@@ -148,6 +148,10 @@ class MeResponse(BaseModel):
     user_id: str = Field(description="Opaque identifier of the authenticated user.")
     tenant_id: str = Field(description="Opaque identifier of the user's tenant.")
     role: str = Field(description="The user's role inside the tenant.", examples=["owner"])
+    # CHECK section-1 finding: the header has to say which account is signed in.
+    email: str = Field(description="The account address, normalised.")
+    display_name: str = Field(description="The name shown to other members of the tenant.")
+    tenant_slug: str = Field(description="The tenant identifier the session belongs to.")
 
 
 class CreateDocumentRequest(BaseModel):

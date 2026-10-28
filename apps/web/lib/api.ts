@@ -69,6 +69,35 @@ export function listDocuments(baseUrl: string): Promise<DocumentListResponse> {
   return requestJson<DocumentListResponse>(baseUrl, "/api/v1/documents");
 }
 
+/** The authenticated actor, as `/auth/me` reports it. A 401 here means "no session". */
+export interface MeInfo {
+  userId: string;
+  tenantId: string;
+  role: string;
+  email: string;
+  displayName: string;
+  tenantSlug: string;
+}
+
+export async function me(baseUrl: string): Promise<MeInfo> {
+  const body = await requestJson<{
+    user_id: string;
+    tenant_id: string;
+    role: string;
+    email: string;
+    display_name: string;
+    tenant_slug: string;
+  }>(baseUrl, "/api/v1/auth/me");
+  return {
+    userId: body.user_id,
+    tenantId: body.tenant_id,
+    role: body.role,
+    email: body.email,
+    displayName: body.display_name,
+    tenantSlug: body.tenant_slug,
+  };
+}
+
 /** One document's ingestion state. */
 export function documentProcessing(baseUrl: string, documentId: string): Promise<DocumentProcessingResponse> {
   return requestJson<DocumentProcessingResponse>(

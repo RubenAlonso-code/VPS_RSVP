@@ -158,4 +158,7 @@ def me(context: ActorDep) -> MeResponse:
         user_id=context.actor.user_id,
         tenant_id=context.actor.tenant_id,
         role=str(context.actor.role),
+        email=context.actor.email or "",
+        display_name=context.actor.display_name or "",
+        tenant_slug=context.actor.tenant_slug or "",
     )
