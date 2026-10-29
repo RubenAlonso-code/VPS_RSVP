@@ -309,6 +309,95 @@ def test_chapter_doctype_is_counted_never_stored() -> None:
     assert "OEBPS/ch2.xhtml" in result.report.unsupported_parts
 
 
+def test_chapter_with_plain_html_doctype_extracts_text() -> None:
+    """A DOCTYPE with no internal subset cannot declare entities: it is inert decoration
+    (`<!DOCTYPE html>`), so the hardened walk strips it and reads the chapter."""
+    chapter = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        "<!DOCTYPE html>"
+        '<html xmlns="http://www.w3.org/1999/xhtml"><body><p>Texto legible.</p></body></html>'
+    )
+    epub = _book(
+        {"ch1.xhtml": chapter},
+        manifest_items=[_item("ch1", "ch1.xhtml")],
+        spine_items=[_itemref("ch1")],
+    )
+    result = EpubExtractor().extract(epub)
+    assert _texts(result) == ["Texto legible."]
+    assert result.report.unsupported_parts == ()
+
+
+def test_chapter_with_xhtml_11_public_doctype_extracts_text() -> None:
+    """EPUB 2's XHTML 1.1 PUBLIC doctype declares no internal subset: accepted and stripped."""
+    chapter = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">'
+        '<html xmlns="http://www.w3.org/1999/xhtml"><body><p>Capítulo EPUB 2.</p></body></html>'
+    )
+    epub = _book(
+        {"ch1.xhtml": chapter},
+        manifest_items=[_item("ch1", "ch1.xhtml")],
+        spine_items=[_itemref("ch1")],
+    )
+    result = EpubExtractor().extract(epub)
+    assert _texts(result) == ["Capítulo EPUB 2."]
+    assert result.report.unsupported_parts == ()
+
+
+def test_chapter_doctype_with_system_and_internal_subset_is_still_rejected() -> None:
+    """Only subset-free DOCTYPEs are inert: a `[` in the declaration (where entities would be
+    declared) keeps the chapter refused, even with a SYSTEM id before the subset."""
+    hostile = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<!DOCTYPE html SYSTEM "http://evil.example/x.dtd" [<!ENTITY a "aaaaaaaaaa">]>'
+        '<html xmlns="http://www.w3.org/1999/xhtml"><body><p>&a;&a;</p></body></html>'
+    )
+    epub = _book(
+        {"ch1.xhtml": _chapter("Sana"), "ch2.xhtml": hostile},
+        manifest_items=[_item("ch1", "ch1.xhtml"), _item("ch2", "ch2.xhtml")],
+        spine_items=[_itemref("ch1"), _itemref("ch2")],
+    )
+    result = EpubExtractor().extract(epub)
+    assert _headings(result) == ["Sana"]
+    assert "OEBPS/ch2.xhtml" in result.report.unsupported_parts
+
+
+# A book whose every spine chapter is broken: one truncated, one declaring an entity subset.
+ALL_BROKEN_EPUB = _book(
+    {
+        "ch1.xhtml": "<html><body><p>truncado",
+        "ch2.xhtml": (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<!DOCTYPE html [<!ENTITY a "x">]>'
+            '<html xmlns="http://www.w3.org/1999/xhtml"><body><p>&a;</p></body></html>'
+        ),
+    },
+    manifest_items=[_item("ch1", "ch1.xhtml"), _item("ch2", "ch2.xhtml")],
+    spine_items=[_itemref("ch1"), _itemref("ch2")],
+)
+
+
+def test_book_with_no_extractable_text_ends_failed_never_ready() -> None:
+    """S2: a book whose extraction yields zero tokens must end `failed` with a readable
+    reason, never `ready` with an empty canonical document."""
+    world = _World(ALL_BROKEN_EPUB)
+    requested = world.service.request_ingestion(actor=_actor(), document_id=DOCUMENT)
+    world.jobs.claim(job_id=requested.job_id)
+    with pytest.raises(InvalidValue, match="no readable text") as excinfo:
+        world.service.run_ingestion(document_id=DOCUMENT, tenant_id=TENANT, job_id=requested.job_id)
+    # The worker's failure path records the same readable reason through `mark_failed`, which
+    # is what ends the document in `failed`; nothing may have been persisted as `ready`.
+    failed = world.service.mark_failed(
+        document_id=DOCUMENT,
+        tenant_id=TENANT,
+        error=f"{type(excinfo.value).__name__}: {excinfo.value}",
+        job_id=requested.job_id,
+    )
+    assert failed.status is DocumentProcessingStatus.FAILED
+    assert failed.last_error is not None and "no readable text" in failed.last_error
+    assert world.canonical.latest_version(DOCUMENT) is None
+
+
 def test_missing_spine_item_becomes_a_counted_partial_state() -> None:
     """A spine idref without a manifest item is named in the report, never a crash."""
     epub = _book(

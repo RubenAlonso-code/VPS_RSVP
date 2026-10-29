@@ -21,7 +21,9 @@ network during ingestion, ever).
 Broken items are safe partial states, not failures (ADR 0023 D5): a spine item missing from
 the manifest, a manifest href that names no verified container entry (which containment-safe
 by construction — verified entry names never contain traversal, ADR 0023 D7), a chapter that
-is not XHTML, or one whose XML is malformed or DOCTYPE-declaring is skipped and named in the
+is not XHTML, or one whose XML is malformed or declaring a DOCTYPE with an internal subset
+(a subset is where entities would be declared; a subset-free `<!DOCTYPE html>` is inert and
+stripped) is skipped and named in the
 report's `unsupported_parts` — counted, never silently dropped. Container-level hostility
 (zip bombs, traversal entry names, encryption) remains an honest whole-document rejection,
 and DRM (`META-INF/encryption.xml`) is refused by name (ADR 0023 D6).
@@ -72,6 +74,13 @@ _NAMED_ENTITY = re.compile(rb"&([a-zA-Z][a-zA-Z0-9]*);")
 
 _HrefKind = Literal["entry", "remote", "empty"]
 
+# A DOCTYPE with no internal subset (`<!DOCTYPE html>`, the EPUB 2 XHTML 1.1 PUBLIC form) cannot
+# declare entities or a DTD: it is inert decoration, stripped before parsing. Any DOCTYPE whose
+# declaration contains `[` — where the internal subset, and with it entity declarations, would
+# live — never matches and keeps the whole part rejected (ADR 0023, hardening exception). The
+# `>` bound keeps a quoted SYSTEM/PUBLIC identifier's contents out of the match.
+_INERT_DOCTYPE = re.compile(rb"<!DOCTYPE[^>\[\]]*>", re.IGNORECASE)
+
 
 def _local(tag: str) -> str:
     """The local name of a possibly namespaced tag."""
@@ -91,11 +100,14 @@ def _resolve_named_entities(xml_bytes: bytes) -> bytes:
 
 
 def _hardened_iterparse(xml_bytes: bytes, label: str) -> Iterator[tuple[str, ET.Element]]:
-    """Iterate one XML part with the reader's own hardening: entities resolved, DOCTYPE refused,
-    depth capped, parse errors typed."""
-    prepared = _resolve_named_entities(xml_bytes)
+    """Iterate one XML part with the reader's own hardening: entities resolved, entity-declaring
+    DOCTYPEs refused, depth capped, parse errors typed."""
+    prepared = _INERT_DOCTYPE.sub(b"", _resolve_named_entities(xml_bytes))
     if b"<!DOCTYPE" in prepared or b"<!doctype" in prepared:
-        raise InvalidValue(f"archive rejected: {label} declares a DOCTYPE; entities and DTDs are refused")
+        raise InvalidValue(
+            f"archive rejected: {label} declares a DOCTYPE with an internal subset; "
+            "entities and DTDs are refused"
+        )
     depth = 0
     try:
         for event, elem in ET.iterparse(io.BytesIO(prepared), events=("start", "end")):

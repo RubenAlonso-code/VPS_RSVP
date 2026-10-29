@@ -548,3 +548,27 @@ def test_declared_charset_rescues_a_fallback_decode() -> None:
     stored = fallback_world.canonical.get_version(DOCUMENT, 2)
     assert stored is not None
     assert any("\u20ac" in node.normalized_text for node in stored.document.nodes)
+
+
+def test_extraction_with_no_text_fails_ingestion_with_a_readable_reason(world: IngestionWorld) -> None:
+    """S2 (CHECK secciones 2 y 5): extraction that yields zero tokens — every chapter broken,
+    an empty or whitespace-only source, an image-only PDF — must end `failed` with a readable,
+    actionable reason, never `ready` with an empty document. The rule is generic: it sits after
+    the extractor branch, so text and binary extractors are both covered."""
+    world.reseed_object(b"   \n\t\n   ")
+    requested = world.service.request_ingestion(actor=_actor(), document_id=DOCUMENT)
+    world.jobs.claim(job_id=requested.job_id)
+    with pytest.raises(InvalidValue, match="no readable text") as excinfo:
+        world.service.run_ingestion(document_id=DOCUMENT, tenant_id=TENANT, job_id=requested.job_id)
+    # The worker's failure path records this same reason through `mark_failed`: the document
+    # ends `failed` with the readable message, never `ready`.
+    world.service.mark_failed(
+        document_id=DOCUMENT,
+        tenant_id=TENANT,
+        error=f"{type(excinfo.value).__name__}: {excinfo.value}",
+        job_id=requested.job_id,
+    )
+    row = world.processing.get(TENANT, DOCUMENT)
+    assert row is not None and row.status is DocumentProcessingStatus.FAILED
+    assert row.last_error is not None and "no readable text" in row.last_error
+    assert world.canonical.latest_version(DOCUMENT) is None
