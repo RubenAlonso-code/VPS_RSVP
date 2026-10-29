@@ -7,6 +7,7 @@
  * envelope, and every request carries credentials so the session cookie flows.
  */
 
+import { csrfWriteHeaders } from "./config";
 import type { components } from "@rsvp/contracts";
 import type { CanonicalNode } from "@rsvp/contracts/generated/canonical";
 
@@ -185,7 +186,17 @@ export async function login(
 
 /** Sign out; idempotent like the API's logout. */
 export async function logout(baseUrl: string): Promise<void> {
-  await postJson(baseUrl, "/api/v1/auth/logout", {});
+  // CHECK 1.6: cookie-session writes must echo the CSRF token, and a refused logout must surface.
+  const response = await fetch(`${baseUrl.replace(/\/$/, "")}/api/v1/auth/logout`, {
+    method: "POST",
+    headers: csrfWriteHeaders({ Accept: "application/json" }),
+    credentials: "include",
+  });
+  // 204: session revoked. 401: no valid session left (e.g. expired) - the goal already holds.
+  if (response.status === 204 || response.status === 401) {
+    return;
+  }
+  throw new ApiError(response.status, "logout_failed", await safeMessage(response));
 }
 
 async function safeMessage(response: Response): Promise<string> {

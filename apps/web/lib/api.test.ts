@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, me, register } from "./api";
+import { ApiError, logout, me, register } from "./api";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -46,5 +46,30 @@ describe("register", () => {
       displayName: "Ada",
       tenantSlug: "acme",
     });
+  });
+});
+
+describe("logout", () => {
+  it("echoes the rsvp_csrf cookie in X-CSRF-Token (CHECK 1.6)", async () => {
+    vi.stubGlobal("document", { cookie: "other=1; rsvp_csrf=tok-123" });
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await logout("");
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/v1/auth/logout");
+    expect(init.method).toBe("POST");
+    expect((init.headers as Record<string, string>)["X-CSRF-Token"]).toBe("tok-123");
+  });
+
+  it("treats 401 as already signed out", async () => {
+    vi.stubGlobal("document", { cookie: "rsvp_csrf=tok-123" });
+    stubFetchOnce(401, { error: { message: "Authentication is required." } });
+    await expect(logout("")).resolves.toBeUndefined();
+  });
+
+  it("surfaces a refused logout instead of swallowing it", async () => {
+    vi.stubGlobal("document", { cookie: "rsvp_csrf=tok-123" });
+    stubFetchOnce(403, { error: { message: "A valid CSRF token is required for this request." } });
+    await expect(logout("")).rejects.toMatchObject({ code: "logout_failed", status: 403 });
   });
 });
