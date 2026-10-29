@@ -27,8 +27,11 @@ from app.api.security import ActorDep
 from app.application.content import ContentService, NodePreview
 from app.domain.canonical import CanonicalToken
 from app.domain.errors import AuthorizationDenied, InvalidValue
+from app.settings.config import Settings, get_settings
 
 router = APIRouter(tags=["content"])
+
+SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 _FORBIDDEN_DETAIL = "You do not have access to this resource."
 
@@ -111,6 +114,10 @@ class PlaybackTokensResponse(BaseModel):
     )
     token_count: int
     tokens: list[dict[str, Any]]
+    model_mode: str = Field(
+        description="The active model policy, e.g. 'disabled' — the reader hides its support-level note when the policy is not active.",
+        examples=["disabled"],
+    )
 
 
 class TokenRangeResponse(BaseModel):
@@ -241,6 +248,7 @@ def read_playback_tokens(
     request: Request,
     context: ActorDep,
     content: ContentServiceDep,
+    settings: SettingsDep,
 ) -> PlaybackTokensResponse:
     """The fixed-RSVP plan's input: all tokens, in document order, pinned to one version.
 
@@ -265,6 +273,7 @@ def read_playback_tokens(
         language=manifest.language,
         token_count=len(tokens),
         tokens=[_token_payload(token) for token in tokens],
+        model_mode=settings.model_mode,
     )
 
 

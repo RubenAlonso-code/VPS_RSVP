@@ -24,6 +24,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/metricsz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Process-local metrics
+         * @description In-process counters since process start: requests by terminal status class, rate-limited rejections, and authentication outcomes. Counters reset on restart and are per-process; a shared metrics store is an operator pending.
+         */
+        get: operations["metricsz_api_metricsz_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -2137,6 +2157,16 @@ export interface components {
          */
         MeResponse: {
             /**
+             * Display Name
+             * @description The name shown to other members of the tenant.
+             */
+            display_name: string;
+            /**
+             * Email
+             * @description The account address, normalised.
+             */
+            email: string;
+            /**
              * Role
              * @description The user's role inside the tenant.
              * @example owner
@@ -2147,6 +2177,11 @@ export interface components {
              * @description Opaque identifier of the user's tenant.
              */
             tenant_id: string;
+            /**
+             * Tenant Slug
+             * @description The tenant identifier the session belongs to.
+             */
+            tenant_slug: string;
             /**
              * User Id
              * @description Opaque identifier of the authenticated user.
@@ -2386,6 +2421,12 @@ export interface components {
              * @description The version's BCP-47 language tag, when known — the reader's reading-direction evidence (F6-04).
              */
             language?: string | null;
+            /**
+             * Model Mode
+             * @description The active model policy, e.g. 'disabled' — the reader hides its support-level note when the policy is not active.
+             * @example disabled
+             */
+            model_mode: string;
             /** Token Count */
             token_count: number;
             /** Tokens */
@@ -3021,6 +3062,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthStatus"];
+                };
+            };
+            /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    metricsz_api_metricsz_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number;
+                    };
                 };
             };
             /** @description Error envelope. Every failure returns this shape, whatever the status code, and it always carries the request identifier. */

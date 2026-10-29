@@ -33,6 +33,7 @@ from app.domain.canonical import (
 )
 from app.domain.uploads import Document, ObjectReference
 from app.main import create_app
+from app.settings.config import get_settings
 from fastapi.testclient import TestClient
 from tests.helpers import BASE_TIME, DEFAULT_PASSWORD, build_harness
 from tests.test_content import FakeCanonicalRepository
@@ -284,6 +285,14 @@ def test_token_range_endpoint_serves_dense_ordinals_and_refuses_missing_nodes(ap
         headers=api.headers,
     )
     assert missing.status_code == 422
+
+
+def test_playback_tokens_expose_the_active_model_policy(api: ContentApiHarness) -> None:
+    # S6: the reader hides its support note when the pilot runs MODEL_MODE=disabled — the API,
+    # not the web, is the single source of truth for the policy.
+    response = api.http.get(f"/api/v1/documents/{DOCUMENT}/tokens", headers=api.headers)
+    assert response.status_code == 200
+    assert response.json()["model_mode"] == get_settings().model_mode
 
 
 def test_export_is_markdown_attachment_with_safe_filename(api: ContentApiHarness) -> None:

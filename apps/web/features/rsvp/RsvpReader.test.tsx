@@ -25,6 +25,8 @@ let contentPageImpl: (
   cursor?: string,
 ) => Promise<unknown> = noChapterFixture;
 let tokensFixture: Record<string, unknown>[] | null = null;
+// The active model policy the server reports (S6): null = the field is absent (stale contract).
+let modelModeFixture: string | null = null;
 
 const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: pushMock }) }));
@@ -37,6 +39,7 @@ vi.mock("@/lib/api", async (importOriginal) => ({
     version: 1,
     token_count: (tokensFixture ?? DEFAULT_TOKENS).length,
     tokens: tokensFixture ?? DEFAULT_TOKENS,
+    ...(modelModeFixture === null ? {} : { model_mode: modelModeFixture }),
   })),
   contentPage: (baseUrl: string, documentId: string, cursor?: string) =>
     contentPageImpl(baseUrl, documentId, cursor),
@@ -55,6 +58,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   contentPageImpl = noChapterFixture;
   tokensFixture = null;
+  modelModeFixture = null;
 });
 
 let fakeNow = 0;
@@ -389,6 +393,26 @@ describe("RsvpReader", () => {
     await renderReadyReader();
     // The harness fixture carries no language: unsupported is the honest default.
     expect(screen.getByRole("note").textContent).toContain("sin validación");
+  });
+
+  it("hides the support-level note while the model policy is disabled (S6)", async () => {
+    // The pilot runs MODEL_MODE=disabled: the note would claim a validation that is not active.
+    modelModeFixture = "disabled";
+    await renderReadyReader();
+    expect(screen.queryByTestId("rsvp-support-level")).toBeNull();
+  });
+
+  it("keeps the support-level note for any other active model policy (S6)", async () => {
+    modelModeFixture = "validated";
+    await renderReadyReader();
+    expect(screen.getByTestId("rsvp-support-level")).toBeTruthy();
+  });
+
+  it("keeps the support-level note when the contract predates model_mode (S6)", async () => {
+    // Absent field: render as before — the API decides, never the web's default.
+    modelModeFixture = null;
+    await renderReadyReader();
+    expect(screen.getByTestId("rsvp-support-level")).toBeTruthy();
   });
 
   it("rebuilding at a new WPM keeps the user's position", async () => {
