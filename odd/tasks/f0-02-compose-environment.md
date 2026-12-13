@@ -28,8 +28,8 @@ Recorded because the plan states requirements without fixing the mechanism.
    volumes, health checks, and startup dependencies. `infra/compose/local.yaml` declares the local host
    bindings, resource limits, restart policy, and log rotation. This is the "local overlay" the plan
    asks for, and it keeps production binding decisions out of the service topology.
-2. **Every host binding is loopback-only.** This host has no firewall installed (`ufw` is absent), so a
-   service published on `0.0.0.0` is exposed immediately. Nothing is published except on `127.0.0.1`.
+2. **Every host binding is loopback-only.** The design does not rely on a host firewall, so a
+   service published on `0.0.0.0` must be assumed exposed. Nothing is published except on `127.0.0.1`.
 3. **PostgreSQL publishes on host port 55432, not 5432.** A native PostgreSQL 16 owned by another
    workload already listens on 5432. RSVP uses its own container, volume, and credentials.
 4. **Caddy is the single entrypoint on `127.0.0.1:8080`.** The documented placeholders
