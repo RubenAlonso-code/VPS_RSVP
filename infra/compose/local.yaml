@@ -1,7 +1,7 @@
 # Local overlay for the RSVP stack. Applied on top of compose.yaml by the Makefile.
 #
-# Only the entrypoint is published, on loopback. This host has no firewall installed, so a service
-# published on 0.0.0.0 would be reachable immediately. External access is provided by
+# Only the entrypoint is published, on loopback. The design does not rely on a host firewall, so a
+# service published on 0.0.0.0 must be assumed reachable. External access is provided by
 # `tailscale serve`, which reaches 127.0.0.1:8080.
 #
 # Data services (PostgreSQL, Redis, Garage) publish nothing: they are reachable only over the internal
