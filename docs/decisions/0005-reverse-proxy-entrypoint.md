@@ -14,9 +14,9 @@ space rather than something the client strips.
 The documents leave the choice of proxy open — `docs/architecture/README.md:131` names "Caddy,
 Traefik, or Nginx" without deciding. Package F0-02 requires a reverse proxy in the local stack.
 
-A second constraint comes from the deployment host. It has no firewall installed, and `tailscaled`
+A second constraint comes from the deployment host. It must not rely on a host firewall, and `tailscaled`
 already owns port 443 on the tailnet address. Publishing a TLS-terminating edge proxy would mean
-competing for a port that is in use and exposing services on an interface with no host firewall.
+competing for a port that is in use and exposing services on an interface that no host firewall is assumed to protect.
 
 ## Decision
 
@@ -43,7 +43,7 @@ reaches the loopback binding. The proxy container never terminates certificates.
 - The proxy is a local development concern with no TLS configuration. Production TLS is not modelled
   here and must be decided again when a public deployment exists.
 - Traffic from the host is loopback-only. Reaching the stack from another machine requires
-  `tailscale serve`; there is no other path, which is intentional on a host without a firewall.
+  `tailscale serve`; there is no other path, which is intentional: the design does not assume a host firewall.
 - Caddy runs with `admin off` and `auto_https off`, so it holds no administrative state and emits no
   automatic-HTTPS warnings for a hostname it does not have.
 

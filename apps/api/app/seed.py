@@ -118,6 +118,11 @@ def main() -> None:
     from app.settings.config import get_settings
 
     settings = get_settings()
+    if settings.app_env == "production":
+        raise SystemExit(
+            "APP_ENV is 'production'; the seed refuses to run. Its users share a password that is "
+            "published in this repository, so they must never exist on a deployed instance."
+        )
     if not settings.database_url:
         raise SystemExit("DATABASE_URL is not set; the seed refuses to guess a database.")
     result = seed(database_url=settings.database_url)
