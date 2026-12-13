@@ -16,9 +16,8 @@ import { useRouter } from "next/navigation";
 import { csrfWriteHeaders } from "@/lib/config";
 
 import { t } from "@/lib/i18n-core";
+import { declaredContentType, UPLOAD_ACCEPT } from "@/lib/upload-types";
 import { useUiLocale } from "@/lib/ui-locale";
-
-const TXT_MIME = "text/plain";
 
 type UploadPhase =
   | { kind: "idle" }
@@ -66,7 +65,7 @@ export function UploadForm() {
 
       setPhase({ kind: "working", message: t(locale, "upload.starting") });
       const started = (await requestJson(`/api/v1/documents/${documentId}/uploads`, "POST", {
-        content_type: TXT_MIME,
+        content_type: declaredContentType(file),
         expected_size_bytes: file.size,
       })) as { upload_id: string; part_size_bytes: number; parts: Array<{ url: string; part_number: number }> };
       if (typeof started.part_size_bytes !== "number" || started.part_size_bytes < 1) {
@@ -123,7 +122,7 @@ export function UploadForm() {
       <input
         ref={fileRef}
         type="file"
-        accept=".txt,text/plain"
+        accept={UPLOAD_ACCEPT}
         aria-label={t(locale, "upload.fileAria")}
         disabled={phase.kind === "working"}
         onChange={(event) => {

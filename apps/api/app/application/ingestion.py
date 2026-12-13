@@ -3,7 +3,8 @@
 The orchestration the plan describes, in order: validate the request against policy, queue the
 `ingest_document` job (row before publish, idempotency key collapsing duplicates), and — on the
 worker side — claim, read authoritative state, stream and verify the original bytes, decode through
-the strict ladder, extract, persist the next canonical version, and mark the document ready.
+the strict ladder, extract, persist the next canonical version, and mark the document ready. An
+extraction that yields no text at all is never ready: it fails with a readable reason instead.
 
 Two contracts this module owns and nothing else may reinterpret:
 
@@ -309,6 +310,21 @@ class IngestionService:
             decoded = decode_original(original, processing.declared_charset)
             result = self._extractor.extract(decoded.text, content_type=reference.content_type)
             fallback_latin1 = decoded.fallback_latin1
+
+        # `ready` promises readable content (CHECK section 2, finding: a book whose every chapter
+        # is broken must never present token_count=0 as processed), so extraction that yields no
+        # text at all is a failed ingestion for EVERY extractor — text and binary alike. Raising
+        # here (after the extractor branch, before any persist or `ready` mark) lets the worker's
+        # failure path record the readable reason through `mark_failed`; nothing is persisted.
+        if not result.document.tokens:
+            raise InvalidValue(
+                "extraction produced no readable text (token_count=0) for this document: "
+                "check that the source is not empty, DRM-protected, image-only, or entirely "
+                "malformed, then re-upload or re-ingest readable content "
+                f"(content type {reference.content_type}; "
+                f"{len(result.report.unsupported_parts)} unsupported part(s), "
+                f"{result.report.broken_chapters} broken chapter(s))"
+            )
 
         # Persist FIRST, then mark ready: `ready` promises "a canonical version is persisted and
         # validated", so marking before persisting opened a window where a concurrent reader saw

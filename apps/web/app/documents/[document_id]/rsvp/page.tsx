@@ -12,7 +12,7 @@ export default function RsvpPlaybackPage({ params }: { params: Promise<{ documen
     <main className="rsvp-main">
       <h1>Lectura RSVP</h1>
       <p>
-        <Link href="/documents">Volver a la biblioteca</Link>
+        <Link href="/">Volver a la biblioteca</Link>
       </p>
       <Suspense fallback={<p role="status">Cargando…</p>}>
         <ReaderWithParams params={params} />

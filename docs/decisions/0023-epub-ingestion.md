@@ -52,6 +52,13 @@ states rather than whole-document failures.
 
 - One more closed-set domain change in `app/domain/ingestion.py` plus one routed adapter;
   the service layer is untouched.
+- **Hardening exception (2026-10-29, CHECK section 2):** a DOCTYPE with **no internal
+  subset** — `<!DOCTYPE html>`, or the EPUB 2 XHTML 1.1 PUBLIC declaration — cannot declare
+  entities or a DTD, so `_hardened_iterparse` strips it and accepts the chapter. Any DOCTYPE
+  whose declaration contains `[` (an internal subset, where entity declarations live) keeps
+  the whole part rejected. Decision 3 and decision 5's "no DOCTYPE" / "declares a DOCTYPE"
+  now mean "no entity-declaring DOCTYPE". No DTD is ever fetched, resolved, or parsed either
+  way — the subset-free declaration is removed before the parser sees it.
 - EPUB 2 chapters declared `text/html` (non-XML HTML 4) are counted unsupported, not
   parsed: the hardened walk is an XML walk by decision 4. Recorded VS2 limitation.
 - The archive-safety library now serves two formats, as ADR 0022 D3 intended; its limits

@@ -181,6 +181,9 @@ export function RsvpReader({
   const router = useRouter();
   // The version's BCP-47 language — reading-direction evidence (F6-04 S3), never the UI locale.
   const [documentLanguage, setDocumentLanguage] = useState<string | null>(null);
+  // The server's active model policy (S6): the API decides whether the support note applies;
+  // null (stale contract) keeps the note, matching the pre-contract behaviour.
+  const [modelMode, setModelMode] = useState<string | null>(null);
   const [driftWarning, setDriftWarning] = useState<string | null>(null);
   // Reader progress (F8-01, ADR 0041 D6): chapter map from the document's node list, and the
   // real measured rate — presented words over actually elapsed play time.
@@ -255,6 +258,7 @@ export function RsvpReader({
           return;
         }
         setDocumentLanguage(response.language ?? null);
+        setModelMode(response.model_mode ?? null);
         if (response.tokens.length === 0) {
           setPlayback({ kind: "error", message: "El documento no tiene tokens para reproducir." });
           return;
@@ -777,10 +781,14 @@ export function RsvpReader({
         </span>
       </div>
       {/* The timing model's support level for this document's language (F6-04 S5): an explicit
-          label — validated, experimental, or unsupported — that never blocks playback. */}
-      <p role="note" className="rsvp-support-level" data-testid="rsvp-support-level">
-        {t(locale, `support.${supportLevel(documentLanguage)}` as MessageKey)}
-      </p>
+          label — validated, experimental, or unsupported — that never blocks playback. Hidden
+          while the server reports the model policy as disabled (S6): there is no active model
+          to validate anything. */}
+      {modelMode !== "disabled" ? (
+        <p role="note" className="rsvp-support-level" data-testid="rsvp-support-level">
+          {t(locale, `support.${supportLevel(documentLanguage)}` as MessageKey)}
+        </p>
+      ) : null}
       {driftWarning !== null ? (
         <p role="status" className="rsvp-drift" data-testid="rsvp-drift">
           {driftWarning}

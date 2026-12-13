@@ -1851,6 +1851,16 @@
         "additionalProperties": false,
         "description": "The authenticated actor. Profile fields arrive with persistence (F1-02).",
         "properties": {
+          "display_name": {
+            "description": "The name shown to other members of the tenant.",
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "description": "The account address, normalised.",
+            "title": "Email",
+            "type": "string"
+          },
           "role": {
             "description": "The user's role inside the tenant.",
             "examples": [
@@ -1864,6 +1874,11 @@
             "title": "Tenant Id",
             "type": "string"
           },
+          "tenant_slug": {
+            "description": "The tenant identifier the session belongs to.",
+            "title": "Tenant Slug",
+            "type": "string"
+          },
           "user_id": {
             "description": "Opaque identifier of the authenticated user.",
             "title": "User Id",
@@ -1873,7 +1888,10 @@
         "required": [
           "user_id",
           "tenant_id",
-          "role"
+          "role",
+          "email",
+          "display_name",
+          "tenant_slug"
         ],
         "title": "MeResponse",
         "type": "object"
@@ -2415,6 +2433,14 @@
             "description": "The version's BCP-47 language tag, when known — the reader's reading-direction evidence (F6-04).",
             "title": "Language"
           },
+          "model_mode": {
+            "description": "The active model policy, e.g. 'disabled' — the reader hides its support-level note when the policy is not active.",
+            "examples": [
+              "disabled"
+            ],
+            "title": "Model Mode",
+            "type": "string"
+          },
           "token_count": {
             "title": "Token Count",
             "type": "integer"
@@ -2441,7 +2467,8 @@
           "version_id",
           "version",
           "token_count",
-          "tokens"
+          "tokens",
+          "model_mode"
         ],
         "title": "PlaybackTokensResponse",
         "type": "object"
@@ -2776,7 +2803,7 @@
           "password": {
             "description": "The account password. Sent once; never returned by any endpoint.",
             "maxLength": 1024,
-            "minLength": 1,
+            "minLength": 10,
             "title": "Password",
             "type": "string"
           },
